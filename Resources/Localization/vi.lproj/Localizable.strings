@@ -41,6 +41,7 @@
 "%@: your microphone was away for %@." = "%@: mất tiếng micrô của bạn trong %@.";
 "%@: your own name was not found. Open the participants panel or your account menu once." = "%@: chưa tìm thấy tên của bạn. Hãy mở bảng người tham gia hoặc menu tài khoản một lần.";
 ", %@% wrong against your edited version" = ", sai %@% so với bản đã sửa";
+"1 meeting in seven days, %@" = "1 cuộc họp trong 7 ngày qua, %@";
 "1:1" = "1:1";
 "A browser extension tells who is speaking in Meet, Teams and Zoom." = "Tiện ích trình duyệt cho biết ai đang nói trên Meet, Teams và Zoom.";
 "a deleted meeting" = "cuộc họp đã xóa";
@@ -522,7 +523,6 @@
 "Quorum was closed while it recorded. The recording is kept up to %@." = "Quorum bị đóng khi đang ghi. Bản ghi âm được giữ đến %@.";
 "Quote" = "Trích dẫn";
 "Read, then choose the best one. The AI names appear after you choose." = "Đọc rồi chọn bản tốt nhất. Tên AI hiện ra sau khi bạn chọn.";
-"Ready when you are" = "Sẵn sàng ghi";
 "Recognise people by their voice" = "Nhận ra người nói qua giọng";
 "Recognised by voice" = "Nhận ra qua giọng nói";
 "Recognised by voice. Click if this is somebody else." = "Nhận ra qua giọng nói. Bấm để sửa nếu là người khác.";
@@ -586,7 +586,7 @@
 "Say a few words" = "Hãy nói vài câu";
 "Search names and what was said" = "Tìm theo tên và lời đã nói";
 "Search pages and databases" = "Tìm trang và database";
-"Search" = "Tìm";
+"Search" = "Tìm kiếm";
 "Sees only that the microphone is in use, and hears nothing until you record." = "Chỉ biết micrô đang được dùng, không nghe gì trước khi bạn ghi.";
 "Send a test" = "Gửi thử";
 "Send by itself when done" = "Tự gửi khi xử lý xong";
@@ -668,6 +668,7 @@
 "Step %@ of %@" = "Bước %@ / %@";
 "Still open" = "Việc còn lại";
 "Still recording" = "Vẫn đang ghi";
+"Still to download: %@" = "Chưa tải xong: %@";
 "Stop and listen to it" = "Dừng và nghe lại";
 "Stop and save" = "Dừng và lưu";
 "Stop recording (%@)" = "Dừng ghi (%@)";
@@ -685,6 +686,7 @@
 "Take names from browser tabs" = "Lấy tên cuộc họp từ tab trình duyệt";
 "Take names from Calendar" = "Lấy tên cuộc họp từ Lịch";
 "Task" = "Việc";
+"Tasks from your minutes appear here." = "Việc cần làm trong biên bản sẽ hiện ở đây.";
 "Telling speakers apart" = "Tách người nói";
 "Tells apart up to 4 people on the other side of a call" = "Tách tối đa 4 người ở phía bên kia cuộc gọi";
 "Tells apart up to 8 people on the other side of a call" = "Tách tối đa 8 người ở phía bên kia cuộc gọi";

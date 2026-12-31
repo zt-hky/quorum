@@ -56,7 +56,7 @@ struct KindMenu: View {
                     }
                 } label: {
                     HStack(spacing: Space.xs) {
-                        Image(systemName: (kind ?? .general).symbol)
+                        Image(systemName: (kind ?? .general).symbol).foregroundStyle(Ink.mine)
                         Text(kind?.name ?? tr("Kind of minutes"))
                         Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
                     }

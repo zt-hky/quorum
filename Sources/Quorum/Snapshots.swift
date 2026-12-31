@@ -115,6 +115,7 @@
                 model.keepLedger()
             }
             if wants("home") { await shoot(MainView(model: model, preview: AnyView(Home(model: model))), main.width, main.height, file("home")) }
+            await shootHomeStates(model, file, wants, main)
             // Not one of the meetings an earlier run of this left in the library for its pictures.
             guard let m = model.meetings.first(where: { !$0.id.hasPrefix("snap-") }) else { return }
             model.selection = m.id
@@ -309,7 +310,49 @@
             model.settings = saved
         }
 
-        /// The rows of the list drawn plainly: on a locked screen the real list comes out empty.
+        /// The first page in its other states, from a copy of the library that may be changed.
+        private static func shootHomeStates(_ model: AppModel, _ file: (String) -> URL, _ wants: (String) -> Bool, _ size: CGSize) async {
+            let names = ["home-new", "home-set-up", "home-quiet", "home-call", "home-recording", "sidebar-recording"]
+            guard ProcessInfo.processInfo.environment["QUORUM_ROOT"] != nil, names.contains(where: wants) else { return }
+            let root = FileManager.default.temporaryDirectory.appending(path: "quorum-home-\(UUID().uuidString)")
+            let fresh = FileManager.default.temporaryDirectory.appending(path: "quorum-new-\(UUID().uuidString)")
+            try? FileManager.default.copyItem(at: model.library.root, to: root)
+            guard let other = try? AppModel(library: Library(root: root)), let new = try? AppModel(library: Library(root: fresh)) else { return }
+            let saved = model.settings
+            func shot(_ name: String, _ model: AppModel) async {
+                if wants(name) { await shoot(MainView(model: model, preview: AnyView(Home(model: model))), size.width, size.height, file(name)) }
+            }
+            var first = Meeting(id: "snap-first", title: "Stand-up", startedAt: .now.addingTimeInterval(-3600), app: "Google Meet")
+            first.state = .recorded
+            first.duration = 540
+            new.add(first)
+            await shot("home-new", new)
+            // A set-up with nothing to fetch is a finished one.
+            other.settings.quality = .own
+            other.settings.engines = []
+            other.settings.localWriter = ""
+            await shot("home-set-up", other)
+            for meeting in other.meetings {
+                guard var run = other.library.chosenMinutes(meeting) else { continue }
+                for i in run.minutes.actions.indices { run.minutes.finish(i) }
+                try? other.library.save(run, in: meeting.id)
+            }
+            await shot("home-quiet", other)
+            other.panel.send(.call(Call(bundleID: "us.zoom.xos", service: "Zoom", title: L10n.language == "vi" ? "Họp kế hoạch tuần" : "Weekly planning"), nil))
+            await shot("home-call", other)
+            other.panel.send(.call(nil, nil))
+            let live = Meeting(id: "snap-live-home", title: L10n.language == "vi" ? "Chốt kế hoạch go-live" : "Go-live plan", startedAt: .now, app: "Google Meet")
+            other.add(live)
+            other.pretend(recording: live.id)
+            other.live.push(.init(mic: 0.2, system: 0.1), elapsed: 754)
+            await shot("home-recording", other)
+            if wants("sidebar-recording") { await shootSidebar(other, file("sidebar-recording")) }
+            other.pretend(recording: nil)
+            model.settings = saved
+            model.keepLedger()
+        }
+
+        /// The rows of the list drawn plainly, over the button below them: on a locked screen the real list comes out empty.
         private static func shootSidebar(_ model: AppModel, _ file: URL) async {
             var failed = Meeting(id: "snap-row-failed", title: "Phỏng vấn ứng viên trưởng nhóm bán hàng khu vực miền Nam, vòng hai", startedAt: .now.addingTimeInterval(-7200), app: nil)
             failed.state = .recorded
@@ -322,22 +365,24 @@
             fresh.duration = 540
             let word = L10n.language == "vi" ? "cua hang" : "stores"
             let found = await model.spoken.search(word, in: model.meetings, of: model.library)
+            let meetings = (model.meetings + [failed, fresh]).sorted { $0.startedAt > $1.startedAt }
             let rows = VStack(alignment: .leading, spacing: 0) {
-                ForEach(model.meetings + [failed, fresh]) { meeting in
-                    MeetingRow(model: model, meeting: meeting).padding(.horizontal, 12)
-                    Divider()
+                ForEach(Sidebar.groups(meetings)) { group in
+                    DayHeading(title: group.title).padding(.horizontal, Space.l).padding(.top, Space.m).padding(.bottom, Space.xs)
+                    ForEach(group.meetings) { meeting in
+                        MeetingRow(model: model, meeting: meeting).padding(.horizontal, Space.l).padding(.vertical, Space.xs)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(meeting.id == fresh.id ? Ink.chosen : .clear, in: .rect(cornerRadius: Radius.chip))
+                    }
                 }
-                Text(verbatim: "“\(word)”").font(.small).foregroundStyle(.secondary).padding(12)
+                Text(verbatim: "“\(word)”").font(.small).foregroundStyle(.secondary).padding(Space.l)
                 ForEach(model.meetings.filter { found.meetings.contains($0.id) }) { meeting in
-                    MeetingRow(model: model, meeting: meeting, hit: found.lines[meeting.id]).padding(.horizontal, 12)
-                    Divider()
+                    MeetingRow(model: model, meeting: meeting, hit: found.lines[meeting.id]).padding(.horizontal, Space.l).padding(.vertical, Space.xs)
                 }
                 Spacer(minLength: 0)
+                RecordButton(model: model).padding(Space.m)
             }
-            // The last one as it looks while it is recorded.
-            model.pretend(recording: fresh.id)
-            await shoot(rows.background(Color(nsColor: .windowBackgroundColor)), 300, 860, file)
-            model.pretend(recording: nil)
+            await shoot(rows.background(Color(nsColor: .windowBackgroundColor)), 250, 900, file)
         }
 
         /// Outputs made up for the pictures; only a debug run with settings of its own may take them.

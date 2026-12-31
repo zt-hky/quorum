@@ -337,7 +337,7 @@ final class EditorTextView: NSTextView {
         switch item.kind {
         case .bullet(let level):
             let dot = NSBezierPath(ovalIn: rect.insetBy(dx: 1.25, dy: 1.25))
-            NSColor.labelColor.set()
+            Pen.link.set()
             if level % 3 == 1 { dot.lineWidth = 1.2; dot.stroke() } else if level % 3 == 2 { NSBezierPath(rect: rect.insetBy(dx: 1.75, dy: 1.75)).fill() } else { dot.fill() }
         case .number(let number):
             let font = NSFont.monospacedDigitSystemFont(ofSize: Fonts.reading.pointSize, weight: .regular)
@@ -355,7 +355,9 @@ final class EditorTextView: NSTextView {
             label(clock(t), isHovered ? .labelColor : Pen.quiet, in: rect)
         case .owner(let name):
             if isHovered, isEditable { pill(rect, Pen.hover) }
-            label(name ?? tr("Owner"), name == nil ? .placeholderTextColor : Pen.quiet, in: rect)
+            // In the colour they speak in, where they are one of the speakers.
+            let speaker = controller.attendees.first { $0.name == name }?.speaker
+            label(name ?? tr("Owner"), name == nil ? .placeholderTextColor : speaker.map { NSColor(Ink.of($0)) } ?? Pen.quiet, in: rect)
         case .due(let due, let overdue):
             if isHovered, isEditable { pill(rect, Pen.hover) }
             label(due ?? tr("Date"), due == nil ? .placeholderTextColor : overdue ? Pen.warning : Pen.quiet, in: rect)
@@ -435,8 +437,8 @@ final class EditorTextView: NSTextView {
             drawSymbol("checkmark", .white, size: 8, weight: .bold, center: NSPoint(x: box.midX, y: box.midY), scale: scale)
         } else {
             let circle = NSBezierPath(ovalIn: box.insetBy(dx: 0.5, dy: 0.5))
-            circle.lineWidth = 1
-            Pen.quiet.withAlphaComponent(0.7).setStroke()
+            circle.lineWidth = 1.2
+            Pen.tick.setStroke()
             circle.stroke()
         }
     }

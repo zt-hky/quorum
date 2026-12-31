@@ -30,6 +30,15 @@ struct QuorumApp: App {
             CommandGroup(replacing: .newItem) {
                 Button(delegate.model.isRecording ? tr("Stop recording") : tr("Record meeting")) { delegate.model.toggleRecording() }.keyboardShortcut("r")
             }
+            // The first page has no row in the list, so the menu leads there.
+            CommandGroup(before: .sidebar) {
+                Button(tr("Home")) {
+                    delegate.model.selection = nil
+                    delegate.model.showMainWindow()
+                }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                Divider()
+            }
             MeetingFileCommands(model: delegate.model)
             FormatCommands(model: delegate.model)
             CommandGroup(after: .appSettings) { Button(tr("Set up Quorum…")) { delegate.model.openSetup() } }

@@ -45,7 +45,7 @@ final class OpenTasks {
     }
 }
 
-/// The first page: record, what is still open, and the last meetings.
+/// The first page: what is still open and the last meetings, after a slim row for whatever needs doing now.
 struct Home: View {
     let model: AppModel
     @State private var tasks = OpenTasks()
@@ -60,17 +60,18 @@ struct Home: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 greeting
-                RecordCard(model: model)
-                SetupReminder(model: model)
-                let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 40)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xxl))
+                Notices(model: model)
+                let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.xxl)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xxl))
                 layout {
                     open
                     recent
                 }
             }
-            .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { isWide = $0 }
-            .frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
-            .padding(.horizontal, Space.xxl).padding(.top, Space.l).padding(.bottom, Space.xxl)
+            .frame(maxWidth: 880, alignment: .leading)
+            .onGeometryChange(for: Bool.self) { $0.size.width >= 640 } action: { isWide = $0 }
+            .frame(maxWidth: .infinity)
+            // The margins of the page of a meeting, so that the titles of both stand in one place.
+            .padding(.horizontal, Space.xxl).padding(.top, Space.xl).padding(.bottom, Space.xxl)
         }
         .fadingTop()
         .firstPage()
@@ -80,9 +81,9 @@ struct Home: View {
     private struct Changes: Equatable { var meetings: [String], busy: Int }
 
     private var greeting: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text(Self.hello(Calendar.current.component(.hour, from: .now))).font(.pageTitle).accessibilityAddTraits(.isHeader)
-            Text(week).font(.reading).foregroundStyle(Ink.quiet)
+            Text(week).font(.detail).foregroundStyle(Ink.quiet)
         }
     }
 
@@ -100,7 +101,8 @@ struct Home: View {
         let last = model.meetings.filter { $0.startedAt > .now.addingTimeInterval(-7 * 86400) && $0.id != model.recordingID }
         let today = day.prefix(1).uppercased() + day.dropFirst()
         guard !last.isEmpty else { return today }
-        return today + ", " + tr("\(last.count) meetings in seven days, \(length(inWords: last.reduce(0) { $0 + $1.duration }))")
+        let time = length(inWords: last.reduce(0) { $0 + $1.duration })
+        return today + ", " + (last.count == 1 ? tr("1 meeting in seven days, \(time)") : tr("\(last.count) meetings in seven days, \(time)"))
     }
 
     // MARK: Tasks
@@ -113,13 +115,13 @@ struct Home: View {
                 if !tasks.items.isEmpty { Text("\(tasks.items.count)").font(.detail.monospacedDigit()).foregroundStyle(Ink.quiet) }
             }
             if tasks.items.isEmpty {
-                Text(tasks.loaded ? tr("Nothing to do from your last meetings.") : " ").font(.reading).foregroundStyle(Ink.quiet).padding(.vertical, Space.s)
+                Text(nothingOpen).font(.reading).foregroundStyle(Ink.quiet).padding(.vertical, Space.xs)
             } else {
                 VStack(spacing: 0) {
                     let shown = showsAll ? tasks.items[...] : tasks.items.prefix(Self.few)
                     ForEach(shown) { item in
                         row(item)
-                        if item.id != shown.last?.id { Divider().padding(.leading, 30) }
+                        if item.id != shown.last?.id { Divider().padding(.leading, 28) }
                     }
                 }
                 if tasks.items.count > Self.few {
@@ -130,11 +132,16 @@ struct Home: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    private var nothingOpen: String {
+        guard tasks.loaded else { return " " }
+        return tasks.summaries.isEmpty ? tr("Tasks from your minutes appear here.") : tr("Nothing to do from your last meetings.")
+    }
+
     private func row(_ item: OpenTasks.Item) -> some View {
         let done = ticked.contains(item.id)
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+        return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Button { finish(item) } label: {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(done ? AnyShapeStyle(Ink.done) : AnyShapeStyle(Ink.quiet)).target()
+                Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.lead).foregroundStyle(done ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(Ink.mine.opacity(0.7))).target()
             }
             // The circle itself stands at the edge of the page, not the space to hit it.
             .padding(.leading, -4)
@@ -143,7 +150,7 @@ struct Home: View {
                 Text(item.action.task).font(.reading).strikethrough(done).foregroundStyle(done ? AnyShapeStyle(Ink.quiet) : AnyShapeStyle(.primary)).lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                 Button { model.selection = item.meeting } label: {
-                    Text([item.action.owner, item.action.due, item.title].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")).font(.detail).foregroundStyle(Ink.quiet).lineLimit(1)
+                    facts(item).font(.detail).foregroundStyle(Ink.quiet).lineLimit(1)
                 }
                 .buttonStyle(.plain).help(tr("Open the meeting"))
             }
@@ -151,6 +158,15 @@ struct Home: View {
         }
         // The first line stands as high as that of the meetings beside it: the circle is taller than the words.
         .padding(.top, Space.xs).padding(.bottom, Space.s)
+    }
+
+    /// Who, by when and from which meeting; the name in the colour they speak in there.
+    private func facts(_ item: OpenTasks.Item) -> Text {
+        let rest = [item.action.due, item.title].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+        guard let owner = item.action.owner, !owner.isEmpty else { return Text(rest) }
+        let meeting = model.meeting(item.meeting)
+        let speaker = ([Speaker.me] + (meeting?.speakerNames.keys.sorted() ?? [])).first { meeting?.name(of: $0) == owner }
+        return Text(owner).foregroundStyle(speaker.map(Ink.of) ?? Ink.quiet) + Text(rest.isEmpty ? "" : " · " + rest)
     }
 
     private func finish(_ item: OpenTasks.Item) {
@@ -166,15 +182,18 @@ struct Home: View {
 
     // MARK: Meetings
 
-    private var recent: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            Text(tr("Last meetings")).font(.section).accessibilityAddTraits(.isHeader)
-            VStack(spacing: Space.xs) {
-                ForEach(model.meetings.filter { $0.id != model.recordingID }.prefix(5)) { RecentRow(model: model, meeting: $0, summary: tasks.summaries[$0.id]) }
+    @ViewBuilder private var recent: some View {
+        let meetings = model.meetings.filter { $0.id != model.recordingID }.prefix(5)
+        if !meetings.isEmpty {
+            VStack(alignment: .leading, spacing: Space.m) {
+                Text(tr("Last meetings")).font(.section).accessibilityAddTraits(.isHeader)
+                VStack(spacing: Space.xs) {
+                    ForEach(meetings) { RecentRow(model: model, meeting: $0, summary: tasks.summaries[$0.id]) }
+                }
+                .padding(.horizontal, -Space.s)
             }
-            .padding(.horizontal, -Space.s)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
@@ -190,7 +209,7 @@ private struct RecentRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(meeting.title).font(.strong).lineLimit(1)
                     Text("\(meeting.startedAt.formatted(Date.FormatStyle(locale: L10n.locale).day().month(.abbreviated))), \(meeting.startedAt.time), \(length(inWords: meeting.duration))")
-                        .font(.detail).foregroundStyle(Ink.quiet).monospacedDigit().lineLimit(1)
+                        .font(.small).foregroundStyle(Ink.quiet).monospacedDigit().lineLimit(1)
                     if let summary, !summary.isEmpty { Text(summary).font(.detail).foregroundStyle(Ink.quiet).lineLimit(2) }
                 }
                 Spacer(minLength: 0)
@@ -202,49 +221,69 @@ private struct RecentRow: View {
     }
 }
 
-/// The one thing this app is for. While a recording runs it shows that and leads there.
-private struct RecordCard: View {
+/// What needs doing now, a row each: a recording that runs, a call that could be recorded, a set-up that is not finished.
+/// A view of its own, so that the panel and the download change no more of the page than these rows.
+private struct Notices: View {
     let model: AppModel
 
     var body: some View {
         let call = model.panel.state.callToRecord
-        HStack(spacing: Space.l) {
-            VStack(alignment: .leading, spacing: Space.xs) {
+        let setup = model.setup
+        let missing = setup.parts.filter { $0.state != .ready }
+        if model.isRecording || call != nil || !missing.isEmpty {
+            VStack(spacing: Space.s) {
                 if model.isRecording {
-                    HStack(spacing: Space.s) {
-                        RecordDot(size: 11)
-                        LiveClock(live: model.live).font(.pageTitle)
+                    Notice(action: tr("Follow live")) { model.selection = model.recordingID } words: {
+                        RecordDot(size: 8).accessibilityHidden(true)
+                        Text(tr("Recording"))
+                        LiveClock(live: model.live)
+                        Text(model.meeting(model.recordingID)?.title ?? "").foregroundStyle(Ink.quiet).lineLimit(1)
                     }
-                    Text(model.meeting(model.recordingID)?.title ?? tr("Recording")).font(.reading).lineLimit(1).foregroundStyle(Ink.quiet)
                 } else if let call {
-                    Text(call.title ?? tr("You are in a call")).font(.section).lineLimit(2)
-                    Text(call.service).font(.reading).foregroundStyle(Ink.quiet)
-                } else {
-                    Text(tr("Ready when you are")).font(.section)
-                    Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record.")).font(.detail).foregroundStyle(Ink.quiet)
-                        .frame(maxWidth: 420, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                    Notice(action: tr("Record")) { model.startRecording() } words: {
+                        Image(systemName: "video").foregroundStyle(Ink.quiet).accessibilityHidden(true)
+                        Text(call.title ?? tr("You are in a call")).lineLimit(1)
+                        Text(call.service).foregroundStyle(Ink.quiet).lineLimit(1).layoutPriority(1)
+                    }
+                    .help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
+                }
+                if !missing.isEmpty {
+                    Notice(action: tr("Finish setting up…")) { model.showsSetup = true } words: {
+                        if setup.isRunning {
+                            ProgressView().controlSize(.small).accessibilityHidden(true)
+                            Text(setup.secondsLeft.map { tr("Downloading the models, about \(length(inWords: max($0, 60))) left") } ?? tr("Downloading the models"))
+                        } else {
+                            Image(systemName: "arrow.down.circle").foregroundStyle(Ink.warning).accessibilityHidden(true)
+                            Text(tr("Still to download: \(missing.map(\.title).joined(separator: " · "))")).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
             }
-            Spacer(minLength: Space.m)
-            if model.isRecording {
-                Button(tr("Follow live"), systemImage: "waveform") { model.selection = model.recordingID }.glassButton()
-            } else {
-                Button(tr("Record"), systemImage: "record.circle.fill") { model.startRecording() }.prominentButton().tint(Ink.recordFill)
-                    .help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
-            }
         }
+    }
+}
+
+/// A slim row with one button.
+private struct Notice<Words: View>: View {
+    let action: String
+    let run: () -> Void
+    @ViewBuilder var words: Words
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            HStack(spacing: Space.s) { words }
+                .font(.detail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action, action: run).buttonStyle(PillButton())
+        }
+        .padding(.leading, Space.m).padding(.trailing, Space.s).padding(.vertical, Space.s)
+        .background(Ink.hover, in: .rect(cornerRadius: Radius.chip))
     }
 }
 
 extension View {
     /// What the window shows while no meeting is open.
     func firstPage() -> some View {
-        whitePage()
-            .navigationTitle(tr("Home")).withoutBarTitle()
-            .toolbar {
-                // Without it macOS puts the button at the left.
-                if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) } else { ToolbarItem(placement: .primaryAction) { Spacer() } }
-                ToolbarItem(placement: .primaryAction) { SettingsLink { Label(tr("Settings…"), systemImage: "gearshape") }.help(tr("Settings…")) }
-            }
+        whitePage().navigationTitle(tr("Home")).withoutBarTitle()
     }
 }

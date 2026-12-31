@@ -158,7 +158,7 @@ enum Pen {
     static let hairline = ink(0.09), wash = ink(0.04), code = ink(0.07)
     /// Behind what is chosen, behind selected words and behind what the pointer is on.
     static let chosen = accent(0.13), selection = accent(0.22), hover = ink(0.045)
-    static let link = NSColor(Ink.mine), underline = accent(0.4)
+    static let link = NSColor(Ink.mine), underline = accent(0.4), tick = accent(0.7)
 
     private static func accent(_ alpha: CGFloat) -> NSColor {
         NSColor(name: nil) { look in
