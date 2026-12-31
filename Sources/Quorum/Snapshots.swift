@@ -98,7 +98,7 @@
             await page("transcript", m, .init(page: .transcript))
             await page("notes", m, .init(page: .notes))
             await page("inspector", m, .init(inspector: true), width: 1320)
-            await page("find", m, .init(page: .transcript, find: "remote"))
+            await page("find", m, .init(page: .transcript, find: L10n.language == "vi" ? "sân khấu" : "remote"))
             await page("search", m, search: L10n.language == "vi" ? "cua hang" : "stores")
             await page("compare", m, .init(page: .transcript, comparing: true))
             if wants("sidebar") { await shootSidebar(model, file("sidebar")) }

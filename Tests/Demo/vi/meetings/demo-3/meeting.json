@@ -1,16 +1,15 @@
 {
   "id": "demo-3",
-  "title": "Khởi động dự án: điều khiển từ xa mới",
+  "title": "Chốt phương án khu vui chơi mới",
   "titleEdited": false,
   "startedAt": "2026-12-30T03:00:00Z",
-  "duration": 1272,
-  "app": "Google Meet",
+  "duration": 1014,
+  "app": "Zoom",
   "state": "processed",
   "notes": "",
   "speakerNames": {
-    "s1": "David",
-    "s2": "Craig",
-    "s3": "Andrew"
+    "s1": "Tuấn",
+    "s2": "Hùng"
   },
   "recognised": [
     "s2"
