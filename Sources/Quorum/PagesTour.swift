@@ -1,0 +1,116 @@
+#if DEBUG
+    import AppKit
+    import QuorumCore
+    import SwiftUI
+
+    /// Debug builds only, with `QUORUM_ROOT` set. `QUORUM_PAGES=<file>` goes through the pages of a meeting as a user does and checks that
+    /// nothing else in the window is built or drawn anew: not the buttons, not the list, not the inspector.
+    @MainActor
+    enum PagesTour {
+        static func run(_ model: AppModel, report: URL) {
+            Task {
+                var lines: [String] = [], failures = 0
+                func check(_ name: String, _ ok: Bool) {
+                    if !ok { failures += 1 }
+                    lines.append("\(ok ? "ok  " : "FAIL") \(name)")
+                    try? lines.joined(separator: "\n").write(to: report, atomically: true, encoding: .utf8)
+                }
+                func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+
+                NSApp.windows.forEach { $0.orderOut(nil) }
+                guard let meeting = model.meetings.first(where: { $0.minutesID != nil && $0.transcriptID != nil }) else { exit(1) }
+                model.selection = meeting.id
+                UserDefaults.quorum.set(true, forKey: "inspector")
+                let size = CGSize(width: 1320, height: 780)
+                let window = NSWindow(contentRect: .init(origin: .init(x: 80, y: 80), size: size),
+                                      styleMask: [.titled, .fullSizeContentView, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.toolbarStyle = .unified
+                let host = NSHostingController(rootView: MainView(model: model).frame(minWidth: 820, minHeight: 520))
+                host.sceneBridgingOptions = [.toolbars, .title]
+                window.contentViewController = host
+                window.setContentSize(size)
+                Snapshots.show(window)
+                await pause(2.5)
+                model.showsSetup = false
+                window.attachedSheet.map(window.endSheet)
+                await pause(0.5)
+
+                guard let frame = window.contentView?.superview, let tabs: NSSegmentedControl = find(in: frame), tabs.segmentCount == 3 else {
+                    check("the three pages are there to choose", false)
+                    exit(1)
+                }
+                func go(to page: Int) {
+                    tabs.selectedSegment = page
+                    tabs.sendAction(tabs.action, to: tabs.target)
+                }
+                // Each page once: from then on it is there.
+                for page in [1, 2, 0] {
+                    go(to: page)
+                    await pause(0.8)
+                }
+                let buttons = window.toolbar?.items.map(ObjectIdentifier.init) ?? [], pages = scrolls(in: frame)
+                for (page, name) in [(1, "transcript"), (2, "notes"), (0, "minutes")] {
+                    let before = Snapshots.image(of: window).image
+                    let began = CACurrentMediaTime()
+                    go(to: page)
+                    frame.layoutSubtreeIfNeeded()
+                    let took = (CACurrentMediaTime() - began) * 1000
+                    var worst = (left: 0.0, right: 0.0)
+                    for _ in 0..<12 {
+                        await pause(0.03)
+                        let now = Snapshots.image(of: window).image
+                        // The columns below the bar; the shades of a button under it belong to the page.
+                        worst.left = max(worst.left, difference(before, now, x: 0..<200, of: size))
+                        worst.right = max(worst.right, difference(before, now, x: 1075..<1320, of: size))
+                    }
+                    check("\(name): the buttons above are the same", (window.toolbar?.items.map(ObjectIdentifier.init) ?? []) == buttons)
+                    check("\(name): the list stands still (\(percent(worst.left)) changed)", worst.left < 0.001)
+                    check("\(name): the inspector stands still (\(percent(worst.right)) changed)", worst.right < 0.001)
+                    check("\(name): no page is made anew", scrolls(in: frame) == pages)
+                    check("\(name): there in \(String(format: "%.1f", took)) ms", took < 100)
+                }
+
+                // The inspector opens and closes: afterwards the transcript is drawn once, where it stood before.
+                go(to: 1)
+                await pause(1)
+                let whole = Snapshots.image(of: window).image
+                for shown in [false, true] {
+                    UserDefaults.quorum.set(shown, forKey: "inspector")
+                    await pause(1.2)
+                    Snapshots.picture(of: window, report.deletingLastPathComponent().appending(path: "pages-inspector-\(shown ? "on" : "off").png"))
+                }
+                let changed = difference(whole, Snapshots.image(of: window).image, x: 0..<1320, of: size)
+                check("closing and opening the inspector leaves the page as it was (\(percent(changed)) changed)", changed < 0.002)
+                lines.append("\(failures) failures")
+                try? lines.joined(separator: "\n").write(to: report, atomically: true, encoding: .utf8)
+                exit(failures == 0 ? 0 : 1)
+            }
+        }
+
+        private static func percent(_ part: Double) -> String { String(format: "%.3f%%", part * 100) }
+
+        private static func find<T: NSView>(in view: NSView) -> T? {
+            (view as? T) ?? view.subviews.lazy.compactMap { find(in: $0) }.first
+        }
+
+        private static func scrolls(in view: NSView) -> Set<ObjectIdentifier> {
+            view.subviews.reduce(into: view is NSScrollView ? [ObjectIdentifier(view)] : []) { $0.formUnion(scrolls(in: $1)) }
+        }
+
+        /// Share of the points of a column, below the bar and above the player, that look different.
+        private static func difference(_ a: NSBitmapImageRep?, _ b: NSBitmapImageRep?, x: Range<Int>, of size: CGSize) -> Double {
+            guard let a, let b, a.pixelsWide == b.pixelsWide, a.pixelsHigh == b.pixelsHigh, let one = a.bitmapData, let two = b.bitmapData else { return 1 }
+            let scale = Double(a.pixelsWide) / size.width, bytes = a.bitsPerPixel / 8
+            var changed = 0, all = 0
+            for y in stride(from: Int(60 * scale), to: a.pixelsHigh - Int(60 * scale), by: 2) {
+                for x in stride(from: Int(Double(x.lowerBound) * scale), to: Int(Double(x.upperBound) * scale), by: 2) {
+                    let at = y * a.bytesPerRow + x * bytes
+                    all += 1
+                    if (0..<3).contains(where: { abs(Int(one[at + $0]) - Int(two[at + $0])) > 12 }) { changed += 1 }
+                }
+            }
+            return Double(changed) / Double(max(all, 1))
+        }
+    }
+#endif

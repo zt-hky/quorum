@@ -203,7 +203,7 @@ struct JoinProgress: View {
             HStack(spacing: 10) {
                 ProgressView(value: joining.fraction).progressViewStyle(.circular).controlSize(.small)
                 Text(tr("Joining \(joining.ids.count) recordings")).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                Button(tr("Cancel")) { model.cancelJoin() }.buttonStyle(.link)
+                Button(tr("Cancel")) { model.cancelJoin() }.buttonStyle(TextButton())
             }
             .padding(.horizontal, 18).frame(height: 40).glass(in: .capsule).padding(12)
         }

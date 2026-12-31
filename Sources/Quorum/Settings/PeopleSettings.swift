@@ -89,7 +89,7 @@ struct PeopleSettings: View {
 
     private func row(_ person: Person) -> some View {
         HStack(spacing: Space.m) {
-            Avatar(name: person.name, color: Ink.mine, size: 30)
+            Avatar(name: person.name, color: .gray, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(person.name).fontWeight(.medium)
                 let heard = tr("Meetings: \(model.meetings(with: person)) · Speech: \(clock(person.seconds))")

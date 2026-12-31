@@ -46,7 +46,8 @@ final class LiveLevels {
 
 @MainActor @Observable
 final class AppModel {
-    struct Job: Equatable { var stage: String, fraction: Double? }
+    /// `isThinking`: an AI is at it now, not the network or a wait.
+    struct Job: Equatable { var stage: String, fraction: Double?, isThinking = false }
     struct Joining: Equatable { var ids: [String], fraction: Double }
 
     let library: Library
@@ -983,8 +984,8 @@ final class AppModel {
         if !working.contains(id) { end(id) }
     }
 
-    func report(_ id: String, _ stage: String, _ fraction: Double? = nil) {
-        if jobs[id] != nil, !(tasks[id]?.isCancelled ?? false) { jobs[id] = Job(stage: stage, fraction: fraction) }
+    func report(_ id: String, _ stage: String, _ fraction: Double? = nil, isThinking: Bool = false) {
+        if jobs[id] != nil, !(tasks[id]?.isCancelled ?? false) { jobs[id] = Job(stage: stage, fraction: fraction, isThinking: isThinking) }
     }
 
     // MARK: quorum:// links

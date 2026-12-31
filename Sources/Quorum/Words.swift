@@ -124,7 +124,7 @@ struct SuggestedWords: View {
         return HStack(spacing: 0) {
             Button { withMotion { model.accept([word]) } } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: "plus").font(.small.weight(.semibold)).foregroundStyle(Ink.mine)
+                    Image(systemName: "plus").font(.small.weight(.semibold)).foregroundStyle(Ink.quiet)
                     Text(text).fontWeight(.medium)
                 }
                 .padding(.leading, 10).padding(.trailing, 6).frame(minHeight: 24).contentShape(.rect)

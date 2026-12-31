@@ -46,7 +46,7 @@ struct KindMenu: View {
                         openSettings()
                     }
                 } label: { Label(kind?.name ?? tr("Kind of minutes"), systemImage: (kind ?? .general).symbol) }
-                    .menuStyle(.button).buttonStyle(.borderless).fixedSize().disabled(model.jobs[meeting.id] != nil)
+                    .menuStyle(.button).buttonStyle(.borderless).fixedSize().padding(.leading, -4).disabled(model.jobs[meeting.id] != nil)
                     .accessibilityLabel(tr("Kind of minutes")).accessibilityValue(kind?.name ?? "")
                 if kind != nil, meeting.kind == nil, model.settings.minutesKind == nil {
                     Text(tr("chosen by the AI"))

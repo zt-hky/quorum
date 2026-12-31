@@ -46,10 +46,10 @@ struct Pipeline {
 
     /// Work with a model on this Mac, which waits while a call or a recording is on.
     private func onMac<T: Sendable>(_ stage: String, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
-        model.report(id, stage)
+        model.report(id, stage, isThinking: true)
         let model = model, id = id
         return try await ModelQueue.shared.run(waiting: { held in
-            Task { @MainActor in model.report(id, held ? tr("Paused until your call ends") : stage) }
+            Task { @MainActor in model.report(id, held ? tr("Paused until your call ends") : stage, isThinking: !held) }
         }, work)
     }
 
@@ -195,7 +195,7 @@ struct Pipeline {
     /// The words of each track; `onMac` is how many seconds a model on this Mac took.
     private func words(_ engine: String, _ name: String, _ tracks: [Track]) async throws -> (words: [[SpokenWord]], onMac: Double?) {
         let settings = model.settings, id = id, model = model, vocabulary = model.listenedFor.map(\.text)
-        let report: @Sendable (Double) -> Void = { done in Task { @MainActor in model.report(id, tr("\(name) is transcribing"), done) } }
+        let report: @Sendable (Double) -> Void = { done in Task { @MainActor in model.report(id, tr("\(name) is transcribing"), done, isThinking: true) } }
         report(0)
         if let local = LocalModel.all.first(where: { $0.id == engine }) {
             let file = model.models.path(local)
@@ -243,7 +243,7 @@ struct Pipeline {
         for provider in settings.providers where writers.contains(provider.id) {
             try Task.checkCancellation()
             let stage = tr("\(provider.writerName) is writing the minutes")
-            model.report(id, stage)
+            model.report(id, stage, isThinking: true)
             await attempt(provider.name) {
                 let key = provider.kind == .ollama ? "" : try Keychain.key(provider.id, at: provider.keyPlace, model.settings)
                 let work: @Sendable () async throws -> MinutesRun = {

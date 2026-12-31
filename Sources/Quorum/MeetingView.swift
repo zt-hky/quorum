@@ -76,6 +76,8 @@ struct MeetingView: View {
     @State private var page = Page.minutes
     /// Until the user chooses a page, the page shows the furthest thing there is: minutes, else the transcript.
     @State private var pagePicked = false
+    /// Pages that were seen stay as they are, each where it was read last: going back and forth loads nothing again.
+    @State private var opened: Set<Page> = []
     @State private var comparing = false
     @State private var docs = MeetingDocs()
     @State private var notes = NotesDraft()
@@ -97,6 +99,8 @@ struct MeetingView: View {
     private var isRecording: Bool { model.recordingID == meeting.id }
     private var job: AppModel.Job? { model.jobs[meeting.id] }
     private var hasDocuments: Bool { !(docs.transcripts.isEmpty && docs.runs.isEmpty) }
+    /// Known before the files are read, so that the buttons above the page do not come and go.
+    private var isWritten: Bool { docs.loaded ? hasDocuments : (meeting.transcriptID ?? meeting.minutesID) != nil }
     private var canCompare: Bool { docs.transcripts.count > 1 || docs.runs.count > 1 }
     private var current: Found? { found.indices.contains(place) ? found[place] : nil }
     private var cast: Cast? {
@@ -109,20 +113,20 @@ struct MeetingView: View {
             // What the page needs changes with its width. Asked for its least width, it would send the columns of a narrow window round in
             // circles until AppKit gives up and ends the app.
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-            .background { Backdrop() }
+            .whitePage()
             .inspector(isPresented: Binding(get: { (inspecting || preview.inspector) && !isRecording }, set: { inspecting = $0 })) {
                 MeetingInspector(model: model, meeting: meeting, docs: docs, cast: cast, runAgain: { choosing = true }) {
                     finding = false
                     withMotion { comparing = true }
                 }
-                .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
+                .inspectorColumnWidth(min: 250, ideal: 250, max: 340)
             }
             .navigationTitle(meeting.title)
             .withoutBarTitle()
             .toolbar { tools }
     }
 
-    /// A recording is laid out on sheets of its own.
+    /// The page, and the player over its end. A recording has nothing to play yet.
     @ViewBuilder private var sheet: some View {
         if isRecording { content } else {
             content
@@ -133,7 +137,6 @@ struct MeetingView: View {
                     PlayerBar(model: model, meeting: meeting, transcript: transcript)
                         .background { LinearGradient(colors: [page.opacity(0), page], startPoint: .top, endPoint: .center) }
                 }
-                .paper().padding([.horizontal, .bottom], 10)
         }
     }
 
@@ -147,7 +150,9 @@ struct MeetingView: View {
             .onChange(of: query) { place = 0 }
             .onChange(of: job?.stage, initial: true) { stepBegan = job == nil ? nil : .now }
             .onChange(of: meeting.notes) { notes.take(meeting.notes) }
+            .onChange(of: page, initial: true) { opened.insert(page) }
             .onAppear {
+                if meeting.minutesID == nil, meeting.transcriptID != nil { page = .transcript }
                 notes.save = { [model, id = meeting.id] text in model.update(id) { $0.notes = text } }
                 notes.take(meeting.notes)
                 if let page = preview.page { (self.page, pagePicked) = (page, true) }
@@ -176,7 +181,10 @@ struct MeetingView: View {
     private var pageChoice: Binding<Page> {
         Binding(get: { page }, set: { new in
             pagePicked = true
-            withMotion { page = new }
+            guard new != page else { return }
+            // What is typed on a page is saved when it leaves, and keys go to the one that is seen.
+            NSApp.keyWindow?.makeFirstResponder(nil)
+            page = new
             if new != .transcript { finding = false }
         })
     }
@@ -192,26 +200,45 @@ struct MeetingView: View {
             } else {
                 TranscriptComparison(model: model, meeting: meeting, transcripts: docs.transcripts) { withMotion { comparing = false } }
             }
-        } else if page == .transcript, docs.loaded, hasDocuments, let transcript, let cast {
+        } else if docs.loaded, hasDocuments {
+            ZStack {
+                if isOpen(.minutes) { scrolling(isSeen: page == .minutes) { minutesPage }.seen(page == .minutes) }
+                if isOpen(.transcript) { transcriptPage.seen(page == .transcript) }
+                if isOpen(.notes) { scrolling(isSeen: page == .notes) { NotesEditor(draft: notes) }.seen(page == .notes) }
+            }
+        } else {
+            scrolling { if docs.loaded { beginning } }
+        }
+    }
+
+    private func isOpen(_ one: Page) -> Bool { page == one || opened.contains(one) }
+
+    private func scrolling(isSeen: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                header
+                content()
+            }
+            .page().padding(.horizontal, Space.xxl).padding(.top, Space.xl).padding(.bottom, 36)
+            .background(AwayScroll(isSeen: isSeen))
+        }
+        .fadingTop()
+    }
+
+    @ViewBuilder private var transcriptPage: some View {
+        if let transcript, let cast {
             // It scrolls by itself, the header along with it.
-            TranscriptView(cast: cast, transcript: transcript, found: found, current: current, askWho: { inspecting = true }, save: { save($0) }) { header }
+            TranscriptView(cast: cast, transcript: transcript, isSeen: page == .transcript, found: found, current: current, askWho: { inspecting = true }, save: { save($0) }) { header }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if finding { FindBar(query: $query, count: found.count, current: place, step: step) { finding = false } }
                 }
         } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    header
-                    if docs.loaded { document }
-                }
-                .page().padding(.horizontal, 40).padding(.top, Space.xl).padding(.bottom, 36)
-            }
-            .fadingTop()
+            scrolling { EmptyView() }
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.s) {
             EditableText(text: Binding(get: { meeting.title }, set: { title in
                 model.update(meeting.id) {
                     $0.title = title.isEmpty ? $0.title : title
@@ -220,67 +247,43 @@ struct MeetingView: View {
             }), placeholder: tr("Meeting name"))
             .font(.pageTitle).accessibilityAddTraits(.isHeader)
             facts
-            StatusLine(status: model.status(of: meeting, transcript: transcript, run: run, since: stepBegan), showsAction: hasDocuments || job != nil || !meeting.problems.isEmpty, act: act)
+            StatusLine(status: model.status(of: meeting, transcript: transcript, run: run, since: stepBegan), isThinking: job?.isThinking ?? false, showsAction: hasDocuments || job != nil || !meeting.problems.isEmpty, act: act)
         }
     }
 
-    /// When, how long, where and who, each in a capsule of its own.
+    /// When, how long and where, in one quiet line.
     private var facts: some View {
-        Flow(spacing: 6) {
-            fact(meeting.startedAt.long, "calendar")
-            fact(length(inWords: meeting.duration), "clock")
-            if let app = meeting.app { fact(app, "video") }
-            if let speakers = transcript?.speakers, speakers.count > 1 {
-                HStack(spacing: 6) {
-                    HStack(spacing: -5) {
-                        ForEach(speakers.prefix(4), id: \.self) { speaker in
-                            Avatar(name: meeting.name(of: speaker), color: Ink.of(speaker), size: 18)
-                                .overlay(Circle().strokeBorder(Color(nsColor: .textBackgroundColor), lineWidth: 1.5))
-                        }
-                    }
-                    Text(tr("\(speakers.count) people"))
-                }
-                .padding(.leading, -5).chip()
-                .accessibilityElement(children: .ignore).accessibilityLabel(tr("\(speakers.count) people"))
-            }
+        Flow(spacing: Space.l, lineSpacing: 2) {
+            Text(meeting.startedAt.long)
+            Text(length(inWords: meeting.duration))
+            if let app = meeting.app { Text(app) }
         }
-        .foregroundStyle(Ink.quiet)
+        .font(.detail).foregroundStyle(Ink.quiet)
     }
 
-    private func fact(_ text: String, _ symbol: String) -> some View {
-        Label(text, systemImage: symbol).labelGap(5).chip()
-    }
-
-    @ViewBuilder private var document: some View {
-        if !hasDocuments {
-            if job == nil {
-                StartBlock(model: model, meeting: meeting) { choosing = true }
-            } else {
-                waiting(tr("The transcript appears here as soon as it is ready."))
-            }
-            VStack(alignment: .leading, spacing: Space.s) {
-                SectionTitle(tr("Notes"), "square.and.pencil", .secondary)
-                NotesEditor(draft: notes)
-            }
+    /// What stands here before anything was written.
+    @ViewBuilder private var beginning: some View {
+        if job == nil {
+            StartBlock(model: model, meeting: meeting) { choosing = true }
         } else {
-            switch page {
-            case .minutes:
-                if let run {
-                    KindMenu(model: model, meeting: meeting, run: run)
-                    MinutesView(player: model.player, minutes: Binding(get: { run.minutes }, set: { save($0, in: run) }), people: attendees,
-                                version: "\(meeting.id) \(run.id) \(run.createdAt.timeIntervalSince1970)", editor: minutesEditor)
-                } else if job != nil {
-                    VStack(alignment: .leading, spacing: Space.m) {
-                        waiting(tr("The minutes are being written."))
-                        Button(tr("Read the transcript meanwhile")) { pageChoice.wrappedValue = .transcript }.buttonStyle(.link)
-                    }
-                } else {
-                    StartBlock(model: model, meeting: meeting, hasTranscript: true) { choosing = true }
-                }
-            // The transcript is a page of its own, see `content`.
-            case .transcript: EmptyView()
-            case .notes: NotesEditor(draft: notes)
-            }
+            waiting(tr("The transcript appears here as soon as it is ready."))
+        }
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(tr("Notes")).font(.section).accessibilityAddTraits(.isHeader)
+            NotesEditor(draft: notes)
+        }
+    }
+
+    @ViewBuilder private var minutesPage: some View {
+        if let run {
+            KindMenu(model: model, meeting: meeting, run: run)
+            MinutesView(player: model.player, minutes: Binding(get: { run.minutes }, set: { save($0, in: run) }), people: attendees,
+                        version: "\(meeting.id) \(run.id) \(run.createdAt.timeIntervalSince1970)", editor: minutesEditor)
+        } else if job != nil {
+            waiting(tr("The minutes are being written."))
+            Button(tr("Read the transcript meanwhile")) { pageChoice.wrappedValue = .transcript }.buttonStyle(TextButton())
+        } else {
+            StartBlock(model: model, meeting: meeting, hasTranscript: true) { choosing = true }
         }
     }
 
@@ -292,23 +295,29 @@ struct MeetingView: View {
         return speakers.sorted().map { Attendee(name: meeting.name(of: $0), speaker: $0) }
     }
 
-    /// The line above already turns; this only says what the empty place is for.
-    private func waiting(_ text: String) -> some View { Text(text).font(.reading).foregroundStyle(Ink.quiet) }
+    /// The line above says what goes on; this says what the empty place is for.
+    private func waiting(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            Text(text).font(.reading).foregroundStyle(Ink.quiet)
+            if job?.isThinking == true { ThinkingPage() }
+        }
+    }
 
     // MARK: Controls
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         if !isRecording {
             ToolbarItem(placement: .principal) {
-                if hasDocuments {
+                if isWritten {
                     Picker(tr("Page"), selection: pageChoice) { ForEach(Page.allCases, id: \.self) { Text($0.title) } }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
             }
             // Without it, and without the picker in the middle, macOS puts what follows at the left.
             if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) } else { ToolbarItem(placement: .primaryAction) { Spacer() } }
-            if page == .minutes, run != nil, !comparing {
-                ToolbarItemGroup(placement: .primaryAction) { FormatTools(editor: minutesEditor) }
+            // There on every page: buttons that come and go make macOS build the whole bar anew, over all three columns.
+            if isWritten {
+                ToolbarItemGroup(placement: .primaryAction) { FormatTools(editor: minutesEditor).disabled(page != .minutes || run == nil || comparing) }
                 if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
             }
             ToolbarItem(placement: .primaryAction) { AddToMeetingMenu(model: model, meeting: meeting) }
@@ -318,11 +327,12 @@ struct MeetingView: View {
                 } label: {
                     Label(tr("Share"), systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon)
                 }
-                .help(tr("Copy, export, email or send the minutes")).disabled(!hasDocuments)
+                .help(tr("Copy, export, email or send the minutes")).disabled(!isWritten)
             }
             if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
             ToolbarItem(placement: .primaryAction) {
-                Toggle(isOn: $inspecting) { Label(tr("Inspector"), systemImage: "sidebar.trailing") }
+                Button { inspecting.toggle() } label: { Label(tr("Inspector"), systemImage: "sidebar.trailing") }
+                    .accessibilityAddTraits(inspecting ? [.isToggle, .isSelected] : .isToggle)
                     .help(tr("People, words, versions and files (⌥⌘I)"))
             }
         }
@@ -400,5 +410,20 @@ struct MeetingView: View {
         let (gone, kept) = speaker == Speaker.me ? (other, speaker) : (speaker, other)
         model.merge(gone, into: kept, in: meeting.id)
         Task { await load() }
+    }
+}
+
+private extension View {
+    /// One of several pages that lie on each other; the others keep their place and are out of reach.
+    func seen(_ isSeen: Bool) -> some View { opacity(isSeen ? 1 : 0).allowsHitTesting(isSeen).disabled(!isSeen).accessibilityHidden(!isSeen) }
+}
+
+/// Takes the scroll view of a page that lies behind another one off the screen: invisible alone it would still set the pointer and be drawn.
+private struct AwayScroll: NSViewRepresentable {
+    let isSeen: Bool
+
+    func makeNSView(context _: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context _: Context) {
+        if view.enclosingScrollView?.isHidden == isSeen { view.enclosingScrollView?.isHidden = !isSeen }
     }
 }

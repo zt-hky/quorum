@@ -7,6 +7,8 @@ import SwiftUI
 struct TranscriptView<Header: View>: View {
     let cast: Cast
     let transcript: Transcript
+    /// Behind another page it rests.
+    var isSeen = true
     var found: [Found] = []
     var current: Found?
     /// Opens the place where voices are named.
@@ -22,7 +24,7 @@ struct TranscriptView<Header: View>: View {
     var body: some View {
         GeometryReader { area in
             TranscriptPage(content: TranscriptContent(
-                cast: cast, transcript: transcript, found: found, current: current, inset: area.safeAreaInsets.top, bottom: area.safeAreaInsets.bottom,
+                cast: cast, transcript: transcript, isSeen: isSeen, found: found, current: current, inset: area.safeAreaInsets.top, bottom: area.safeAreaInsets.bottom,
                 header: AnyView(top),
                 lesson: lesson.map { ($0.turn, AnyView(offer($0.words))) }, save: save, edit: edit, split: split))
                 // Under the buttons of the window and the player, where the words fade out.
@@ -32,15 +34,15 @@ struct TranscriptView<Header: View>: View {
 
     private var top: some View {
         let open = cast.open.count
-        return VStack(alignment: .leading, spacing: Space.xl) {
+        return VStack(alignment: .leading, spacing: Space.l) {
             header()
             if open > 0 {
                 // A name the app guessed, or none at all: said once, above the first line, where it is seen without opening anything.
                 Button(action: askWho) {
                     Label(open == 1 ? tr("One voice to name or confirm") : tr("\(open) voices to name or confirm"), systemImage: "person.fill.questionmark")
-                        .labelGap(6).chip()
+                        .labelGap(6)
                 }
-                .buttonStyle(.plain).foregroundStyle(Ink.quiet).padding(.bottom, -Space.m)
+                .buttonStyle(TextButton()).font(.detail).padding(.bottom, -Space.s)
             }
         }
     }
@@ -49,7 +51,7 @@ struct TranscriptView<Header: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(words) { word in
                 HStack(spacing: 10) {
-                    Image(systemName: "character.book.closed.fill").foregroundStyle(Ink.mine).accessibilityHidden(true)
+                    Image(systemName: "character.book.closed.fill").foregroundStyle(Ink.quiet).accessibilityHidden(true)
                     Text(tr("Always write “\(word.text)” for “\(word.heard[0])”?")).lineLimit(2)
                     Button(tr("Always")) {
                         model.settings.keywords.remember(word)
@@ -64,7 +66,7 @@ struct TranscriptView<Header: View>: View {
             }
         }
         .font(.detail).controlSize(.small)
-        .padding(.horizontal, Space.m).padding(.vertical, Space.s).background(Ink.mine.opacity(0.08), in: .rect(cornerRadius: Radius.chip))
+        .padding(.horizontal, Space.m).padding(.vertical, Space.s).background(Ink.hover, in: .rect(cornerRadius: Radius.chip))
     }
 
     private func edit(_ id: Int, _ text: String) {
@@ -185,9 +187,9 @@ struct FindBar: View {
             Button(tr("Done"), action: close)
         }
         .buttonStyle(.borderless)
-        .padding(.horizontal, Space.l).frame(height: 40)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(.horizontal, Space.m).frame(height: 34)
+        .glass(in: .capsule)
+        .frame(maxWidth: 460).padding(.horizontal, Space.l).padding(.vertical, 6)
         .onAppear { focused = true }
     }
 }

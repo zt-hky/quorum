@@ -38,7 +38,7 @@ struct RecordingFace: View {
                     RecordDot()
                     // The card has no room for the time next to two buttons in every language.
                     if isOpen { Spacer(minLength: 0) } else { LiveClock(live: model.live).font(.system(size: 14, weight: .semibold)).fixedSize() }
-                    Button(tr("Stop and save")) { panel.send(.stop) }.buttonStyle(PillButton(role: .primary))
+                    Button(tr("Stop and save")) { panel.send(.stop) }.buttonStyle(PillButton(role: .record))
                     // Where the stop button was, so that a double click keeps the recording.
                     Button(tr("Keep recording")) { panel.send(.cancel) }.buttonStyle(PillButton())
                 }.padding(.trailing, 4)
@@ -246,7 +246,7 @@ struct LivePart: View {
             Toggle(isOn: $isOn) {
                 HStack(spacing: 6) {
                     Text(tr("Live transcript")).font(.system(size: 12, weight: .medium))
-                    if transcript.state == .loading { ProgressView().controlSize(.mini) }
+                    if transcript.isShown { ThinkingMark(size: 11, isOn: transcript.isAtWork) }
                     Spacer(minLength: 0)
                 }
             }.toggleStyle(.switch).controlSize(.mini)
@@ -255,7 +255,7 @@ struct LivePart: View {
                     Label(why, systemImage: "pause.circle.fill").font(.system(size: 11.5)).foregroundStyle(Ink.warning).fixedSize(horizontal: false, vertical: true)
                 }
                 if transcript.lines.isEmpty { hint.frame(maxWidth: .infinity).frame(height: height) } else {
-                    LiveWords(lines: transcript.lines, names: names, size: .card).frame(height: height)
+                    LiveWords(lines: transcript.lines, names: names, size: .card).padding(.horizontal, -Space.s).frame(height: height)
                 }
             }
         }
@@ -269,6 +269,8 @@ struct LivePart: View {
 
 extension LiveTranscript {
     var isShown: Bool { state != .off }
+    /// The model listens, or gets ready to.
+    var isAtWork: Bool { state == .on || state == .loading }
 }
 
 /// Changes the height of the live transcript, with the mouse or with VoiceOver.

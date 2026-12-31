@@ -66,7 +66,7 @@
             var tiles = [counting, talking].map { Tile(model: model, panel: $0) }
             for m in model.meetings.prefix(3) { tiles.append(Tile(model: model, panel: panel([(0, .started), (1, .stopped(m.id))]))) }
             if let m = model.meetings.first {
-                let job = AppModel.Job(stage: tr("\("Cohere Transcribe 2, Q8") is transcribing"), fraction: 0.42)
+                let job = AppModel.Job(stage: tr("\("Cohere Transcribe 2, Q8") is transcribing"), fraction: 0.42, isThinking: true)
                 tiles.append(Tile(model: model, panel: panel([(0, .started), (1, .stopped(m.id))]), preview: .init(job: job)))
             }
             return tiles

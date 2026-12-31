@@ -36,8 +36,17 @@ extension View {
         }
     }
 
+    /// Glass that gives way under the pointer, for a button of its own shape.
+    @ViewBuilder func glassToPress(in shape: some Shape) -> some View {
+        if #available(macOS 26, *) { glassEffect(.regular.interactive(), in: shape) } else { background(.primary.opacity(0.07), in: shape) }
+    }
+
     @ViewBuilder func prominentButton() -> some View {
         if #available(macOS 26, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
+    }
+
+    @ViewBuilder func glassButton() -> some View {
+        if #available(macOS 26, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
     }
 
     /// The first click works in a window that is not active. On macOS 14 `FloatingPanel` sees to it.

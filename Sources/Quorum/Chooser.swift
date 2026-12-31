@@ -19,26 +19,26 @@ struct StartBlock: View {
                 // Nothing can be done before speech can be turned into text.
                 Text(tr("Quorum turns speech into text with a model on this Mac. It is downloaded once.")).foregroundStyle(Ink.quiet)
                 HStack(spacing: Space.m) {
-                    SetupReminder(model: model).controlSize(.large)
-                    Button(tr("Other ways…"), action: openSettingsPage).buttonStyle(.link)
+                    SetupReminder(model: model)
+                    Button(tr("Other ways…"), action: openSettingsPage).buttonStyle(TextButton())
                 }
             } else if writers.isEmpty {
                 Text(tr("No AI is set up to write minutes yet.")).foregroundStyle(Ink.quiet)
                 HStack(spacing: Space.m) {
                     Button(action: openSettingsPage) { Text(tr("Set up the AI for minutes…")).padding(.horizontal, Space.s) }
-                        .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
-                    if !hasTranscript { Button(tr("Only transcribe")) { model.process(meeting.id, engines: engines, writers: []) } .buttonStyle(.link) }
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    if !hasTranscript { Button(tr("Only transcribe")) { model.process(meeting.id, engines: engines, writers: []) }.buttonStyle(TextButton()) }
                 }
             } else {
                 Button { model.process(meeting.id, engines: engines, writers: writers.map(\.id)) } label: {
-                    Label(tr("Write minutes"), systemImage: "text.badge.checkmark").font(.strong).padding(.horizontal, Space.m).frame(minHeight: 26)
+                    Label(tr("Write minutes"), systemImage: "sparkles").padding(.horizontal, Space.xs)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 let online = engines.filter(model.leaves(engine:)).map(model.engineName) + writers.filter { !$0.isLocal }.map(\.name)
                 HStack(spacing: 5) {
                     Text(Self.with(engines.map(model.engineName) + writers.map(\.writerName), onMac: online.isEmpty))
                     Text("·").accessibilityHidden(true)
-                    Button(tr("Change…"), action: choose).buttonStyle(.link)
+                    Button(tr("Change…"), action: choose).buttonStyle(TextButton())
                 }
                 .font(.detail).foregroundStyle(Ink.quiet)
                 if !online.isEmpty {
@@ -92,10 +92,10 @@ struct AIChooser: View {
             }
             if ready.isEmpty { Button(tr("Set up the AI for minutes…"), action: openSettingsPage) }
             HStack(spacing: Space.l) {
-                Button(action: start) { Text(tr("Run")).font(.strong).padding(.horizontal, Space.l).frame(minHeight: 24) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                Button(action: start) { Text(tr("Run")).padding(.horizontal, Space.s) }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                     .disabled(engines.isEmpty && (writers.isEmpty || transcripts.isEmpty))
-                Button(tr("Add online AI…"), action: openSettingsPage).buttonStyle(.link).help(tr("Gemini, OpenAI, Groq… need an API key"))
+                Button(tr("Add online AI…"), action: openSettingsPage).buttonStyle(TextButton()).help(tr("Gemini, OpenAI, Groq… need an API key"))
             }
         }
         .onAppear {
@@ -135,7 +135,7 @@ struct AIChooser: View {
                 withMotion { if on { set.wrappedValue.remove(id) } else { set.wrappedValue.insert(id) } }
             } label: {
                 face(id, name, on: on, leaves: leaves, done: done) {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? AnyShapeStyle(Ink.mine) : AnyShapeStyle(.tertiary))
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                 }
             }
             .buttonStyle(.plain)
@@ -163,8 +163,8 @@ struct AIChooser: View {
             trailing()
         }
         .padding(11)
-        .background(on ? AnyShapeStyle(Ink.mine.opacity(0.09)) : AnyShapeStyle(.primary.opacity(0.035)), in: .rect(cornerRadius: Radius.card))
-        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(on ? AnyShapeStyle(Ink.mine.opacity(0.7)) : AnyShapeStyle(.primary.opacity(0.06)), lineWidth: on ? 1.5 : 1))
+        .background(on ? Ink.chosen : .primary.opacity(0.035), in: .rect(cornerRadius: Radius.card))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.primary.opacity(on ? 0.5 : 0.06), lineWidth: on ? 1.5 : 1))
         .contentShape(.rect(cornerRadius: Radius.card))
     }
 }

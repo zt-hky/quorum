@@ -139,7 +139,7 @@ struct MenuBarPanel: View {
                 }
                 Spacer(minLength: 0)
                 // Opening this was the first of the two clicks.
-                Button { model.stopRecording() } label: { Label(tr("Stop"), systemImage: "stop.fill") }.buttonStyle(PillButton(role: .stop))
+                Button { model.stopRecording() } label: { Label(tr("Stop"), systemImage: "stop.fill") }.buttonStyle(PillButton(role: .record))
                     .help(tr("Stop recording (\(model.settings.shortcut.label))")).accessibilityLabel(tr("Stop recording"))
             }
             Lanes(model: model, panel: panel)
@@ -184,13 +184,13 @@ struct MenuBarPanel: View {
     private func recordButton(_ title: String) -> some View {
         Button { model.startRecording() } label: {
             HStack(spacing: 8) {
-                Image(systemName: "record.circle.fill")
+                RecordMark(size: 15)
                 Text(title)
                 Spacer(minLength: 0)
-                Text(verbatim: model.settings.shortcut.label).font(.small.weight(.medium)).opacity(0.85).accessibilityHidden(true)
+                Text(verbatim: model.settings.shortcut.label).font(.small).foregroundStyle(Ink.quiet).accessibilityHidden(true)
             }
         }
-        .buttonStyle(PillButton(role: .primary, wide: true))
+        .buttonStyle(PillButton(wide: true))
     }
 
     // MARK: Meetings
@@ -241,14 +241,13 @@ private struct MenuRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
-                VoicePrint(peaks: model.peaks(meeting.id), size: 28)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(meeting.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                    Text(job.map { "\($0.stage)\($0.fraction.map { " \(Int($0 * 100))%" } ?? "")" } ?? "\(meeting.startedAt.time) · \(length(inWords: meeting.duration))")
+                    Text(job.map { "\($0.stage)\($0.fraction.map { " \(Int($0 * 100))%" } ?? "")" } ?? "\(meeting.startedAt.time), \(length(inWords: meeting.duration))")
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).monospacedDigit()
                 }
                 Spacer(minLength: 0)
-                if let job { ProgressView(value: job.fraction).progressViewStyle(.circular).controlSize(.small).accessibilityHidden(true) }
+                if job?.isThinking == true { ThinkingMark(size: 13) } else if let job { ProgressView(value: job.fraction).progressViewStyle(.circular).controlSize(.small).accessibilityHidden(true) }
             }
             .padding(.horizontal, 8).padding(.vertical, 5).contentShape(.rect)
             .background(.primary.opacity(hovering ? 0.08 : 0), in: .rect(cornerRadius: 8))

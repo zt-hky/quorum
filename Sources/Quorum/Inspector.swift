@@ -43,7 +43,7 @@ struct MeetingInspector: View {
 
     private func section(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(title).font(.small.weight(.semibold)).foregroundStyle(Ink.quiet).textCase(.uppercase).accessibilityAddTraits(.isHeader)
+            Text(title).font(.strong).accessibilityAddTraits(.isHeader)
             content()
         }
     }
@@ -54,7 +54,7 @@ struct MeetingInspector: View {
         let open = cast.open
         ForEach(cast.transcript.shares, id: \.speaker) { share in
             HStack(spacing: 6) {
-                Circle().fill(Ink.of(share.speaker)).frame(width: 8, height: 8).accessibilityHidden(true)
+                Avatar(name: cast.meeting.name(of: share.speaker), color: Ink.of(share.speaker), size: 20)
                 SpeakerName(cast: cast, speaker: share.speaker)
                 Spacer(minLength: Space.xs)
                 HearButton(cast: cast, speaker: share.speaker)
@@ -134,11 +134,11 @@ struct MeetingInspector: View {
                 AITile(id: VersionID.maker(of: id), size: 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).fontWeight(.medium).lineLimit(1)
-                    Text([kind, onMac ? tr("on this Mac") : tr("online"), edited ? tr("edited by you") : nil].compactMap(\.self).joined(separator: " · "))
+                    Text([kind, onMac ? tr("on this Mac") : tr("online"), edited ? tr("edited by you") : nil].compactMap(\.self).joined(separator: ", "))
                         .font(.small).foregroundStyle(Ink.quiet).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if inUse { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Ink.mine).accessibilityLabel(tr("In use")) }
+                if inUse { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.primary).accessibilityLabel(tr("In use")) }
             }
             .frame(minHeight: 30).contentShape(.rect)
         }

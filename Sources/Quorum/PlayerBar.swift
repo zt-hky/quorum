@@ -1,7 +1,7 @@
 import QuorumCore
 import SwiftUI
 
-/// The recording itself, as a bar floating over the page: a timeline of who spoke when, with the moments the user marked
+/// The recording itself, as a bar floating over the page: who spoke when, with the moments the user marked
 /// as stars. The time moves ten times a second, so only the small views that show it read it.
 struct PlayerBar: View {
     let model: AppModel
@@ -13,12 +13,14 @@ struct PlayerBar: View {
     var body: some View {
         let player = model.player, peaks = model.peaks(meeting.id)
         HStack(spacing: Space.m) {
-            Timeline(player: player, meeting: meeting, mic: peaks.mic, system: peaks.system, voices: voices)
-            HStack(spacing: 6) {
+            HStack(spacing: 0) {
                 skip(-10, "gobackward.10", tr("Back 10 seconds"))
                 PlayButton(player: player)
                 skip(10, "goforward.10", tr("Forward 10 seconds"))
             }
+            Now(player: player)
+            Timeline(player: player, meeting: meeting, mic: peaks.mic, system: peaks.system, voices: voices)
+            Text(clock(meeting.duration)).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet).accessibilityHidden(true)
             Menu {
                 Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
                     ForEach([1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.speed($0)).tag($0) }
@@ -28,7 +30,7 @@ struct PlayerBar: View {
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 .help(tr("Change playback speed")).accessibilityLabel(tr("Speed"))
         }
-        .padding(.leading, Space.l).padding(.trailing, Space.m).frame(height: 64)
+        .padding(.leading, Space.s).padding(.trailing, Space.m).frame(height: 44)
         .glass(in: .rect(cornerRadius: Radius.bar, style: .continuous))
         .padding(Space.m)
         .task(id: transcript?.turns) {
@@ -41,7 +43,7 @@ struct PlayerBar: View {
 
     private func skip(_ seconds: Double, _ symbol: String, _ title: String) -> some View {
         Button { model.player.seek(model.player.time + seconds) } label: {
-            Image(systemName: symbol).font(.title3).frame(width: 40, height: 40).contentShape(.rect)
+            Image(systemName: symbol).font(.system(size: 13)).frame(width: 30, height: 32).contentShape(.rect)
         }
         .buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
@@ -52,8 +54,7 @@ private struct PlayButton: View {
 
     var body: some View {
         Button { player.toggle() } label: {
-            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.title2).foregroundStyle(.white).frame(width: 46, height: 40)
-                .background(Ink.fill, in: .rect(cornerRadius: Radius.chip)).contentShape(.rect)
+            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 17)).frame(width: 34, height: 32).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(player.isPlaying ? tr("Pause") : tr("Play")).help(tr("Play or pause: Space"))
     }
@@ -89,16 +90,14 @@ private struct Timeline: View {
         GeometryReader { area in
             let width = area.size.width, duration = meeting.duration
             ZStack(alignment: .topLeading) {
-                Shown(player: player, meeting: meeting, width: width)
                 Group {
                     Pieces(mic: mic, system: system, voices: voices, duration: duration).equatable().opacity(0.42)
                     Pieces(mic: mic, system: system, voices: voices, duration: duration).equatable()
                         .mask(alignment: .leading) { Played(player: player, duration: duration, width: width) }
                 }
-                .frame(height: 28).offset(y: 12)
-                Ruler(duration: duration).equatable().frame(height: 14).offset(y: 44)
+                .frame(height: 22).offset(y: 11)
             }
-            .frame(width: width, height: 64, alignment: .topLeading)
+            .frame(width: width, height: 44, alignment: .topLeading)
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 player.isScrubbing = true
@@ -109,10 +108,10 @@ private struct Timeline: View {
                 if case .active(let at) = phase { pointer = at.x } else { pointer = nil }
             }
             .overlay(alignment: .topLeading) { marks(width) }
-            .overlay(alignment: .topLeading) { Head(player: player, meeting: meeting, voices: voices, width: width) }
+            .overlay(alignment: .topLeading) { Head(player: player, meeting: meeting, width: width) }
             .overlay(alignment: .topLeading) { hover(width) }
         }
-        .frame(height: 64)
+        .frame(height: 44)
         .accessibilityElement().accessibilityLabel(tr("Playback position"))
         .accessibilityAdjustableAction { player.seek(player.time + ($0 == .increment ? 5 : -5)) }
         .modifier(PositionValue(player: player))
@@ -124,7 +123,7 @@ private struct Timeline: View {
             let at = min(max(pointer, 0), width)
             Text(clock(at / width * meeting.duration)).font(.small.weight(.medium).monospacedDigit())
                 .padding(.horizontal, 8).frame(height: 22).flag()
-                .fixedSize().frame(width: 0).offset(x: at, y: -28)
+                .fixedSize().frame(width: 0).offset(x: at, y: -24)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
     }
@@ -173,52 +172,6 @@ private struct Pieces: View, Equatable {
     }
 }
 
-/// Fine ticks with a time every so often.
-private struct Ruler: View, Equatable {
-    let duration: Double
-
-    var body: some View {
-        Canvas { context, size in
-            guard duration > 0, size.width > 0 else { return }
-            let steps: [Double] = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]
-            let step = steps.first { $0 / duration * size.width >= 84 } ?? 7200
-            let fine = step / 5
-            for i in 0...Int(duration / fine) {
-                let x = Double(i) * fine / duration * size.width
-                if i % 5 == 0, x < size.width - 80 {
-                    context.draw(label(Double(i) * fine), at: CGPoint(x: x, y: size.height / 2), anchor: .leading)
-                } else if i % 5 != 0, x < size.width - 48 {
-                    context.fill(Path(CGRect(x: x, y: size.height / 2 - 2.5, width: 1, height: 5)), with: .color(.primary.opacity(0.2)))
-                }
-            }
-            context.draw(label(duration), at: CGPoint(x: size.width, y: size.height / 2), anchor: .trailing)
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func label(_ time: Double) -> Text {
-        Text(clock(time)).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet)
-    }
-}
-
-/// The part of the meeting the transcript page shows, as a lighter window on the timeline.
-private struct Shown: View {
-    let player: Player
-    let meeting: Meeting
-    let width: CGFloat
-
-    var body: some View {
-        if player.meetingID == meeting.id, let shown = player.shown, meeting.duration > 0 {
-            let from = min(max(shown.lowerBound / meeting.duration, 0), 1) * width
-            let to = min(max(shown.upperBound / meeting.duration, 0), 1) * width
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.primary.opacity(0.06))
-                .strokeBorder(.primary.opacity(0.14))
-                .frame(width: max(to - from, 10), height: 52).offset(x: from, y: 6)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
 private struct Played: View {
     let player: Player
     let duration, width: CGFloat
@@ -228,33 +181,25 @@ private struct Played: View {
     }
 }
 
-/// Where the sound is: a line, and above the bar the time and who speaks then.
+/// The time the sound is at.
+private struct Now: View {
+    let player: Player
+
+    var body: some View {
+        Text(clock(player.time)).font(.small.weight(.medium).monospacedDigit()).frame(minWidth: 34, alignment: .trailing).accessibilityHidden(true)
+    }
+}
+
+/// Where the sound is, as a red line, like the needle of a recorder.
 private struct Head: View {
     let player: Player
     let meeting: Meeting
-    let voices: Voices?
     let width: CGFloat
 
     var body: some View {
         if meeting.duration > 0, player.meetingID == meeting.id, player.time > 0 || player.isPlaying {
-            let x = min(player.time / meeting.duration, 1) * width
-            let speaker = voices?.speaker(at: player.time)
-            ZStack(alignment: .topLeading) {
-                Capsule().fill(Ink.fill).frame(width: 2, height: 52).offset(x: x - 1, y: 6)
-                HStack(spacing: 4) {
-                    Text(clock(player.time)).font(.small.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                        .padding(.horizontal, 8).frame(height: 22).background(Ink.fill, in: .capsule)
-                    if let speaker {
-                        Text(meeting.name(of: speaker)).font(.small.weight(.semibold)).foregroundStyle(Ink.of(speaker)).lineLimit(1)
-                            .padding(.horizontal, 8).frame(height: 22).flag()
-                    }
-                }
-                .fixedSize()
-                // Centred on the line, and kept on the bar at its ends; the name hangs to the side of the time.
-                .offset(x: min(max(x - 24, 0), max(width - 160, 0)), y: -14)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            Capsule().fill(Ink.record).frame(width: 2, height: 28).offset(x: min(player.time / meeting.duration, 1) * width - 1, y: 8)
+                .allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }

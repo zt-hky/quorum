@@ -10,7 +10,6 @@
 "%@ min" = "%@ phút";
 "%@ min for an hour of speech, measured on this Mac" = "%@ phút cho một giờ nói, đo trên máy này";
 "%@ of %@" = "%@/%@";
-"%@ people" = "%@ người";
 "%@ refused the key or the access (%@). %@" = "%@ từ chối khóa API hoặc quyền truy cập (%@). %@";
 "%@ returned an empty answer." = "%@ trả về câu trả lời trống.";
 "%@ returned data that could not be read." = "%@ trả về dữ liệu không đọc được.";
@@ -318,7 +317,6 @@
 "Link address" = "Địa chỉ liên kết";
 "Listen to the recording" = "Nghe lại bản ghi âm";
 "Listening to the voice…" = "Đang nghe giọng…";
-"Listening…" = "Đang nghe…";
 "Live" = "Trực tiếp";
 "Live transcript" = "Phụ đề trực tiếp";
 "Look-up, nothing from a meeting" = "Tra cứu, không kèm nội dung cuộc họp";
@@ -747,7 +745,6 @@
 "The Neural Engine could not load this model, so the graphics chip (Metal) does its work. Quorum tries again at its next start." = "Neural Engine không nạp được mô hình này, nên chip đồ họa (Metal) làm thay. Quorum sẽ thử lại ở lần mở sau.";
 "The Neural Engine of this Mac gets this model wrong, so the graphics chip (Metal) does its work." = "Neural Engine của máy này chạy mô hình này cho kết quả sai, nên chip đồ họa (Metal) làm thay.";
 "The Notion link has no page ID. Open the page, choose Copy link and paste it again." = "Link Notion không có mã trang. Mở trang, chọn Copy link rồi dán lại.";
-"The others are heard. Nothing from your microphone yet." = "Đã nghe được người khác. Chưa thu được gì từ micrô của bạn.";
 "The others are not heard. Quorum keeps trying." = "Không nghe được tiếng người khác. Quorum vẫn đang thử lại.";
 "The others do not see this. Tell them that you record." = "Người khác không thấy điều này. Hãy báo cho họ là bạn đang ghi.";
 "The recording could not be written. It is kept up to %@." = "Không ghi được xuống đĩa. Bản ghi âm còn đến %@.";
@@ -869,7 +866,6 @@
 "Yes" = "Đúng";
 "Yesterday" = "Hôm qua";
 "You" = "Bạn";
-"You are heard. Nothing from the others yet." = "Đã nghe được bạn. Chưa thu được gì từ người khác.";
 "You are in a call" = "Bạn đang trong cuộc họp";
 "You can also start any time with %@, also for a meeting in a room. Ask the others before you record them." = "Bạn cũng có thể bấm %@ bất cứ lúc nào, kể cả khi họp trong phòng. Hãy hỏi ý kiến mọi người trước khi ghi.";
 "You can go on or close this window; the download continues." = "Bạn cứ tiếp tục hoặc đóng cửa sổ này, việc tải vẫn chạy.";

@@ -62,6 +62,22 @@ struct LiveClock: View {
     }
 }
 
+/// The button that records, as on every recorder: red in a ring. While it runs, the square that ends it.
+struct RecordMark: View {
+    var isOn = false
+    var size: CGFloat = 18
+
+    var body: some View {
+        ZStack {
+            if isOn { RoundedRectangle(cornerRadius: size * 0.2).fill(Ink.recordFill).padding(size * 0.14) } else {
+                Circle().strokeBorder(Ink.recordFill, lineWidth: size / 11)
+                Circle().fill(Ink.recordFill).padding(size * 0.2)
+            }
+        }
+        .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
 struct RecordDot: View {
     var size: CGFloat = 10
     @Environment(\.accessibilityReduceMotion) private var still
@@ -79,9 +95,6 @@ struct VoicePrint: View {
 
     var body: some View {
         Waveform(mic: peaks.mic, system: peaks.system, bar: size / 15, gap: size / 18)
-            .padding(size * 0.17)
             .frame(width: size, height: size)
-            .background(.background.opacity(0.85), in: .rect(cornerRadius: size * 0.28))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.28).strokeBorder(.primary.opacity(0.08)))
     }
 }

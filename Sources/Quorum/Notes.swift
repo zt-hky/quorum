@@ -65,7 +65,7 @@ struct NotesEditor: View {
 
     var body: some View {
         JumpingEditor(text: $draft.text, jumps: draft.jumps)
-            .font(.reading).lineSpacing(5).scrollContentBackground(.hidden).scrollDisabled(!fills)
+            .font(.reading).lineSpacing(4).scrollContentBackground(.hidden).scrollDisabled(!fills)
             .focused($focused)
             .frame(minHeight: 180, maxHeight: fills ? .infinity : nil, alignment: .topLeading).fixedSize(horizontal: false, vertical: !fills).padding(.leading, -5)
             .overlay(alignment: .topLeading) {

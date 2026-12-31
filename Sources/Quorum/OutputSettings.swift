@@ -63,7 +63,7 @@ struct OutputList: View {
         let o = output.wrappedValue
         let last = model.deliveries.log.last { $0.output == o.id }
         return HStack(spacing: 11) {
-            Image(systemName: o.symbol).foregroundStyle(Ink.mine).frame(width: 22)
+            Image(systemName: o.symbol).foregroundStyle(Ink.quiet).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(o.name)
                 Text(o.isAuto ? tr("Sends by itself") : tr("Sends when you ask")).font(.caption).foregroundStyle(.secondary)

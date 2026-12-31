@@ -28,7 +28,7 @@
                 await pause(1)
                 note("\(transcript.turns.count) turns, \(transcript.wordCount) words, \(clock(meeting.duration))")
                 var clockStart = CACurrentMediaTime()
-                let made = TranscriptLayout.make(transcript.turns, width: 600, font: .preferredFont(forTextStyle: .title2), cache: [:])
+                let made = TranscriptLayout.make(transcript.turns, width: 600, font: .preferredFont(forTextStyle: .body), cache: [:])
                 note("lines and sentences of all turns: \(ms(CACurrentMediaTime() - clockStart)); index alone:")
                 clockStart = CACurrentMediaTime()
                 _ = Lyrics(transcript.turns)
@@ -237,7 +237,7 @@
             host.sceneBridgingOptions = [.toolbars, .title]
             window.contentViewController = host
             window.setContentSize(.init(width: width, height: 780))
-            window.makeKeyAndOrderFront(nil)
+            Snapshots.show(window)
             return window
         }
 

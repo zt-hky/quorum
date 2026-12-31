@@ -17,7 +17,7 @@ struct OfferFace: View {
                     Image(systemName: "record.circle.fill")
                     Text(tr("Record"))
                 }
-            }.buttonStyle(PillButton(role: .primary)).help(tr("Record this call (\(model.settings.shortcut.label))"))
+            }.buttonStyle(PillButton(role: .record)).help(tr("Record this call (\(model.settings.shortcut.label))"))
             HStack(spacing: 0) {
                 Menu {
                     Button(tr("Always record \(call.service)…")) { panel.send(.askAlways) }
@@ -48,7 +48,7 @@ struct ExplainFace: View {
                 row("gearshape", tr("Settings → General turns it off again."))
             }.font(.system(size: 12)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                Button { model.alwaysRecord(call) } label: { Text(tr("Record now and always")).frame(maxWidth: .infinity) }.buttonStyle(PillButton(role: .primary, wide: true))
+                Button { model.alwaysRecord(call) } label: { Text(tr("Record now and always")).frame(maxWidth: .infinity) }.buttonStyle(PillButton(role: .record, wide: true))
                 Button(tr("Back")) { panel.send(.cancel) }.buttonStyle(PillButton())
             }.padding(.top, 2)
         }
@@ -87,7 +87,7 @@ struct RequestedFace: View {
             CountdownRing(panel: panel)
             PanelTitle(title: tr("A link wants to record"), lines: 2, detailLines: 3) { Text(tr("Shortcuts, scripts and web pages can open such links.")) }
             Spacer(minLength: 0)
-            Button(tr("Record")) { panel.send(.record) }.buttonStyle(PillButton(role: .primary))
+            Button(tr("Record")) { panel.send(.record) }.buttonStyle(PillButton(role: .record))
             PanelButton(symbol: "xmark", help: tr("Not now")) { panel.send(.cancel) }
         }
         .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 10).frame(width: 380)
@@ -107,7 +107,7 @@ struct FailedFace: View {
                 Spacer(minLength: 0)
                 PanelButton(symbol: "xmark", help: tr("Close")) { panel.send(.cancel) }
             }
-            Button { panel.send(.record) } label: { Text(tr("Record again")).frame(maxWidth: .infinity) }.buttonStyle(PillButton(role: .primary, wide: true))
+            Button { panel.send(.record) } label: { Text(tr("Record again")).frame(maxWidth: .infinity) }.buttonStyle(PillButton(role: .record, wide: true))
         }
         .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 10).frame(width: 340)
     }
@@ -133,7 +133,7 @@ struct EndedFace: View {
                 }
             }
             HStack(spacing: 8) {
-                Button { panel.send(.stop) } label: { Text(tr("Stop and save")).frame(maxWidth: .infinity) }.buttonStyle(PillButton(role: .primary, wide: true))
+                Button { panel.send(.stop) } label: { Text(tr("Stop and save")).frame(maxWidth: .infinity) }.buttonStyle(PillButton(role: .record, wide: true))
                 Button(tr("Keep recording")) { panel.send(.cancel) }.buttonStyle(PillButton())
             }
         }
@@ -151,7 +151,7 @@ struct SavedFace: View {
         let meeting = model.meeting(id), problem = job == nil ? meeting?.problems.first : nil, waits = model.waitsFor(id)
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 10) {
-                VoicePrint(peaks: model.peaks(id), size: 32)
+                if job?.isThinking == true { ThinkingMark(size: 20).frame(width: 32, height: 32) } else { VoicePrint(peaks: model.peaks(id), size: 32) }
                 PanelTitle(title: meeting?.title ?? "", lines: 2, detailLines: 2) {
                     if let problem {
                         Text(problem).foregroundStyle(Ink.warning).help(problem)
@@ -172,10 +172,15 @@ struct SavedFace: View {
                 PanelButton(symbol: "xmark", help: tr("Close")) { panel.send(.cancel) }
             }
             if let job {
-                Group { if let fraction = job.fraction { ProgressView(value: fraction) } else { ProgressView().progressViewStyle(.linear) } }
-                    .tint(Ink.mine).padding(.trailing, 6).accessibilityLabel(job.stage)
+                Group {
+                    if job.isThinking { ThinkingBar(fraction: job.fraction) } else if let fraction = job.fraction { ProgressView(value: fraction) } else {
+                        ProgressView().progressViewStyle(.linear)
+                    }
+                }
+                .tint(Ink.fill).padding(.trailing, 6).accessibilityLabel(job.stage)
             }
         }
         .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 10).frame(width: 380)
+        .overlay { if job?.isThinking == true { ThinkingLight(form: .ring(22)).allowsHitTesting(false).accessibilityHidden(true) } }
     }
 }

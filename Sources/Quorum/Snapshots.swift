@@ -10,7 +10,7 @@
     /// `QUORUM_SNAPSHOT_ONLY=panel` draws the floating panel alone and
     /// `QUORUM_SNAPSHOT_ONLY=setup` the set-up and the settings, and `QUORUM_PANEL=<file>` walks the real panel through its states (see
     /// `PanelTour`); `QUORUM_VOICES=<folder>` writes the voiceprint of every WAV there. `QUORUM_LYRICS=<file>` times and checks the transcript page
-    /// (see `LyricsTour`), `QUORUM_EDITOR=<file>` types into the real editor of the minutes and checks what it made (see `EditorTour`).
+    /// (see `LyricsTour`), `QUORUM_PAGES=<file>` goes through the pages of a meeting (see `PagesTour`), `QUORUM_EDITOR=<file>` types into the real editor of the minutes and checks what it made (see `EditorTour`).
     @MainActor
     enum Snapshots {
         static func runIfAsked(_ model: AppModel) -> Bool {
@@ -56,6 +56,10 @@
                 LyricsTour.run(model, report: URL(filePath: path))
                 return true
             }
+            if let path = ProcessInfo.processInfo.environment["QUORUM_PAGES"], ProcessInfo.processInfo.environment["QUORUM_ROOT"] != nil {
+                PagesTour.run(model, report: URL(filePath: path))
+                return true
+            }
             guard let path = ProcessInfo.processInfo.environment["QUORUM_SNAPSHOT"] else { return false }
             Task {
                 let folder = URL(filePath: path)
@@ -63,7 +67,7 @@
                 // The language asked for on the command line, whatever an earlier debug run left in its settings.
                 L10n.use(Bundle.main.preferredLocalizations.first ?? "en")
                 NSApp.windows.forEach { $0.orderOut(nil) }
-                NSApp.activate()
+                if ProcessInfo.processInfo.environment["QUORUM_BEHIND"] == nil { NSApp.activate() }
                 try? await Task.sleep(for: .seconds(1))
                 let only = ProcessInfo.processInfo.environment["QUORUM_ONLY"]?.split(separator: ",").map(String.init)
                 let look = ProcessInfo.processInfo.environment["QUORUM_LOOK"]
@@ -230,7 +234,7 @@
                 try? model.library.save(transcript, in: half.id)
                 if model.meeting(half.id) == nil { model.add(half) }
                 model.selection = half.id
-                model.pretend(recording: nil, job: .init(stage: tr("\("Qwen3.5 9B") is writing the minutes"), fraction: nil))
+                model.pretend(recording: nil, job: .init(stage: tr("\("Qwen3.5 9B") is writing the minutes"), fraction: nil, isThinking: true))
                 await page("working", half)
                 model.pretend(recording: nil, job: nil)
                 // The same meeting after the writer failed: long Vietnamese name, a failure and its button.
@@ -239,7 +243,7 @@
                 await page("long-title", half, .init(page: .transcript, inspector: true), width: 1000)
                 model.selection = blank.id
                 if model.meeting(blank.id) == nil { model.add(blank) }
-                model.pretend(recording: nil, job: .init(stage: tr("\("Cohere Transcribe 2") is transcribing"), fraction: 0.63))
+                model.pretend(recording: nil, job: .init(stage: tr("\("Cohere Transcribe 2") is transcribing"), fraction: 0.63, isThinking: true))
                 await page("working-start", blank)
                 model.pretend(recording: nil, job: nil)
 
@@ -329,6 +333,11 @@
             var body: some View { MainView(model: model, preview: AnyView(detail)) }
         }
 
+        /// On a Mac somebody works on (`QUORUM_BEHIND=1`), the windows stay behind everything else.
+        static func show(_ window: NSWindow) {
+            if ProcessInfo.processInfo.environment["QUORUM_BEHIND"] != nil { window.orderBack(nil) } else { window.makeKeyAndOrderFront(nil) }
+        }
+
         static func shoot(_ view: some View, _ width: CGFloat, _ height: CGFloat, _ file: URL) async {
             let window = NSWindow(contentRect: .init(x: 80, y: 80, width: width, height: height),
                                   styleMask: [.titled, .fullSizeContentView, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -338,7 +347,7 @@
             host.sceneBridgingOptions = [.toolbars, .title]
             window.contentViewController = host
             window.setContentSize(.init(width: width, height: height))
-            window.makeKeyAndOrderFront(nil)
+            show(window)
             try? await Task.sleep(for: .seconds(1.4))
             picture(of: window, file)
             // Taken apart, so that a page that was drawn does not go on animating and loading behind the next ones.
@@ -349,18 +358,22 @@
         /// An app may read its own windows without the screen recording permission. Behind the lock screen macOS gives blank pictures;
         /// there the window draws itself, which shows everything but the glass.
         static func picture(of window: NSWindow, _ file: URL) {
-            typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-            var image: NSBitmapImageRep?, file = file
-            if session?["CGSSessionScreenIsLocked"] == nil, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") {
-                image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3).map { NSBitmapImageRep(cgImage: $0.takeRetainedValue()) }
-            } else if let view = window.contentView?.superview ?? window.contentView, let own = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-                view.cacheDisplay(in: view.bounds, to: own)
-                image = own
-                file = file.deletingPathExtension().appendingPathExtension("noglass.png")
-            }
+            let (image, hasGlass) = image(of: window)
+            let file = hasGlass ? file : file.deletingPathExtension().appendingPathExtension("noglass.png")
             guard let png = image?.representation(using: .png, properties: [:]) else { return print("no image for", file.lastPathComponent) }
             try? png.write(to: file)
+        }
+
+        static func image(of window: NSWindow) -> (image: NSBitmapImageRep?, hasGlass: Bool) {
+            typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+            if session?["CGSSessionScreenIsLocked"] == nil, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") {
+                return (unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3).map { NSBitmapImageRep(cgImage: $0.takeRetainedValue()) }, true)
+            } else if let view = window.contentView?.superview ?? window.contentView, let own = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: own)
+                return (own, false)
+            }
+            return (nil, false)
         }
     }
 #endif

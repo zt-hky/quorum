@@ -35,7 +35,7 @@ private struct ColumnHeader: View {
             }
             Spacer(minLength: 4)
             if chosen, !hidden {
-                Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Ink.mine).help(tr("This version is in use")).accessibilityLabel(tr("In use"))
+                Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.primary).help(tr("This version is in use")).accessibilityLabel(tr("In use"))
             } else {
                 Button(tr("Choose"), action: pick).help(tr("Use this version"))
             }
@@ -106,7 +106,7 @@ struct TranscriptComparison: View {
                                     }.frame(width: 96, alignment: .leading)
                                     ForEach(row.cells.indices, id: \.self) { i in
                                         // One thing to read for VoiceOver, not a link per word.
-                                        Text(Self.text(row.cells[i])).font(.reading).lineSpacing(5).frame(maxWidth: .infinity, alignment: .leading)
+                                        Text(Self.text(row.cells[i])).font(.reading).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
                                             .accessibilityElement(children: .ignore)
                                             .accessibilityLabel(row.cells[i].isEmpty ? tr("Nothing heard") : row.cells[i].map(\.text).joined(separator: " "))
                                     }

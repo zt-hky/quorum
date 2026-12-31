@@ -6,6 +6,8 @@ import SwiftUI
 struct TranscriptContent {
     let cast: Cast
     let transcript: Transcript
+    /// Behind another page it rests.
+    let isSeen: Bool
     let found: [Found]
     let current: Found?
     /// Height of what lies over the top and the bottom of the page: the buttons of the window and the player.
@@ -22,7 +24,6 @@ struct TranscriptPage: NSViewRepresentable {
 
     func makeNSView(context _: Context) -> TranscriptPane { TranscriptPane() }
     func updateNSView(_ pane: TranscriptPane, context _: Context) { pane.show(content) }
-    static func dismantleNSView(_ pane: TranscriptPane, coordinator _: ()) { pane.publish(nil) }
 }
 
 /// Fades the page towards the top and the bottom, where it goes under the buttons of the window and the player.
@@ -107,9 +108,9 @@ final class TranscriptPane: NSView {
     /// A place of ⌘F to go to once the lines are there.
     private var wanted: Found?
 
-    static let lineSpacing: CGFloat = 7
+    static let lineSpacing: CGFloat = 4
     /// `Font.spoken`, as it was when the lines were broken: asking macOS for it at every row costs more than drawing the row.
-    private(set) var font = NSFont.preferredFont(forTextStyle: .title2)
+    private(set) var font = NSFont.preferredFont(forTextStyle: .body)
     private(set) var lineHeight: CGFloat = 0
     private var player: Player? { content?.cast.model.player }
     private var inset: CGFloat { content?.inset ?? 0 }
@@ -122,18 +123,27 @@ final class TranscriptPane: NSView {
 
     /// The text keeps a readable width in the middle; the rows reach a little further on both sides.
     var column: CGRect {
-        let width = min(720, max(laidSize.width - 80, 200))
+        let width = min(680, max(laidSize.width - 80, 200))
         return CGRect(x: ((laidSize.width - width) / 2).rounded(), y: 0, width: width, height: 0)
     }
     var rowX: CGFloat { column.minX - Space.m }
     var rowWidth: CGFloat { column.width + 2 * Space.m }
-    var textX: CGFloat { rowX + Space.m + 50 }
-    /// Short of the edge of the column, where the times stand.
-    var textWidth: CGFloat { column.maxX - textX - 40 }
+    var textX: CGFloat { rowX + Space.m + Self.avatar + 9 }
+    /// Short of the edge of the column, where the menu of a turn stands.
+    var textWidth: CGFloat { column.maxX - textX - 24 }
 
     func rowRect(_ i: Int) -> CGRect { CGRect(x: rowX, y: rows[i].y, width: rowWidth, height: rows[i].height) }
-    func textTop(_ i: Int) -> CGFloat { rows[i].y + Space.m + Self.nameHeight }
-    static let nameHeight: CGFloat = 22
+    /// The same person goes on after a pause: another paragraph, without the name once more.
+    func continues(_ i: Int) -> Bool {
+        guard i > 0, let turns = layout_?.turns else { return false }
+        return turns[i].speaker == turns[i - 1].speaker
+    }
+    /// Where the name stands, or the words when there is none.
+    func rowTop(_ i: Int) -> CGFloat { rows[i].y + padding(i) }
+    func textTop(_ i: Int) -> CGFloat { rowTop(i) + (continues(i) ? 0 : Self.nameHeight) }
+    private func padding(_ i: Int) -> CGFloat { continues(i) ? 3 : Space.s }
+    static let nameHeight: CGFloat = 18, avatar: CGFloat = 24
+    private static let below: CGFloat = 4, between: CGFloat = 2
 
     /// The first row that ends below `y`.
     func row(at y: CGFloat) -> Int {
@@ -188,6 +198,7 @@ final class TranscriptPane: NSView {
         let old = content
         content = new
         let isFirst = old == nil
+        isHidden = !new.isSeen
         if isFirst {
             let player = new.cast.model.player
             (seeks, seeksAtOpen) = (player.seeks, player.seeks)
@@ -216,6 +227,11 @@ final class TranscriptPane: NSView {
         if old?.current != new.current {
             wanted = new.current
             showFound()
+        }
+        // The sound went on while another page was looked at.
+        if old?.isSeen == false, new.isSeen {
+            heard()
+            if isFollowing, editing == nil { follow(animated: false) }
         }
     }
 
@@ -269,7 +285,7 @@ final class TranscriptPane: NSView {
     /// Breaks into lines what is new or changed; a whole long meeting is done away from the main thread.
     private func breakLines() {
         guard let content, laidSize.width > 0, !isBreakingLines else { return }
-        let turns = content.transcript.turns, width = textWidth, spoken = NSFont.preferredFont(forTextStyle: .title2)
+        let turns = content.transcript.turns, width = textWidth, spoken = NSFont.preferredFont(forTextStyle: .body)
         let cache = layout_?.width == width && spoken == font ? layout_?.cache ?? [:] : [:]
         let font = spoken
         self.font = font
@@ -313,7 +329,7 @@ final class TranscriptPane: NSView {
         let width = scroll.contentSize.width
         if headerHeight == 0 { headerHeight = header.fittingSize.height }
         header.frame = CGRect(x: column.minX, y: Space.xl, width: column.width, height: headerHeight)
-        var y = header.frame.maxY + Space.xl
+        var y = header.frame.maxY + Space.l
         let anchor = kept ?? anchor()
         if let layout_ {
             let lineHeight = lineHeight
@@ -322,8 +338,8 @@ final class TranscriptPane: NSView {
                 var text = CGFloat(max(layout_.lines[i].lines.count, 1)) * lineHeight
                 if turn.id == editing { text = editorHeight }
                 if turn.id == lessonTurn { text += 6 + lessonHeight }
-                let row = Row(y: y, height: max(36, Self.nameHeight + text) + 2 * Space.m)
-                y += row.height + Space.s
+                let row = Row(y: y, height: padding(i) + (continues(i) ? text : max(Self.avatar, Self.nameHeight + text)) + Self.below)
+                y += row.height + Self.between
                 return row
             }
         }
@@ -334,7 +350,7 @@ final class TranscriptPane: NSView {
                 editor.frame = CGRect(x: textX, y: textTop(i), width: textWidth, height: editorHeight)
             }
             if let lesson, let i = layout_.turns.firstIndex(where: { $0.id == lessonTurn }) {
-                lesson.frame = CGRect(x: textX, y: rows[i].y + rows[i].height - Space.m - lessonHeight, width: textWidth, height: lessonHeight)
+                lesson.frame = CGRect(x: textX, y: rows[i].y + rows[i].height - Self.below - lessonHeight, width: textWidth, height: lessonHeight)
             }
         }
         if let anchor, rows.indices.contains(anchor.row), glide == nil { setTop(rows[anchor.row].y - anchor.offset - inset) }
@@ -366,7 +382,7 @@ final class TranscriptPane: NSView {
 
     /// The player moved. What this costs does not grow with the length of the transcript.
     private func heard() {
-        guard let content, let layout_ else { return }
+        guard let content, content.isSeen, let layout_ else { return }
         let player = content.cast.model.player, isMine = player.meetingID == content.cast.meeting.id
         // At the start, before anything was played or sought, nothing is being said.
         let started = isMine && (player.isPlaying || player.time > 0 || player.seeks != seeksAtOpen)
@@ -443,7 +459,6 @@ final class TranscriptPane: NSView {
 
     @objc private func scrolled() {
         map.visible = seen
-        publish(seen)
         fade()
         showBack()
         turnsView.hoverAgain()
@@ -454,29 +469,6 @@ final class TranscriptPane: NSView {
     private var seen: ClosedRange<CGFloat> {
         let top = max(clip.bounds.minY + inset, 0)
         return top...max(clip.bounds.maxY - bottom, top)
-    }
-
-    private var shown: ClosedRange<Double>?
-
-    /// Tells the player's timeline which stretch of the meeting the page shows; nil takes the window off it.
-    func publish(_ page: ClosedRange<CGFloat>?) {
-        guard let player else { return }
-        var new: ClosedRange<Double>?
-        if let page, let layout_, !rows.isEmpty, player.meetingID == content?.cast.meeting.id {
-            let from = time(at: page.lowerBound, layout_), to = time(at: page.upperBound, layout_)
-            new = from...max(from, to)
-        }
-        // Only when the window on the timeline would move by about a point.
-        let least = max((content?.cast.meeting.duration ?? 0) / 600, 0.5)
-        if let new, let shown, abs(new.lowerBound - shown.lowerBound) < least, abs(new.upperBound - shown.upperBound) < least { return }
-        shown = new
-        // Not while SwiftUI is in the middle of an update.
-        DispatchQueue.main.async { player.shown = new }
-    }
-
-    private func time(at y: CGFloat, _ layout_: TranscriptLayout) -> Double {
-        let i = min(row(at: y), rows.count - 1), turn = layout_.turns[i]
-        return turn.t0 + (turn.t1 - turn.t0) * min(max((y - rows[i].y) / rows[i].height, 0), 1)
     }
 
     private func clamped(_ y: CGFloat) -> CGFloat {
@@ -603,7 +595,6 @@ final class TranscriptPane: NSView {
         let stars = Moments.marks(in: content.cast.meeting.notes).compactMap { layout_.lyrics.place(at: $0.t).flatMap(y) }
         map.show(bars: bars, ticks: ticks, stars: stars, length: turnsView.frame.height)
         map.visible = seen
-        publish(seen)
         showPosition()
     }
 
@@ -660,7 +651,7 @@ final class TranscriptPane: NSView {
             backUp = up
             back.rootView = AnyView(Button { [weak self] in self?.followAgain() } label: {
                 Label(tr("Back to now"), systemImage: up ? "arrow.up" : "arrow.down").labelGap(6).font(.detail.weight(.semibold))
-                    .padding(.horizontal, 14).frame(height: 32).contentShape(.capsule)
+                    .padding(.horizontal, 12).frame(height: 28).contentShape(.capsule)
             }
             .buttonStyle(.plain).glass(in: .capsule).padding(10).fixedSize())
             placeBack()

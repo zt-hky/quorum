@@ -11,7 +11,7 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            Sidebar(model: model, deleting: $deleting, search: search).navigationSplitViewColumnWidth(min: 240, ideal: 290, max: 380)
+            Sidebar(model: model, deleting: $deleting, search: search).navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 360)
         } detail: {
             if let preview {
                 preview
@@ -35,6 +35,7 @@ struct MainView: View {
         .sheet(item: preview == nil ? $model.joinSheet : .constant(nil)) { JoinSheetView(model: model, sheet: $0) }
         .sheet(isPresented: preview == nil ? $model.showsSetup : .constant(false)) { SetupSheet(model: model) }
         .clearToolbar()
+        .background(ClearTitlebar())
         .alert("Quorum", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
             Button(tr("Close")) {}
         } message: { Text(model.alert ?? "") }
@@ -50,6 +51,22 @@ struct MainView: View {
         // Somebody who does not see the red dot hears that it is on, and that it went off.
         .onChange(of: model.isRecording) {
             AccessibilityNotification.Announcement(model.isRecording ? tr("Recording started") : tr("Recording stopped")).post()
+        }
+    }
+}
+
+/// The columns go up to the top of the window, without a band or a line of the bar over them.
+private struct ClearTitlebar: NSViewRepresentable {
+    func makeNSView(context _: Context) -> NSView { Marker() }
+    func updateNSView(_: NSView, context _: Context) {}
+
+    private final class Marker: NSView {
+        override func viewWillMove(toWindow new: NSWindow?) {
+            super.viewWillMove(toWindow: new)
+            guard let new else { return }
+            // Before macOS 26 nothing fades below the bar, so there it keeps its ground.
+            if #available(macOS 26, *) { new.titlebarAppearsTransparent = true }
+            new.titlebarSeparatorStyle = .none
         }
     }
 }

@@ -11,7 +11,7 @@ final class TranscriptMap: NSView {
 
     static let width: CGFloat = 32
     /// How wide the bars are, at rest and under the pointer.
-    private static let slim: CGFloat = 6, wide: CGFloat = 14
+    private static let slim: CGFloat = 3, wide: CGFloat = 10
 
     weak var pane: TranscriptPane!
     private let bars = CALayer(), marks = CALayer(), thumb = CALayer(), line = CALayer()
@@ -36,7 +36,6 @@ final class TranscriptMap: NSView {
             self.layer?.addSublayer(layer)
         }
         thumb.cornerRadius = 5
-        thumb.borderWidth = 1
         line.cornerRadius = 1
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
@@ -69,7 +68,7 @@ final class TranscriptMap: NSView {
                     // Turns that are next to nothing on the map still show, and touch rather than part.
                     let full = bar.height * scale, gap: CGFloat = full > 4 ? 1 : 0
                     let rect = CGRect(x: 0, y: bar.y * scale, width: Self.wide, height: max(full - gap, 1))
-                    bar.color.withAlphaComponent(0.75).setFill()
+                    bar.color.withAlphaComponent(0.55).setFill()
                     NSBezierPath(roundedRect: rect, xRadius: min(2.5, rect.height / 2), yRadius: min(2.5, rect.height / 2)).fill()
                 }
             }
@@ -85,9 +84,8 @@ final class TranscriptMap: NSView {
                               from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
                 }
             }
-            thumb.backgroundColor = NSColor.labelColor.withAlphaComponent(0.14).cgColor
-            thumb.borderColor = NSColor.labelColor.withAlphaComponent(0.4).cgColor
-            line.backgroundColor = NSColor.labelColor.cgColor
+            thumb.backgroundColor = NSColor.labelColor.withAlphaComponent(0.2).cgColor
+            line.backgroundColor = NSColor(Ink.record).cgColor
         }
     }
 
@@ -135,7 +133,7 @@ final class TranscriptMap: NSView {
         bars.frame = CGRect(x: x, y: 0, width: width, height: height)
         marks.frame = CGRect(x: isWide ? 0 : Self.wide - Self.slim, y: 0, width: Self.width, height: height)
         let top = visible.lowerBound * scale
-        thumb.frame = CGRect(x: x - 2, y: top, width: width + 4, height: max((visible.upperBound - visible.lowerBound) * scale, 14))
+        thumb.frame = CGRect(x: x - 3, y: top, width: width + 6, height: max((visible.upperBound - visible.lowerBound) * scale, 14))
         line.isHidden = position == nil
         if let position { line.frame = CGRect(x: x - 3, y: min(max(position * scale - 1, 0), height - 2), width: width + 6, height: 2) }
         CATransaction.commit()

@@ -70,26 +70,26 @@ final class TurnsView: NSView {
     func nameRect(_ i: Int) -> CGRect {
         let (text, isGuess) = name(i)
         let width = min(self.width(text.string, nameFont) + (isGuess ? 20 : 0), pane.textWidth - 60)
-        return CGRect(x: pane.textX, y: pane.rows[i].y + Space.m - 3, width: width, height: 24)
+        return CGRect(x: pane.textX, y: pane.rowTop(i) - 4, width: width, height: 24)
     }
 
-    /// The time, at the right edge of the column.
+    /// The time: after the name, or, where the same person goes on, at the left of the words while the pointer is on them.
     private func chipRect(_ i: Int) -> CGRect {
-        let width = width(clock(pane.layout_!.turns[i].t0), timeFont) + 14
+        let width = width(clock(pane.layout_!.turns[i].t0), timeFont)
+        if pane.continues(i) { return CGRect(x: pane.textX - 4 - width - 8, y: pane.textTop(i) + (pane.lineHeight - 24) / 2, width: width + 8, height: 24) }
         // Room for the sign of playing, which the row under the pointer shows.
-        let full = width + (hovered.row == i ? 10 : 0)
-        return CGRect(x: pane.column.maxX + 7 - full, y: pane.rows[i].y + Space.m - 3, width: full, height: 24)
+        return CGRect(x: nameRect(i).maxX + 2, y: pane.rowTop(i) - 4, width: width + 14 + (hovered.row == i ? 10 : 0), height: 24)
     }
 
     private func moreRect(_ i: Int) -> CGRect {
-        CGRect(x: chipRect(i).minX - 28, y: pane.rows[i].y + Space.m - 3, width: 24, height: 24)
+        CGRect(x: pane.column.maxX - 17, y: pane.rowTop(i) - (pane.continues(i) ? 1 : 4), width: 24, height: 24)
     }
 
     func hit(_ point: CGPoint) -> Hit {
         guard let layout = pane.layout_ else { return .nothing }
         let i = pane.row(at: point.y)
         guard pane.rows.indices.contains(i), pane.rowRect(i).contains(point) else { return .nothing }
-        if nameRect(i).contains(point) { return .name(i) }
+        if !pane.continues(i), nameRect(i).contains(point) { return .name(i) }
         if chipRect(i).contains(point) { return .chip(i) }
         if moreRect(i).contains(point) { return .more(i) }
         if layout.turns[i].id != pane.editing,
@@ -118,11 +118,10 @@ final class TurnsView: NSView {
     private func draw(row i: Int, _ context: CGContext, _ dirty: CGRect) {
         let content = pane.content!, layout = pane.layout_!, turn = layout.turns[i]
         let color = NSColor(Ink.of(turn.speaker)), frame = pane.rowRect(i)
-        let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
 
         if selected == i, window?.firstResponder === self {
             NSColor.keyboardFocusIndicatorColor.setStroke()
-            let ring = NSBezierPath(roundedRect: frame.insetBy(dx: 1.5, dy: 1.5), xRadius: Radius.card, yRadius: Radius.card)
+            let ring = NSBezierPath(roundedRect: frame.insetBy(dx: 1.5, dy: 1.5), xRadius: Radius.chip, yRadius: Radius.chip)
             ring.lineWidth = 3
             ring.stroke()
         }
@@ -135,7 +134,6 @@ final class TurnsView: NSView {
         let back = 1 - step * (hovered.row == i ? 0.3 : 0.66 - 0.24 * strength)
 
         if turn.id != pane.editing {
-            for sentence in lit { wash(sentence.rects, color.withAlphaComponent((isDark ? 0.18 : 0.09) * sentence.value)) }
             if case .sentence(let place) = hovered, place.turn == i, place != pane.now {
                 wash(pane.rects(of: place), NSColor.labelColor.withAlphaComponent(0.05))
             }
@@ -223,18 +221,38 @@ final class TurnsView: NSView {
     }
 
     private func drawHeader(_ i: Int, _ content: TranscriptContent, _ turn: Turn, _ color: NSColor, _ context: CGContext) {
-        let y = pane.rows[i].y + Space.m, isHovered = hovered.row == i
+        let isHovered = hovered.row == i, isFirst = !pane.continues(i)
+        if isFirst { drawSpeaker(i, content.cast.meeting.name(of: turn.speaker), color, context) }
 
-        // The avatar, like `Avatar`.
-        let circle = CGRect(x: pane.rowX + Space.m, y: y, width: 36, height: 36)
-        context.saveGState()
-        context.addEllipse(in: circle)
-        context.clip()
-        NSGradient(starting: color.blended(withFraction: 0.18, of: .white) ?? color, ending: color)?.draw(in: circle, angle: 90)
-        context.restoreGState()
-        let full = content.cast.meeting.name(of: turn.speaker)
+        if isFirst || isHovered {
+            let chip = chipRect(i).insetBy(dx: 0, dy: 3), isLit = hovered == .chip(i), ink = isLit ? NSColor.labelColor : NSColor(Ink.quiet)
+            if isLit || isHovered && isFirst {
+                NSColor.labelColor.withAlphaComponent(isLit ? 0.12 : 0.06).setFill()
+                NSBezierPath(roundedRect: chip, xRadius: chip.height / 2, yRadius: chip.height / 2).fill()
+            }
+            if isHovered, isFirst { symbol("play.fill", size: 7, ink, centre: CGPoint(x: chip.minX + 10, y: chip.midY)) }
+            let time = clock(turn.t0) as NSString, timed: [NSAttributedString.Key: Any] = [.font: timeFont, .foregroundColor: ink]
+            let size = time.size(withAttributes: timed)
+            time.draw(at: CGPoint(x: chip.maxX - (isFirst ? 7 : 4) - size.width, y: chip.midY - size.height / 2), withAttributes: timed)
+        }
+
+        if isHovered || selected == i {
+            let more = moreRect(i)
+            if hovered == .more(i) {
+                NSColor.labelColor.withAlphaComponent(0.08).setFill()
+                NSBezierPath(ovalIn: more).fill()
+            }
+            symbol("ellipsis", size: 13, NSColor(Ink.quiet), centre: CGPoint(x: more.midX, y: more.midY))
+        }
+    }
+
+    /// The avatar, like `Avatar`, and the name.
+    private func drawSpeaker(_ i: Int, _ full: String, _ color: NSColor, _ context: CGContext) {
+        let circle = CGRect(x: pane.rowX + Space.m, y: pane.rowTop(i), width: TranscriptPane.avatar, height: TranscriptPane.avatar)
+        context.setFillColor(color.withAlphaComponent(0.16).cgColor)
+        context.fillEllipse(in: circle)
         let initials = String(full.split(separator: " ").last?.first ?? "?").uppercased() as NSString
-        let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: NSColor.textBackgroundColor]
+        let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: color]
         let size = initials.size(withAttributes: style)
         initials.draw(at: CGPoint(x: circle.midX - size.width / 2, y: circle.midY - size.height / 2), withAttributes: style)
 
@@ -247,26 +265,6 @@ final class TurnsView: NSView {
         let height = text.size().height
         cut.draw(in: CGRect(x: nameRect.minX, y: nameRect.midY - height / 2, width: nameRect.width - (isGuess ? 20 : 0), height: height))
         if isGuess { symbol("person.wave.2.fill", size: 10, color, centre: CGPoint(x: nameRect.maxX - 8, y: nameRect.midY)) }
-
-        let chip = chipRect(i).insetBy(dx: 0, dy: 2), isLit = hovered == .chip(i)
-        if isHovered {
-            (isLit ? NSColor(Ink.fill) : NSColor.labelColor.withAlphaComponent(0.08)).setFill()
-            NSBezierPath(roundedRect: chip, xRadius: chip.height / 2, yRadius: chip.height / 2).fill()
-        }
-        let ink = isLit ? NSColor.white : NSColor(Ink.quiet)
-        if isHovered { symbol("play.fill", size: 7, ink, centre: CGPoint(x: chip.minX + 10, y: chip.midY)) }
-        let time = clock(turn.t0) as NSString, timed: [NSAttributedString.Key: Any] = [.font: timeFont, .foregroundColor: ink]
-        let width = time.size(withAttributes: timed)
-        time.draw(at: CGPoint(x: chip.maxX - 7 - width.width, y: chip.midY - width.height / 2), withAttributes: timed)
-
-        if isHovered || selected == i {
-            let more = moreRect(i)
-            if hovered == .more(i) {
-                NSColor.labelColor.withAlphaComponent(0.08).setFill()
-                NSBezierPath(ovalIn: more).fill()
-            }
-            symbol("ellipsis", size: 13, NSColor(Ink.quiet), centre: CGPoint(x: more.midX, y: more.midY))
-        }
     }
 
     private func symbol(_ name: String, size: CGFloat, _ color: NSColor, centre: CGPoint) {

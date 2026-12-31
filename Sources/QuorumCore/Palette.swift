@@ -13,8 +13,6 @@ public enum Palette {
 
     /// What the text of a page stands on.
     public static let paper = Tone(0xFFFFFF, 0x1E1E1E)
-    /// What a page of cards lies on.
-    public static let backdrop = Tone(0xF5F5F6, 0x161617)
 
     // Text. The window itself has no colour. The user is slate and the others get soft tones of their own, everywhere.
     public static let mine = Tone(0x5F6673, 0xB4BAC6)
@@ -34,6 +32,9 @@ public enum Palette {
 
     /// Bars of the waveform, which may be brighter than text: 3:1 is enough for a drawing.
     public static let theirBars = Tone(0xC98337, 0xDDA05F)
+
+    /// The light that shows an AI at work, in the colours people know from Siri. Never the only sign of it: words always say the same.
+    public static let thinking = [Tone(0xFF6778, 0xFF7C8B), Tone(0xFFA45C, 0xFFB877), Tone(0xC07BF5, 0xCB92FF), Tone(0x6E8BFF, 0x8DA3FF), Tone(0x35BDEB, 0x5ACDF5)]
 
     /// Contrast of two colours as WCAG 2 counts it, from 1 to 21.
     public static func contrast(_ a: Int, _ b: Int) -> Double {

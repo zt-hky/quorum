@@ -47,7 +47,7 @@ struct SetupSheet: View {
                 if step == .sound { LanguagePicker(model: model).fixedSize().controlSize(.small).foregroundStyle(.secondary) }
             }
             .frame(height: 24)
-            Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader).padding(.top, 6)
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.top, 6)
             Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

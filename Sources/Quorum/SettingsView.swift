@@ -76,7 +76,7 @@ struct KeyField: View {
             // One view, because a form in columns would put two beside each other.
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                if let source, !saved { Link(tr("Get a key from \(source.name)"), destination: source.page).font(.caption).foregroundStyle(Ink.mine) }
+                if let source, !saved { Link(tr("Get a key from \(source.name)"), destination: source.page).font(.caption).underline().foregroundStyle(.primary) }
             }
         }
         .onDisappear(perform: save)

@@ -5,21 +5,24 @@ import SwiftUI
 /// and where the minutes went. `MeetingStatus` in the core chooses the words.
 struct StatusLine: View {
     let status: MeetingStatus
+    /// An AI is at it now.
+    var isThinking = false
     /// Left out where the page itself shows the button.
     var showsAction = true
     let act: (MeetingStatus.Action) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            mark.frame(width: 18, height: 18).padding(.top, 3)
+            if status.tone == .working || status.tone == .problem { mark.frame(width: 18, height: 18).padding(.top, 3) }
             VStack(alignment: .leading, spacing: Space.xs) {
                 // Each place carries its own mark, so the line can break between any two of them.
                 Flow(spacing: Space.l, lineSpacing: 2) {
-                    Text(status.text).foregroundStyle(status.tone == .problem ? AnyShapeStyle(Ink.warning) : AnyShapeStyle(.primary))
+                    words.foregroundStyle(status.tone == .problem ? Ink.warning : status.tone == .working ? .primary : Ink.quiet)
                         .fontWeight(status.tone == .problem ? .semibold : .regular)
                         .contentTransition(.opacity).frame(minHeight: 24)
                     ForEach(status.places) { PlaceLabel(place: $0).frame(minHeight: 24) }
                 }
+                if isThinking { ThinkingBar(fraction: status.fraction).frame(maxWidth: 320).padding(.bottom, Space.xs) }
                 if let detail = status.detail {
                     Text(detail).font(.small).foregroundStyle(Ink.quiet).lineLimit(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
@@ -42,12 +45,15 @@ struct StatusLine: View {
         }
     }
 
+    @ViewBuilder private var words: some View {
+        if isThinking { ThinkingText(text: status.text) } else { Text(status.text) }
+    }
+
     @ViewBuilder private var mark: some View {
         switch status.tone {
+        case .working where isThinking: ThinkingMark(size: 15)
         case .working: ProgressView(value: status.fraction).progressViewStyle(.circular).controlSize(.small).accessibilityHidden(true)
-        case .problem: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Ink.warning).accessibilityHidden(true)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Ink.done).accessibilityHidden(true)
-        case .idle, .recording: Image(systemName: "waveform").foregroundStyle(Ink.quiet).accessibilityHidden(true)
+        default: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Ink.warning).accessibilityHidden(true)
         }
     }
 }
@@ -64,7 +70,7 @@ private struct PlaceLabel: View {
             }.foregroundStyle(Ink.quiet)
         case .sent:
             if let url = place.link.flatMap(URL.init) {
-                Link(destination: url) { Label(place.text, systemImage: "arrow.up.right").labelStyle(.titleAndIcon).labelGap(3) }
+                Link(destination: url) { Label(place.text, systemImage: "arrow.up.right").labelStyle(.titleAndIcon).labelGap(3) }.foregroundStyle(.primary)
             } else {
                 Label(place.text, systemImage: "paperplane").labelGap(4).foregroundStyle(Ink.quiet)
             }

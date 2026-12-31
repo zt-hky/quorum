@@ -11,19 +11,18 @@ struct Sidebar: View {
 
     var body: some View {
         let groups = groups
-        List(selection: Binding(get: { model.picked.isEmpty ? [Self.home] : model.picked }, set: { model.pick($0.count > 1 ? $0.subtracting([Self.home]) : $0) })) {
-            if found == nil { Label(tr("Home"), systemImage: "house").font(.strong).padding(.vertical, 3).tag(Self.home) }
+        List(selection: Binding(get: { model.picked }, set: { model.pick($0) })) {
             ForEach(groups) { group in
-                Section(group.title) {
+                Section {
                     ForEach(group.meetings) { meeting in
-                        MeetingRow(model: model, meeting: meeting, hit: found?.lines[meeting.id]).tag(meeting.id)
+                        MeetingRow(model: model, meeting: meeting, hit: found?.lines[meeting.id]).quietRow(model.picked.contains(meeting.id)).tag(meeting.id)
                     }
-                }
+                } header: { Text(group.title).padding(.leading, 1.5) }
             }
         }
         // The marked rows when the one clicked is among them, else that one alone.
         .contextMenu(forSelectionType: String.self) { ids in
-            if ids.contains(Self.home) {} else if ids.count > 1 {
+            if ids.count > 1 {
                 MergePickedButton(model: model, ids: ids)
                 Button(tr("Show in Finder"), systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting(ids.map(model.library.folder)) }
             } else if let meeting = model.meeting(ids.first) {
@@ -56,11 +55,9 @@ struct Sidebar: View {
                     .menuIndicator(.hidden).help(tr("Record, or import a recording"))
             }
         }
-        .bottomBar { RecordButton(model: model).padding(Space.m) }
+        .bottomBar { RecordButton(model: model).padding(.horizontal, 10).padding(.vertical, Space.m) }
     }
 
-    /// The row above the meetings; no meeting has this ID.
-    private static let home = "home"
 
     private struct DayGroup: Identifiable {
         var day: Date, title: String, meetings: [Meeting]
@@ -86,80 +83,99 @@ struct Sidebar: View {
     }
 }
 
+private extension View {
+    /// A chosen row is a shade darker, as in Notes. The system would lay the accent colour on it and turn its words white.
+    func quietRow(_ isChosen: Bool) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .background(PlainSelection())
+            .environment(\.backgroundProminence, .standard)
+            .listRowBackground(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isChosen ? Ink.chosen : .clear).padding(.horizontal, 10))
+    }
+}
+
+/// Has the list around it draw no selection of its own.
+private struct PlainSelection: NSViewRepresentable {
+    func makeNSView(context _: Context) -> NSView { Finder() }
+    func updateNSView(_ view: NSView, context _: Context) { (view as? Finder)?.quiet() }
+
+    private final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            quiet()
+        }
+
+        func quiet() {
+            var view = superview
+            while let next = view, !(next is NSTableView) { view = next.superview }
+            if let table = view as? NSTableView, table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
+        }
+    }
+}
+
 struct RecordButton: View {
     let model: AppModel
 
     var body: some View {
+        let isOn = model.isRecording
         Button { model.toggleRecording() } label: {
-            HStack(spacing: Space.s) {
-                if model.isRecording {
-                    Image(systemName: "stop.fill")
-                    Text(tr("Stop recording"))
-                    Spacer(minLength: 0)
-                    LiveClock(live: model.live)
-                } else {
-                    Image(systemName: "record.circle.fill")
-                    Text(tr("Record meeting"))
-                    Spacer(minLength: 0)
-                    Text(verbatim: model.settings.shortcut.label).font(.small.weight(.medium)).accessibilityHidden(true)
+            HStack(spacing: 10) {
+                RecordMark(isOn: isOn, size: 15)
+                Text(isOn ? tr("Stop recording") : tr("Record meeting"))
+                Spacer(minLength: 0)
+                if isOn { LiveClock(live: model.live) } else {
+                    Text(verbatim: model.settings.shortcut.label).font(.small).foregroundStyle(Ink.quiet).accessibilityHidden(true)
                 }
             }
-            .font(.strong).padding(.horizontal, 6).frame(height: 26)
+            .font(.strong).foregroundStyle(isOn ? AnyShapeStyle(Ink.record) : AnyShapeStyle(.primary))
+            .padding(.horizontal, 12).frame(height: 32).contentShape(.capsule)
+            .glassToPress(in: .capsule)
         }
-        .prominentButton().buttonBorderShape(.capsule).controlSize(.large).tint(Ink.fill)
+        .buttonStyle(.plain)
         .help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
     }
 }
 
-/// Name, then time · length · who was there. What is going on with the meeting stands in place of the names.
+/// Name, then time, length and who was there. What is going on with the meeting stands in place of the names.
 struct MeetingRow: View {
     let model: AppModel
     let meeting: Meeting
     var hit: SpokenIndex.Line?
-    /// Selected rows are drawn on a strong colour, where the app's own would not be readable.
-    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         let isRecording = meeting.id == model.recordingID, job = model.jobs[meeting.id]
         let state = MeetingStatus.brief(meeting, isRecording: isRecording, stage: job?.stage, fraction: job?.fraction)
-        HStack(alignment: .top, spacing: 10) {
-            if isRecording {
-                RecordDot().frame(width: 36, height: 36).background(.primary.opacity(0.06), in: .rect(cornerRadius: 10))
-            } else {
-                VoicePrint(peaks: model.peaks(meeting.id))
-            }
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if isRecording { RecordDot(size: 8) }
                 Text(meeting.title).font(.strong).lineLimit(2)
-                HStack(spacing: 4) {
-                    Text(facts(isRecording)).monospacedDigit().layoutPriority(1)
-                    if let state {
-                        Text("·")
-                        if state.tone == .problem {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(Ink.warning))
-                                .accessibilityHidden(true)
-                        }
-                        Text(state.text).foregroundStyle(state.tone == .problem && prominence != .increased ? AnyShapeStyle(Ink.warning) : AnyShapeStyle(.secondary))
+            }
+            HStack(spacing: 4) {
+                Text(facts(meeting, hasMore: state != nil, isRecording)).monospacedDigit().layoutPriority(1)
+                if let state {
+                    if state.tone == .problem { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Ink.warning).accessibilityHidden(true) }
+                    if job?.isThinking == true {
+                        ThinkingMark(size: 10)
+                        ThinkingText(text: state.text)
+                    } else {
+                        Text(state.text).foregroundStyle(state.tone == .problem ? Ink.warning : Ink.quiet)
                         if state.tone == .working { ProgressView(value: job?.fraction).progressViewStyle(.circular).controlSize(.mini).accessibilityHidden(true) }
-                    } else if !meeting.namedOthers.isEmpty {
-                        Text("·")
-                        Text(meeting.namedOthers.joined(separator: ", "))
                     }
                 }
-                .font(.small).foregroundStyle(.secondary).lineLimit(1)
-                if let before = model.meeting(meeting.continues) {
-                    Text(tr("Continues “\(before.title)”")).font(.small).foregroundStyle(.secondary).lineLimit(1)
-                }
-                if let hit { Text(Self.quote(hit)).font(.small).foregroundStyle(.secondary).lineLimit(2).padding(.top, 2) }
             }
-            Spacer(minLength: 0)
+            .font(.small).foregroundStyle(Ink.quiet).lineLimit(1)
+            if let before = model.meeting(meeting.continues) {
+                Text(tr("Continues “\(before.title)”")).font(.small).foregroundStyle(Ink.quiet).lineLimit(1)
+            }
+            if let hit { Text(Self.quote(hit)).font(.small).foregroundStyle(Ink.quiet).lineLimit(2).padding(.top, 2) }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .help(meeting.title)
     }
 
-    private func facts(_ isRecording: Bool) -> String {
-        isRecording ? meeting.startedAt.time : "\(meeting.startedAt.time) · \(length(inWords: meeting.duration))"
+    private func facts(_ meeting: Meeting, hasMore: Bool, _ isRecording: Bool) -> String {
+        let told = [meeting.startedAt.time] + (isRecording ? [] : [length(inWords: meeting.duration)]) + (hasMore ? [] : meeting.namedOthers)
+        return told.joined(separator: ", ") + (hasMore ? "," : "")
     }
 
     /// Who said it and when, then the line with the words of the search set off by weight, not by colour alone.
@@ -185,8 +201,8 @@ struct EmptyLibrary: View {
             Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record."))
         } actions: {
             VStack(spacing: Space.m) {
-                Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill") }.buttonStyle(PillButton(role: .primary))
-                Button(tr("Import audio or video…")) { model.chooseImport() }.buttonStyle(.link)
+                Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill") }.prominentButton().tint(Ink.recordFill)
+                Button(tr("Import audio or video…")) { model.chooseImport() }.buttonStyle(TextButton())
                 SetupReminder(model: model).padding(.top, Space.s)
             }
         }

@@ -62,14 +62,14 @@ struct Home: View {
                 greeting
                 RecordCard(model: model)
                 SetupReminder(model: model)
-                let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.l)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.l))
+                let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 40)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xxl))
                 layout {
                     open
                     recent
                 }
             }
             .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { isWide = $0 }
-            .frame(maxWidth: 980, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
             .padding(.horizontal, Space.xxl).padding(.top, Space.l).padding(.bottom, Space.xxl)
         }
         .fadingTop()
@@ -100,7 +100,7 @@ struct Home: View {
         let last = model.meetings.filter { $0.startedAt > .now.addingTimeInterval(-7 * 86400) && $0.id != model.recordingID }
         let today = day.prefix(1).uppercased() + day.dropFirst()
         guard !last.isEmpty else { return today }
-        return today + " · " + tr("\(last.count) meetings in seven days, \(length(inWords: last.reduce(0) { $0 + $1.duration }))")
+        return today + ", " + tr("\(last.count) meetings in seven days, \(length(inWords: last.reduce(0) { $0 + $1.duration }))")
     }
 
     // MARK: Tasks
@@ -110,7 +110,7 @@ struct Home: View {
             HStack {
                 Text(tr("Still open")).font(.section).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if !tasks.items.isEmpty { Text("\(tasks.items.count)").font(.strong.monospacedDigit()).foregroundStyle(Ink.mine).chip(selected: true) }
+                if !tasks.items.isEmpty { Text("\(tasks.items.count)").font(.detail.monospacedDigit()).foregroundStyle(Ink.quiet) }
             }
             if tasks.items.isEmpty {
                 Text(tasks.loaded ? tr("Nothing to do from your last meetings.") : " ").font(.reading).foregroundStyle(Ink.quiet).padding(.vertical, Space.s)
@@ -119,23 +119,25 @@ struct Home: View {
                     let shown = showsAll ? tasks.items[...] : tasks.items.prefix(Self.few)
                     ForEach(shown) { item in
                         row(item)
-                        if item.id != shown.last?.id { Divider().padding(.leading, 34) }
+                        if item.id != shown.last?.id { Divider().padding(.leading, 30) }
                     }
                 }
                 if tasks.items.count > Self.few {
-                    Button(showsAll ? tr("Show fewer") : tr("Show all \(tasks.items.count)")) { withMotion { showsAll.toggle() } }.buttonStyle(.link)
+                    Button(showsAll ? tr("Show fewer") : tr("Show all \(tasks.items.count)")) { withMotion { showsAll.toggle() } }.buttonStyle(TextButton())
                 }
             }
         }
-        .padding(Space.xl).frame(maxWidth: .infinity, alignment: .topLeading).paper()
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func row(_ item: OpenTasks.Item) -> some View {
         let done = ticked.contains(item.id)
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Button { finish(item) } label: {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(done ? AnyShapeStyle(Ink.done) : AnyShapeStyle(Ink.quiet)).target()
+                Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(done ? AnyShapeStyle(Ink.done) : AnyShapeStyle(Ink.quiet)).target()
             }
+            // The circle itself stands at the edge of the page, not the space to hit it.
+            .padding(.leading, -4)
             .buttonStyle(.plain).accessibilityLabel(tr("Not done")).accessibilityHint(item.action.task)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.action.task).font(.reading).strikethrough(done).foregroundStyle(done ? AnyShapeStyle(Ink.quiet) : AnyShapeStyle(.primary)).lineLimit(3)
@@ -147,7 +149,8 @@ struct Home: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 9)
+        // The first line stands as high as that of the meetings beside it: the circle is taller than the words.
+        .padding(.top, Space.xs).padding(.bottom, Space.s)
     }
 
     private func finish(_ item: OpenTasks.Item) {
@@ -171,7 +174,7 @@ struct Home: View {
             }
             .padding(.horizontal, -Space.s)
         }
-        .padding(Space.xl).frame(maxWidth: .infinity, alignment: .topLeading).paper()
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
@@ -184,10 +187,9 @@ private struct RecentRow: View {
     var body: some View {
         Button { model.selection = meeting.id } label: {
             HStack(alignment: .top, spacing: Space.m) {
-                VoicePrint(peaks: model.peaks(meeting.id), size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(meeting.title).font(.strong).lineLimit(1)
-                    Text("\(meeting.startedAt.formatted(Date.FormatStyle(locale: L10n.locale).day().month(.abbreviated))), \(meeting.startedAt.time) · \(length(inWords: meeting.duration))")
+                    Text("\(meeting.startedAt.formatted(Date.FormatStyle(locale: L10n.locale).day().month(.abbreviated))), \(meeting.startedAt.time), \(length(inWords: meeting.duration))")
                         .font(.detail).foregroundStyle(Ink.quiet).monospacedDigit().lineLimit(1)
                     if let summary, !summary.isEmpty { Text(summary).font(.detail).foregroundStyle(Ink.quiet).lineLimit(2) }
                 }
@@ -200,7 +202,7 @@ private struct RecentRow: View {
     }
 }
 
-/// The one thing this app is for, as a card. While a recording runs it shows that and leads there.
+/// The one thing this app is for. While a recording runs it shows that and leads there.
 private struct RecordCard: View {
     let model: AppModel
 
@@ -209,7 +211,10 @@ private struct RecordCard: View {
         HStack(spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.xs) {
                 if model.isRecording {
-                    LiveClock(live: model.live).font(.pageTitle)
+                    HStack(spacing: Space.s) {
+                        RecordDot(size: 11)
+                        LiveClock(live: model.live).font(.pageTitle)
+                    }
                     Text(model.meeting(model.recordingID)?.title ?? tr("Recording")).font(.reading).lineLimit(1).foregroundStyle(Ink.quiet)
                 } else if let call {
                     Text(call.title ?? tr("You are in a call")).font(.section).lineLimit(2)
@@ -222,34 +227,11 @@ private struct RecordCard: View {
             }
             Spacer(minLength: Space.m)
             if model.isRecording {
-                button(tr("Follow live"), "waveform") { model.selection = model.recordingID }
+                Button(tr("Follow live"), systemImage: "waveform") { model.selection = model.recordingID }.glassButton()
             } else {
-                button(tr("Record"), "record.circle.fill") { model.startRecording() }.help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
+                Button(tr("Record"), systemImage: "record.circle.fill") { model.startRecording() }.prominentButton().tint(Ink.recordFill)
+                    .help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
             }
-        }
-        .padding(Space.xl)
-        .background { Bars().opacity(0.5).mask(LinearGradient(stops: [.init(color: .clear, location: 0.6), .init(color: .black, location: 0.73), .init(color: .black, location: 0.77), .init(color: .clear, location: 0.85)], startPoint: .leading, endPoint: .trailing)).accessibilityHidden(true) }
-        .paper()
-    }
-
-    private func button(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(title, systemImage: symbol).font(.strong).padding(.horizontal, Space.s).frame(height: 34) }
-            .buttonStyle(PillButton(role: .record))
-    }
-
-    /// The sign of the app, wide.
-    private struct Bars: View {
-        var body: some View {
-            Canvas { context, size in
-                let step = 14.0, middle = size.height / 2
-                for i in 0..<Int(size.width / step) {
-                    let x = Double(i) * step, wave = abs(sin(Double(i) * 0.9) * cos(Double(i) * 0.37))
-                    let up = 4 + wave * middle * 0.8, down = 4 + abs(cos(Double(i) * 0.7) * sin(Double(i) * 0.23 + 1)) * middle * 0.8
-                    context.fill(Path(roundedRect: CGRect(x: x, y: middle - 1.5 - up, width: 6, height: up), cornerRadius: 3), with: .color(Ink.bars(of: Speaker.me)))
-                    context.fill(Path(roundedRect: CGRect(x: x, y: middle + 1.5, width: 6, height: down), cornerRadius: 3), with: .color(Ink.bars(of: Speaker.remote(1))))
-                }
-            }
-            .clipShape(.rect(cornerRadius: Radius.paper))
         }
     }
 }
@@ -257,7 +239,7 @@ private struct RecordCard: View {
 extension View {
     /// What the window shows while no meeting is open.
     func firstPage() -> some View {
-        background { Backdrop() }
+        whitePage()
             .navigationTitle(tr("Home")).withoutBarTitle()
             .toolbar {
                 // Without it macOS puts the button at the left.

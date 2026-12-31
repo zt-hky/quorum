@@ -136,7 +136,7 @@ private struct ShortcutField: View {
     var body: some View {
         LabeledContent {
             HStack(spacing: 8) {
-                if model.settings.shortcut != .standard, listening == nil { Button(tr("Reset")) { take(.standard) }.buttonStyle(.link) }
+                if model.settings.shortcut != .standard, listening == nil { Button(tr("Reset")) { take(.standard) }.buttonStyle(TextButton()) }
                 Button { listening == nil ? listen() : stop() } label: {
                     Text(listening == nil ? model.settings.shortcut.label : tr("Press the keys…")).monospacedDigit().frame(minWidth: 96)
                 }

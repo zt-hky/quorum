@@ -2,7 +2,7 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-/// The window is black, white and grey; colour belongs to who speaks, and red to recording. Speakers keep their colour everywhere:
+/// The window is black, white and grey; colour belongs to who speaks, red to recording, and a light of several colours to an AI at work. Speakers keep their colour everywhere:
 /// slate is the user, and everybody else has a soft tone. The numbers live in `Palette`, where a test holds them to 4.5:1 on the page.
 enum Ink {
     static let mine = dynamic(Palette.mine)
@@ -19,7 +19,8 @@ enum Ink {
     /// For the smaller words of a page. Rows of the list keep the system's grey, which follows the selection.
     static let quiet = dynamic(Palette.quiet)
     private static let voices = Palette.voices.map(dynamic)
-    static let backdrop = dynamic(Palette.backdrop)
+    /// The light of `ThinkingLight`.
+    static let thinking = Palette.thinking.map(dynamic)
 
     /// The colour a speaker's name is written in.
     static func of(_ speaker: String) -> Color {
@@ -38,17 +39,17 @@ enum Ink {
     }
 }
 
-/// The type scale. Every role is a text style, so the app follows the text size set in macOS.
+/// The type scale, that of a Mac app: 13 points to read. Every role is a text style, so the app follows the text size set in macOS.
 extension Font {
     /// The name of a meeting.
-    static let pageTitle = Font.largeTitle.weight(.bold)
+    static let pageTitle = Font.title.weight(.bold)
     /// The summary: what somebody reads who reads nothing else.
-    static let lead = Font.title2
-    static let section = Font.title2.weight(.semibold)
+    static let lead = Font.title3
+    static let section = Font.title3.weight(.semibold)
     /// Minutes, transcript and notes.
-    static let reading = Font.title3
-    /// What was said, large enough to follow from a distance while it is played.
-    static let spoken = Font.title2
+    static let reading = Font.body
+    /// What was said.
+    static let spoken = Font.body
     /// Names of things in lists and on buttons.
     static let strong = Font.headline
     static let detail = Font.callout
@@ -58,11 +59,11 @@ extension Font {
 
 /// Steps of space and of rounding; nothing in between.
 enum Space {
-    static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 32
+    static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 20, xxl: CGFloat = 28
 }
 
 enum Radius {
-    static let chip: CGFloat = 10, card: CGFloat = 14, bar: CGFloat = 18, paper: CGFloat = 20, floating: CGFloat = 26
+    static let chip: CGFloat = 10, card: CGFloat = 14, bar: CGFloat = 18, floating: CGFloat = 26
 }
 
 enum Motion {
@@ -92,7 +93,7 @@ struct PillButton: ButtonStyle {
         configuration.label
             .font(.strong)
             .lineLimit(1).fixedSize(horizontal: !wide, vertical: true)
-            .padding(.horizontal, 14).frame(height: 32)
+            .padding(.horizontal, 12).frame(height: 28)
             .foregroundStyle(ink)
             .background(fill, in: .capsule)
             .contentShape(.capsule)
@@ -117,9 +118,15 @@ struct PillButton: ButtonStyle {
     }
 }
 
-/// What the window stands on: a grey without a colour of its own, so that the sheets, the glass and the words carry the page.
-struct Backdrop: View {
-    var body: some View { Ink.backdrop.ignoresSafeArea().accessibilityHidden(true) }
+/// A word or two to click in the middle of a page. The system would draw it blue.
+struct TextButton: ButtonStyle {
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.fontWeight(.medium).foregroundStyle(.primary)
+            .underline(hovering).opacity(configuration.isPressed ? 0.6 : 1).contentShape(.rect)
+            .onHover { hovering = $0 }
+    }
 }
 
 /// Lays its children out like words: side by side, and on the next line when the width is used up.
@@ -163,15 +170,10 @@ struct Flow: Layout {
 
 extension View {
     /// Column width of a readable document.
-    func page() -> some View { frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity) }
+    func page() -> some View { frame(maxWidth: 680, alignment: .leading).frame(maxWidth: .infinity) }
 
-    /// A sheet that lies on the backdrop, with everything to read on it.
-    func paper() -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.paper, style: .continuous)
-        return background(Color(nsColor: .textBackgroundColor), in: shape).clipShape(shape)
-            .overlay { shape.strokeBorder(.primary.opacity(0.06)) }
-            .shadow(color: .black.opacity(0.05), radius: 10, y: 3)
-    }
+    /// White up to the edges of the window, like a page of Notes.
+    func whitePage() -> some View { background { Color(nsColor: .textBackgroundColor).ignoresSafeArea().accessibilityHidden(true) } }
 
     /// Small things to click are at least 24 points each way.
     func target() -> some View { frame(minWidth: 24, minHeight: 24).contentShape(.rect) }

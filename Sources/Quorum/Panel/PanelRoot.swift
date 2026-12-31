@@ -124,9 +124,9 @@ struct PanelButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(filled ? AnyShapeStyle(Ink.mine) : AnyShapeStyle(.secondary))
+            Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(filled ? AnyShapeStyle(Ink.record) : AnyShapeStyle(.secondary))
                 .frame(width: 28, height: 28)
-                .background(filled ? AnyShapeStyle(Ink.mine.opacity(hovering ? 0.24 : 0.14)) : AnyShapeStyle(.primary.opacity(hovering ? 0.12 : 0)), in: .circle)
+                .background(filled ? AnyShapeStyle(Ink.record.opacity(hovering ? 0.2 : 0.12)) : AnyShapeStyle(.primary.opacity(hovering ? 0.12 : 0)), in: .circle)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain).onHover { hovering = $0 }.help(help).accessibilityLabel(help)
@@ -142,7 +142,7 @@ struct CountdownRing: View {
             let left = panel.secondsLeft, share = left / (panel.state.countdown?.length ?? 1)
             ZStack {
                 Circle().stroke(.primary.opacity(0.12), lineWidth: 3)
-                Circle().trim(from: 0, to: share).stroke(Ink.mine, style: .init(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                Circle().trim(from: 0, to: share).stroke(Ink.record, style: .init(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
                 Text("\(Int(left.rounded(.up)))").font(.system(size: 13, weight: .semibold)).monospacedDigit()
             }
         }

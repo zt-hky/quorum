@@ -18,7 +18,7 @@ struct LiveWords: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: size == .page ? Space.xs : 2) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
                         LiveRow(line: line, name: LiveTranscript.name(of: line.speaker, in: names), size: size,
                                 isFirst: i == 0 || lines[i - 1].speaker != line.speaker, stepsBack: follows).equatable()
@@ -58,11 +58,9 @@ private struct LiveRow: View, Equatable {
     let isFirst: Bool
     let stepsBack: Bool
 
-    private var isNewest: Bool { line.fresh < line.text.count }
-
     var body: some View {
         let isPage = size == .page, color = Ink.of(line.speaker)
-        VStack(alignment: .leading, spacing: isPage ? 3 : 1) {
+        VStack(alignment: .leading, spacing: 1) {
             if isFirst {
                 HStack(spacing: isPage ? Space.s : 5) {
                     Text(name).fontWeight(.semibold).foregroundStyle(color)
@@ -70,12 +68,10 @@ private struct LiveRow: View, Equatable {
                 }
                 .font(isPage ? .detail : .system(size: 10.5))
             }
-            Text(text).font(isPage ? .reading : .system(size: 12.5)).lineSpacing(isPage ? 4 : 1).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(isPage ? .reading : .system(size: 12.5)).lineSpacing(isPage ? 3 : 1).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, isPage ? Space.m : Space.s).padding(.vertical, isPage ? Space.s : 5)
+        .padding(.horizontal, isPage ? Space.m : Space.s).padding(.top, isFirst ? (isPage ? 10 : 6) : 3).padding(.bottom, 1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(color.opacity(isNewest ? 0.1 : 0), in: .rect(cornerRadius: isPage ? Radius.chip : 8))
-        .animation(Motion.isReduced ? nil : .easeOut(duration: 0.3), value: isNewest)
         .accessibilityElement(children: .combine)
     }
 

@@ -10,9 +10,9 @@ struct Avatar: View {
     var size: CGFloat = 28
 
     var body: some View {
-        Text(initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Color(nsColor: .textBackgroundColor))
+        Text(initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(color)
             .frame(width: size, height: size)
-            .background(color.gradient, in: .circle)
+            .background(color.opacity(0.16), in: .circle)
             .accessibilityHidden(true)
     }
 
@@ -20,19 +20,17 @@ struct Avatar: View {
     private var initials: String { String(name.split(separator: " ").last?.first ?? "?").uppercased() }
 }
 
-/// An AI, always with the same symbol and colour.
+/// An AI, always with the same symbol.
 struct AITile: View {
     let id: String
     var size: CGFloat = 32
 
     var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(.white)
+        Image(systemName: symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(Ink.quiet)
             .frame(width: size, height: size)
-            .background(color.gradient, in: .rect(cornerRadius: size * 0.28))
+            .background(.primary.opacity(0.06), in: .rect(cornerRadius: size * 0.28))
             .accessibilityHidden(true)
     }
-
-    private var hash: UInt64 { id.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 } }
 
     private var symbol: String {
         switch id {
@@ -43,20 +41,6 @@ struct AITile: View {
         case "ollama": "laptopcomputer"
         case _ where id.contains("gemini"): "sparkle"
         default: "sparkles"
-        }
-    }
-
-    private var color: Color {
-        switch id {
-        case "cohere-2": Color(red: 0.36, green: 0.31, blue: 0.91)
-        case "cohere-2-compact": Color(red: 0.45, green: 0.36, blue: 0.93)
-        case "cohere-2-nano", "cohere-2-nano-ane": Color(red: 0.55, green: 0.42, blue: 0.95)
-        case "whisper-turbo": Color(red: 0.06, green: 0.58, blue: 0.52)
-        case _ where id.hasPrefix("tiny"): Color(red: 0.13, green: 0.59, blue: 0.92)
-        case "nemotron-3", "nemotron-3-ane", "sortformer": Color(red: 0.88, green: 0.48, blue: 0.12)
-        case "ollama": Color(red: 0.32, green: 0.34, blue: 0.4)
-        case _ where id.contains("gemini"): Color(red: 0.2, green: 0.45, blue: 0.95)
-        default: Color(hue: Double(hash % 360) / 360, saturation: 0.6, brightness: 0.8)
         }
     }
 }
@@ -72,19 +56,6 @@ struct ServiceIcon: View {
             Image(systemName: "video.fill").font(.system(size: size * 0.42)).foregroundStyle(.white)
                 .frame(width: size * 0.86, height: size * 0.86).background(Ink.fill, in: .rect(cornerRadius: size * 0.24)).accessibilityHidden(true)
         }
-    }
-}
-
-struct SectionTitle: View {
-    let text: String, symbol: String, color: Color
-    init(_ text: String, _ symbol: String, _ color: Color) {
-        self.text = text
-        self.symbol = symbol
-        self.color = color
-    }
-    var body: some View {
-        Label { Text(text) } icon: { Image(systemName: symbol).foregroundStyle(color).imageScale(.medium) }
-            .font(.section).labelGap(9).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -145,8 +116,8 @@ struct TimeChip: View {
                 Text(clock(time)).font(.small.weight(.medium).monospacedDigit())
             }
             .padding(.horizontal, 7).frame(minHeight: 24)
-            .foregroundStyle(hovering ? AnyShapeStyle(.white) : AnyShapeStyle(Ink.quiet))
-            .background(hovering ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(.primary.opacity(lit ? 0.1 : 0.06)), in: .capsule)
+            .foregroundStyle(hovering ? .primary : Ink.quiet)
+            .background(.primary.opacity(hovering ? 0.12 : lit ? 0.08 : 0.05), in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

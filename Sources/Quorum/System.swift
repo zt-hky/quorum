@@ -271,8 +271,6 @@ final class Player {
     private(set) var seeks = 0
     /// The waveform is being dragged: what follows the sound then keeps up at once.
     @ObservationIgnored var isScrubbing = false
-    /// The stretch of the meeting the transcript page shows, for the timeline to mark.
-    var shown: ClosedRange<Double>?
     var rate: Float = 1 { didSet { players.forEach { $0.rate = rate } } }
     private var players: [AVAudioPlayer] = []
     private var timer: Timer?
