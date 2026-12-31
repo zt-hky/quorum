@@ -294,6 +294,12 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         recognised = recognised.filter { speakerNames[$0] != name }
     }
 
+    /// Two people turned out to be one, or somebody got another name: whoever was called `old` here is `person` now.
+    public mutating func rename(speakersNamed old: String, to person: Person) {
+        for (speaker, name) in speakerNames where name == old { speakerNames[speaker] = person.name }
+        for (speaker, guess) in suggested where guess.name == old { suggested[speaker] = person.withoutVoice }
+    }
+
     /// The people heard, or named by the user.
     public func attendees(_ transcript: Transcript?) -> [String] {
         let speakers = transcript.map { Set($0.turns.map(\.speaker)) } ?? Set(speakerNames.keys)

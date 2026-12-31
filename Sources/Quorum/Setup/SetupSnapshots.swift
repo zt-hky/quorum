@@ -37,6 +37,10 @@
                 await shoot(SettingsView(model: model), 660, 680, file(name))
             }
             await page(.general, "settings-general")
+            model.settings.setRule(.always, for: MeetingTab.googleMeet)
+            model.settings.setRule(.never, for: "Zoom")
+            await shoot(Form { Section { CallRows(model: model, isOpen: true) } }.formStyle(.grouped), 660, 760, file("settings-calls"))
+            model.settings = fresh
             await page(.minutes, "settings-minutes")
             model.settings.write(with: "gemini")
             model.settings.minutesKind = .own
@@ -46,8 +50,25 @@
             await page(.minutes, "settings-minutes-own")
             await shoot(sheet(.models, SoundCheck(), online: true), 600, 640, file("setup-2-own"))
             model.settings = fresh
-            model.settings.keywords = [Keyword("go-live"), Keyword("rollback")]
-            await suggesting(model) { await page(.people, "settings-people") }
+            model.settings.keywords = [Keyword("go-live", heard: ["gâu lai", "go lai"]), Keyword("rollback"), Keyword("Culex", heard: ["kêu lex"])]
+            await suggesting(model) {
+                for meeting in ["a", "b", "c"] { model.suggestions.said(["go-live", "Culex"], in: meeting) }
+                await page(.keywords, "settings-keywords")
+            }
+            let people = model.people
+            model.pretend(people: [])
+            await page(.people, "settings-people-empty")
+            func voice(_ meeting: String, _ seconds: Double) -> VoiceSample { VoiceSample(meeting: meeting, speaker: "s1", seconds: seconds, vector: [1]) }
+            model.pretend(people: [Person(name: "Kỳ Nguyễn", samples: [voice("a", 95), voice("b", 40)], isMe: true),
+                                   Person(name: "Lan Trần", samples: [voice("a", 63)]), Person(name: "Nguyễn Tuấn", samples: [voice("b", 212), voice("c", 30)])])
+            if let meeting = model.meetings.first {
+                model.update(meeting.id) { $0.suggested["s2"] = Person(name: "Lan Trần") }
+                await page(.people, "settings-people")
+                model.update(meeting.id) { $0.suggested = meeting.suggested }
+            }
+            model.pretend(people: (1...12).map { Person(name: "Người \($0)", samples: [voice("a", Double($0) * 10)]) })
+            await page(.people, "settings-people-many")
+            model.pretend(people: people)
             await shoot(Form { AdvancedModels(model: model) }.formStyle(.grouped), 660, 1000, file("settings-advanced"))
         }
 

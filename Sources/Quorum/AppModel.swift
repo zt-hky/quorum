@@ -481,6 +481,22 @@ final class AppModel {
         nameVoicesAgain()
     }
 
+    /// Two entries that are one person: the voice of `gone` becomes part of `kept`, and meetings call them by that name.
+    func merge(_ gone: Person, into kept: Person) {
+        guard gone.id != kept.id else { return }
+        change { $0.merge(gone.id, into: kept.id) }
+        // Somebody else of that name keeps it, so then only the meetings with this voice change.
+        let isShared = people.contains { $0.name == gone.name && $0.id != kept.id }
+        let own = Set(gone.samples.map(\.meeting))
+        for meeting in meetings where !isShared || own.contains(meeting.id) { update(meeting.id) { $0.rename(speakersNamed: gone.name, to: kept) } }
+        nameVoicesAgain()
+    }
+
+    /// How many meetings have this person in them.
+    func meetings(with person: Person) -> Int {
+        Set(person.samples.map(\.meeting)).union(meetings.filter { $0.speakerNames.values.contains(person.name) }.map(\.id)).count
+    }
+
     func forget(_ person: Person) {
         if person.isMe { settings.learnOwnVoice = false }
         // Names already in the meetings stay, as the dialog promises.
@@ -620,7 +636,8 @@ final class AppModel {
             }
             return withObservationTracking { _ = models.serving(.live, now: true) } onChange: { [weak self] in Task { @MainActor in self?.followLive() } }
         }
-        let setup = LiveEngine.Setup(model: models.path(engine), languages: settings.languages, keywords: settings.keywords,
+        let setup = LiveEngine.Setup(model: models.path(engine), languages: settings.languages,
+                                     fixer: KeywordFixer(listenedFor, refused: suggestions.refusals, isWord: Terms.dictionary(settings.languages)),
                                      people: settings.recogniseVoices ? people : [])
         liveTranscript.start(setup, recorder, speaking: { [meet] in meet.speaker(from: $0, to: $1) }) { [weak self] speaker, name in
             // A guess like those by voice: the transcript made later tells speakers apart anew.
@@ -1008,6 +1025,8 @@ final class AppModel {
 
     #if DEBUG
         /// For the pictures of states that otherwise need a microphone or a model: a recording, a step of the work.
+        func pretend(people new: [Person]) { people = new }
+
         func pretend(recording id: String?, job: Job? = nil) {
             recordingID = id
             if let id = id ?? selection { jobs[id] = job }

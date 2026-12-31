@@ -1,16 +1,17 @@
 import QuorumCore
 import SwiftUI
 
-/// Four pages, each with what most people need first. What only experts look for is one click deeper on the same page.
+/// Five pages, each with what most people need first. What only experts look for is one click deeper on the same page.
 struct SettingsView: View {
-    enum Page: Hashable { case general, minutes, people, share }
+    enum Page: Hashable { case general, minutes, people, keywords, share }
     @Bindable var model: AppModel
 
     var body: some View {
         TabView(selection: $model.settingsPage) {
             GeneralSettings(model: model).tabItem { Label(tr("General"), systemImage: "gearshape") }.tag(Page.general)
             MinutesSettings(model: model).tabItem { Label(tr("Minutes"), systemImage: "doc.text") }.tag(Page.minutes)
-            PeopleSettings(model: model).tabItem { Label(tr("People & keywords"), systemImage: "person.2") }.tag(Page.people)
+            PeopleSettings(model: model).tabItem { Label(tr("Voices"), systemImage: "person.wave.2") }.tag(Page.people)
+            KeywordSettings(model: model).tabItem { Label(tr("Keywords"), systemImage: "character.book.closed") }.tag(Page.keywords)
             ShareSettings(model: model).tabItem { Label(tr("Share"), systemImage: "square.and.arrow.up") }.tag(Page.share)
         }
         .id(model.settings.appLanguage)

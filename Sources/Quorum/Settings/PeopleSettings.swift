@@ -1,93 +1,138 @@
 import QuorumCore
 import SwiftUI
 
-/// Whose voices and which words Quorum knows.
+/// Whose voices Quorum knows: who they are, how much of each it has heard, and who still waits for a name.
 struct PeopleSettings: View {
     @Bindable var model: AppModel
     @State private var forgetting: Person?
-    @State private var text = ""
-    @FocusState private var adding: Bool
+    @State private var renaming: Person?
+    @State private var newName = ""
+    @State private var merging: (gone: Person, kept: Person)?
+    @State private var search = ""
+    /// From here on a name is easier to type than to scroll to.
+    private static let many = 10
+    /// Questions shown at once; the others follow as these are answered.
+    private static let asked = 5
 
     var body: some View {
         Form {
             Section {
                 Toggle(isOn: $model.settings.recogniseVoices) {
                     Text(tr("Recognise people by their voice"))
-                    Text(tr("Name a speaker once in a transcript and keep “Remember this voice” on. From then on Quorum names them by itself."))
+                    Text(tr("Named voices are saved on this Mac only and recognised in later meetings. Ask people before you remember theirs."))
                 }
-                ForEach(model.people) { row($0) }
-                if model.people.isEmpty { Text(tr("Nobody yet")).foregroundStyle(.secondary) }
-            } header: { Text(tr("People")) } footer: {
-                Text(tr("Voices are kept on this Mac only and never sent anywhere. Ask people before you remember theirs."))
             }
-            Section {
-                LabeledContent {
-                    HStack {
-                        TextField(tr("Name or term"), text: $text, prompt: Text(tr("e.g. Airflow, dbt, Nguyễn Minh Khoa"))).labelsHidden().focused($adding).onSubmit(add)
-                        Button(tr("Add"), action: add).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                } label: { Text(tr("Name or term")) }
-                SuggestedWords(model: model)
-                ForEach($model.settings.keywords) { $k in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        TextField(tr("Name or term"), text: $k.text).labelsHidden().textFieldStyle(.plain).fontWeight(.medium).frame(width: 190)
-                        HeardField(heard: $k.heard)
-                        Button(tr("Delete"), systemImage: "trash") { model.delete(k) }.labelStyle(.iconOnly).buttonStyle(.borderless)
-                    }
+            let waiting = model.meetings.flatMap { meeting in meeting.suggested.sorted { $0.key < $1.key }.map { Question(meeting: meeting, speaker: $0.key, person: $0.value) } }
+            if model.settings.recogniseVoices, !waiting.isEmpty {
+                Section(tr("Waiting to be named")) {
+                    ForEach(waiting.prefix(Self.asked)) { question($0) }
                 }
-                Toggle(isOn: $model.settings.addsWords) {
-                    Text(tr("Add suggested words by itself"))
-                    Text(tr("Without asking you. Each one stands in this list, and one you delete does not come back."))
+            }
+            Section(tr("Remembered voices")) {
+                if model.people.isEmpty { empty } else {
+                    if model.people.count > Self.many {
+                        HStack(spacing: Space.s) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                            TextField(tr("Search"), text: $search, prompt: Text(tr("Search"))).labelsHidden().textFieldStyle(.plain)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    ForEach(model.people.filter { search.isEmpty || $0.name.localizedStandardContains(search) }) { row($0) }
                 }
-            } header: { Text(tr("Keywords")) } footer: {
-                Text(tr("Names, products and jargon from your work, spelled right in every transcript and in the minutes. Beside each one: what the AI tends to write instead. Quorum suggests the ones it finds: people in your calls, words you correct, terms that come up in two meetings."))
             }
         }
         .formStyle(.grouped)
-        // Not in the name of the first person, where the next key pressed would replace it.
-        .onAppear { adding = true }
+        .alert(tr("Rename “\(renaming?.name ?? "")”"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(tr("Name"), text: $newName)
+            Button(tr("Rename")) { renaming.map { model.rename($0, to: newName.trimmingCharacters(in: .whitespaces)) } }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { Text(tr("Where you named this voice in a meeting, the new name goes too.")) }
         .confirmationDialog(tr("Forget the voice of “\(forgetting?.name ?? "")”?"), isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } })) {
             Button(tr("Forget"), role: .destructive) { forgetting.map(model.forget) }
         } message: { Text(tr("Names already in your meetings stay.")) }
+        .confirmationDialog(tr("Are “\(merging?.gone.name ?? "")” and “\(merging?.kept.name ?? "")” one person?"),
+                            isPresented: Binding(get: { merging != nil }, set: { if !$0 { merging = nil } })) {
+            Button(tr("Merge")) { merging.map { model.merge($0.gone, into: $0.kept) } }
+        } message: { Text(tr("Their voice is kept as “\(merging?.kept.name ?? "")”, and older meetings get that name too.")) }
+    }
+
+    private var empty: some View {
+        VStack(spacing: Space.xs) {
+            Image(systemName: "person.wave.2").font(.title).foregroundStyle(.secondary).padding(.bottom, Space.xs).accessibilityHidden(true)
+            Text(tr("No voices yet")).fontWeight(.medium)
+            Text(tr("Open a transcript, click a speaker, type their name and keep “Remember this voice” on."))
+                .font(.small).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, Space.m)
+    }
+
+    private struct Question: Identifiable {
+        let meeting: Meeting, speaker: String, person: Person
+        var id: String { "\(meeting.id) \(speaker)" }
+    }
+
+    private func question(_ q: Question) -> some View {
+        HStack(spacing: Space.m) {
+            Avatar(name: q.person.name, color: .gray, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("Is this \(q.person.name)?")).fontWeight(.medium)
+                Text(verbatim: "\(q.meeting.title) · \(q.meeting.startedAt.formatted(.dateTime.day().month().locale(L10n.locale)))")
+                    .font(.small).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: Space.s)
+            VoiceButton(model: model, label: tr("Hear five seconds of this voice"), voices: [(q.meeting.id, q.speaker)])
+            Button(tr("Yes")) { withMotion { model.answer(q.speaker, in: q.meeting.id, isRight: true) } }
+            Button(tr("No")) { withMotion { model.answer(q.speaker, in: q.meeting.id, isRight: false) } }
+        }
+        .padding(.vertical, 2)
     }
 
     private func row(_ person: Person) -> some View {
-        HStack(spacing: 11) {
+        HStack(spacing: Space.m) {
             Avatar(name: person.name, color: Ink.mine, size: 30)
             VStack(alignment: .leading, spacing: 2) {
-                PersonName(model: model, person: person)
-                let heard = tr("Meetings: \(Set(person.samples.map(\.meeting)).count) · Speech: \(clock(person.seconds))")
-                Text(person.isMe ? "\(tr("You, learned from your microphone in calls")) · \(heard)" : heard).font(.caption).foregroundStyle(.secondary)
+                Text(person.name).fontWeight(.medium)
+                let heard = tr("Meetings: \(model.meetings(with: person)) · Speech: \(clock(person.seconds))")
+                Text(person.isMe ? "\(tr("You, learned from your microphone in calls")) · \(heard)" : heard).font(.small).foregroundStyle(.secondary)
             }
-            Spacer()
-            VoiceButton(model: model, person: person)
-            Button(tr("Forget")) { forgetting = person }
-        }.padding(.vertical, 2)
-    }
-
-    private func add() {
-        text.split(whereSeparator: { ",\n".contains($0) }).forEach { model.add(keyword: String($0)) }
-        text = ""
+            Spacer(minLength: Space.s)
+            VoiceButton(model: model, label: tr("Hear the voice of \(person.name)"),
+                        voices: person.samples.sorted { $0.seconds > $1.seconds }.map { ($0.meeting, $0.speaker) })
+            Menu {
+                Button(tr("Rename…")) { (newName, renaming) = (person.name, person) }
+                let others = model.people.filter { $0.id != person.id }
+                if !others.isEmpty {
+                    Menu(tr("Same person as…")) {
+                        // The one picked keeps the name: the user points from the wrong entry to the right one.
+                        ForEach(others) { other in Button(other.name) { merging = (person, other) } }
+                    }
+                }
+                Button(tr("Forget…"), role: .destructive) { forgetting = person }
+            } label: { Label(tr("More"), systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        }
+        .padding(.vertical, 2)
     }
 }
 
 /// Five seconds of somebody, to tell whose voice a name stands for.
 private struct VoiceButton: View {
     let model: AppModel
-    let person: Person
+    let label: String
+    /// Meetings and speakers it can be heard in, the best first.
+    let voices: [(meeting: String, speaker: String)]
     @State private var isPlaying = false
 
     var body: some View {
-        Button(tr("Hear the voice of \(person.name)"), systemImage: isPlaying ? "speaker.wave.2.fill" : "play.fill", action: play)
-            .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(isPlaying)
-            .help(tr("Hear the voice of \(person.name)"))
+        Button(label, systemImage: isPlaying ? "speaker.wave.2.fill" : "play.fill", action: play)
+            .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(isPlaying).help(label)
     }
 
     private func play() {
         let library = model.library, player = model.player
-        for sample in person.samples.sorted(by: { $0.seconds > $1.seconds }) {
-            guard let meeting = model.meeting(sample.meeting),
-                  let turn = library.chosenTranscript(meeting)?.turns.filter({ $0.speaker == sample.speaker }).max(by: { $0.t1 - $0.t0 < $1.t1 - $1.t0 }) else { continue }
+        for voice in voices {
+            guard let meeting = model.meeting(voice.meeting),
+                  let turn = library.chosenTranscript(meeting)?.turns.filter({ $0.speaker == voice.speaker }).max(by: { $0.t1 - $0.t0 < $1.t1 - $1.t0 }) else { continue }
             isPlaying = true
             player.open(meeting, library: library)
             player.play(from: turn.t0)
@@ -102,28 +147,4 @@ private struct VoiceButton: View {
         }
         model.alert = tr("The meetings with this voice are gone.")
     }
-}
-
-private struct PersonName: View {
-    let model: AppModel
-    let person: Person
-    @State private var name = ""
-    var body: some View {
-        TextField(tr("Name"), text: $name).labelsHidden().textFieldStyle(.plain)
-            .onAppear { name = person.name }
-            .onSubmit { model.rename(person, to: name.trimmingCharacters(in: .whitespaces)) }
-    }
-}
-
-private struct HeardField: View {
-    @Binding var heard: [String]
-    @State private var text = ""
-    var body: some View {
-        TextField(tr("Often misheard as"), text: $text, prompt: Text(tr("Often misheard as"))).labelsHidden().textFieldStyle(.plain).foregroundStyle(.secondary)
-            .onAppear { text = heard.joined(separator: ", ") }
-            .onChange(of: text) { heard = words }
-            .onChange(of: heard) { if heard != words { text = heard.joined(separator: ", ") } }
-    }
-
-    private var words: [String] { text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
 }

@@ -46,7 +46,7 @@ final class LiveEngine: @unchecked Sendable {
         /// As `LocalSpeech.phrases` takes it.
         var model: URL
         var languages: [String]
-        var keywords: [Keyword]
+        var fixer: KeywordFixer
         var people: [Person]
     }
 
@@ -149,7 +149,7 @@ private final class Ear {
         let detector = try LocalSpeech.detector()
         sides = [true: Side(detector: try detector.vadSession(threads: 1)), false: Side(detector: try detector.vadSession(threads: 1))]
         languages = setup.languages
-        fixer = KeywordFixer(setup.keywords)
+        fixer = setup.fixer
         people = setup.people
     }
 

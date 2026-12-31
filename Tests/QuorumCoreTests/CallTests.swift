@@ -44,6 +44,36 @@ struct CallTests {
         #expect(find("https://us02web.zoom.us/wc/123/join", "Zoom")?.service == "Zoom")
         #expect(find("https://example.com/meet.google.com", "x") == nil)
     }
+
+    @Test func aMeetingsOwnAddressBeatsAChatLeftOpen() {
+        let tabs = [("https://teams.microsoft.com/v2/", "Chat | Microsoft Teams"), ("https://meet.google.com/abc-defg-hij", "Meet – Review")]
+        #expect(MeetingTab.find(tabs)?.service == "Google Meet")
+        #expect(MeetingTab.find(Array(tabs.prefix(1)))?.service == "Microsoft Teams")
+    }
+
+    /// Safari records through WebKit, which has no tabs to ask for.
+    @Test func safariIsAskedForItsTabs() {
+        #expect(CallApp.of("com.apple.WebKit.GPU")?.scriptID == "com.apple.Safari")
+        #expect(CallApp.of("company.thebrowser.browser.helper")?.scriptID == "company.thebrowser.Browser")
+        #expect(CallApp.of("com.microsoft.edgemac.helper")?.scriptID == "com.microsoft.edgemac")
+    }
+
+    @Test func recordingMeetByItselfSwitchesOnWhatItNeeds() {
+        var s = AppSettings()
+        s.detectCalls = false
+        s.setRule(.always, for: "Google Meet")
+        #expect(s.detectCalls && s.readTabs && s.recordsMeet(withExtension: false) && s.callRules == ["Google Meet": .always])
+        s.readTabs = false
+        #expect(!s.recordsMeet(withExtension: true))
+        s.meetNames = true
+        #expect(s.recordsMeet(withExtension: true) && !s.recordsMeet(withExtension: false))
+        s.detectCalls = false
+        #expect(!s.recordsMeet(withExtension: true))
+        s.setRule(.never, for: "Zoom")
+        #expect(!s.detectCalls && s.callRules["Zoom"] == .never)
+        s.setRule(nil, for: "Zoom")
+        #expect(s.callRules["Zoom"] == nil && CallApp.services.contains("Zoom") && !CallApp.services.contains("Google Chrome"))
+    }
 }
 
 struct VoiceTests {

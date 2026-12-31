@@ -12,6 +12,41 @@ extension AppModel {
         suggestions = new
         do { try library.save(new) } catch { alert = tr("The suggested words could not be saved: \(error.localizedDescription)") }
         addWordsIfAsked()
+        var keywords = settings.keywords
+        keywords.forget(new.refusals)
+        if keywords != settings.keywords { settings.keywords = keywords }
+    }
+
+    /// The keywords, and the names of the people whose voice is remembered.
+    var listenedFor: [Keyword] {
+        var known = Set(settings.keywords.map { $0.text.lowercased() })
+        return settings.keywords + people.map(\.name).filter { !suggestions.isDismissed($0) && known.insert($0.lowercased()).inserted }.map { Keyword($0) }
+    }
+
+    /// What a transcript had of the keywords. A form found by sound often enough stays beside its keyword.
+    func noticeKeywords(said: [String], found: [KeywordFixer.Sounded], in meeting: String) {
+        var sure: [KeywordFixer.Sounded] = []
+        notice {
+            $0.said(said, in: meeting)
+            sure = $0.hear(found, in: meeting)
+        }
+        var keywords = settings.keywords
+        for form in sure {
+            if let i = keywords.firstIndex(where: { $0.text == form.keyword }), !keywords[i].heard.contains(form.heard) { keywords[i].heard.append(form.heard) }
+        }
+        if keywords != settings.keywords { settings.keywords = keywords }
+    }
+
+    /// What the user knows a keyword is taken for.
+    func add(heard: String, to keyword: Keyword) {
+        notice { $0.allow(heard, as: keyword.text) }
+        if let i = settings.keywords.firstIndex(where: { $0.id == keyword.id }), !settings.keywords[i].heard.contains(heard) { settings.keywords[i].heard.append(heard) }
+    }
+
+    /// The user says that a keyword was never heard like this.
+    func remove(heard: String, from keyword: Keyword) {
+        notice { $0.refuse(heard, as: keyword.text) }
+        if let i = settings.keywords.firstIndex(where: { $0.id == keyword.id }) { settings.keywords[i].heard.removeAll { $0 == heard } }
     }
 
     func addWordsIfAsked() {

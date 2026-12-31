@@ -106,11 +106,13 @@ enum BrowserTabs {
         let property = app.browser == .safari ? "name" : "title"
         guard app.browser == .chromium || app.browser == .safari else { return nil }
         let script = """
-        tell application id "\(app.prefix)"
+        tell application id "\(app.scriptID)"
+          -- "tab" in here is the browser's kind of page, not the character.
+          set gap to character id 9
           set out to ""
           repeat with w in windows
             repeat with t in tabs of w
-              set out to out & (URL of t) & tab & (\(property) of t) & linefeed
+              set out to out & (URL of t) & gap & (\(property) of t) & linefeed
             end repeat
           end repeat
           return out

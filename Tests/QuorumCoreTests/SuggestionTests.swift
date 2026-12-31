@@ -113,6 +113,59 @@ private func transcript(_ turns: [String], engine: String = "e") -> Transcript {
         #expect(s.ready(besides: []).count == 1)
     }
 
+    @Test func aFormHeardInTwoMeetingsIsKept() {
+        var s = Suggestions()
+        let form = KeywordFixer.Sounded("kêu lex", as: "Culex")
+        #expect(s.hear([form, form], in: "a").isEmpty && s.hear([form], in: "a").isEmpty)
+        #expect(s.hear([form], in: "b") == [form])
+    }
+
+    @Test func aWordPutBackIsNeverReplacedAgain() throws {
+        var s = Suggestions(), keywords = [Keyword("Culex", heard: ["kêu lex"])]
+        _ = s.hear([.init("kêu lex", as: "Culex")], in: "a")
+        let back = KeywordFixer.learn(from: "muỗi Culex đốt", to: "muỗi kêu lex đốt")
+        #expect(back.map(\.text) == ["kêu lex"] && s.takesBack(back[0]))
+        s.correct(back, in: "a", languages: spoken)
+        s = try JSONDecoder().decode(Suggestions.self, from: JSONEncoder().encode(s))
+        keywords.forget(s.refusals)
+        #expect(keywords[0].heard.isEmpty && s.ready(besides: []).isEmpty)
+        #expect(s.hear([.init("kêu lex", as: "Culex")], in: "b").isEmpty)
+        // Changing their mind again takes the refusal back.
+        s.correct(KeywordFixer.learn(from: "muỗi kêu lex đốt", to: "muỗi Culex đốt"), in: "c", languages: spoken)
+        keywords = [Keyword("Culex", heard: ["kêu lex"])]
+        keywords.forget(s.refusals)
+        #expect(keywords[0].heard == ["kêu lex"])
+    }
+
+    /// "Lyme" is four letters, and putting back what stood there must still be noticed.
+    @Test func aShortNamePutBackIsNoticed() {
+        #expect(KeywordFixer.learn(from: "bệnh Lyme này", to: "bệnh lai này").map(\.heard) == [["Lyme"]])
+    }
+
+    @Test func keywordsAreCountedByMeeting() {
+        var s = Suggestions()
+        s.said(["go-live"], in: "a")
+        s.said(["go-live"], in: "a")
+        s.said(["Go-Live"], in: "b")
+        #expect(s.meetings(saying: "go-live") == 2)
+        s.forget("a")
+        s.forget("b")
+        #expect(s == Suggestions())
+    }
+
+    @Test func wordsSavedBeforeStillLoad() throws {
+        let old = try JSONDecoder().decode(Suggestions.self, from: Data(#"{"words":[],"dismissed":["lan"]}"#.utf8))
+        #expect(old.isDismissed("Lan") && old.refusals.isEmpty && old.meetings(saying: "x") == 0)
+    }
+
+    @Test func newUsersLearnByThemselvesAndOldOnesKeepTheirChoice() throws {
+        #expect(AppSettings.load(nil).addsWords)
+        #expect(!AppSettings.load(Data(#"{"welcomed":true}"#.utf8)).addsWords)
+        var chosen = AppSettings()
+        chosen.addsWords = false
+        #expect(!AppSettings.load(try JSONEncoder().encode(chosen)).addsWords)
+    }
+
     @Test func aDeletedMeetingLeavesNothing() {
         var s = Suggestions()
         s.meet(["Lan"], in: "a")

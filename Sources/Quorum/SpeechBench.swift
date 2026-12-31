@@ -136,7 +136,7 @@
             }
             let log = OSAllocatedUnfairLock(uncheckedState: Log())
             let people = ProcessInfo.processInfo.environment["QUORUM_ROOT"].flatMap { try? Library(root: URL(filePath: $0)).people() } ?? []
-            let engine = LiveEngine(.init(model: URL(filePath: model), languages: ["vi", "en"], keywords: [], people: people), clock: clock) { event in
+            let engine = LiveEngine(.init(model: URL(filePath: model), languages: ["vi", "en"], fixer: KeywordFixer([]), people: people), clock: clock) { event in
                 log.withLock { log in
                     guard case .heard(let phrases) = event else { return log.states.append("\(event) at \(Int(clock()))") }
                     for p in phrases {
@@ -188,7 +188,7 @@
             let counts = OSAllocatedUnfairLock(initialState: ["mic": 0, "system": 0])
             // The live transcript listens along; of what it hears only the amount is told.
             let live = LiveTranscript()
-            let feed = live.start(.init(model: models.path(models.serving(.live) ?? models.wanted(.live)), languages: ["vi", "en"], keywords: [], people: []),
+            let feed = live.start(.init(model: models.path(models.serving(.live) ?? models.wanted(.live)), languages: ["vi", "en"], fixer: KeywordFixer([]), people: []),
                                   clock: { [weak recorder] in recorder?.elapsed ?? 0 }, speaking: { _, _ in nil }, named: { _, _ in })
             recorder.listen { track, samples, time in
                 counts.withLock { $0[track]! += samples.count }

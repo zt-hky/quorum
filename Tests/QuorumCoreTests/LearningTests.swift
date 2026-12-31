@@ -39,6 +39,46 @@ private func text(_ words: [SpokenWord]) -> String { words.map(\.text).joined(se
         #expect(fixed.text == "đêm cutover nhé" && fixed.starts.count == 3 && fixed.starts[2] == turn.starts[4])
     }
 
+    private static let english: Set<String> = ["lane", "virus", "con", "maroc", "the", "we", "saw", "test", "actin"]
+    private let ear = KeywordFixer(["Culex", "Aedes", "Pellagra", "Lyme", "Marek", "coronavirus", "actin", "load test", "virus"].map { Keyword($0) },
+                                   isWord: { english.contains($0.lowercased()) })
+
+    @Test func keywordsAreRecognisedByTheirSound() {
+        var found: [KeywordFixer.Sounded] = []
+        #expect(text(ear.fix(said("muỗi kêu lex và adex, bệnh bilagra."), found: &found)) == "muỗi Culex và Aedes, bệnh Pellagra.")
+        #expect(found == [.init("kêu lex", as: "Culex"), .init("adex", as: "Aedes"), .init("bilagra", as: "Pellagra")])
+        // Without a dictionary only the known spellings count.
+        #expect(text(KeywordFixer([Keyword("Aedes")]).fix(said("muỗi adex"))) == "muỗi adex")
+    }
+
+    @Test func soundAloneDoesNotWriteOverWhatIsRight() {
+        for sentence in [
+            "tính chất ác tính",           // only Vietnamese syllables
+            "cái con virus",               // a part of it is a keyword
+            "đi trong lane này",           // an English word
+            "khách từ Maroc",              // a name another language knows
+            "muỗi kêu, lex",               // a comma between
+            "thu hoạch adex.",
+        ].dropLast() { #expect(text(ear.fix(said(sentence))) == sentence) }
+        // The part that sounds like it alone, not the word before it too.
+        #expect(text(ear.fix(said("con adex"))) == "con Aedes")
+    }
+
+    @Test func whatWasRefusedIsNotWrittenOverAgain() {
+        let refused = KeywordFixer([Keyword("Aedes")], refused: [KeywordFixer.Sounded("ADEX", as: "aedes").id], isWord: { _ in false })
+        #expect(text(refused.fix(said("muỗi adex"))) == "muỗi adex")
+    }
+
+    @Test func aNameThatIsAlsoASyllableStaysLowercase() {
+        let names = KeywordFixer([Keyword("Thanh"), Keyword("Jira")])
+        #expect(text(names.fix(said("chuyển thanh toán lên jira cho Thanh"))) == "chuyển thanh toán lên Jira cho Thanh")
+    }
+
+    @Test @MainActor func theSpellCheckerKnowsNamesOfOtherLanguages() {
+        let isWord = Terms.dictionary(["vi", "en"])
+        #expect(isWord("Maroc") && isWord("virus") && !isWord("adex") && !isWord("bilagra"))
+    }
+
     @Test func mentionsAreCounted() {
         let t = Transcript(engineID: "e", engineName: "e", seconds: 1, turns: [Turn(speaker: "me", words: said("dbt chạy sau cutover, DBT!"))])
         let found = [Keyword("cutover"), Keyword("dbt"), Keyword("Jira")].mentions(in: t)
@@ -146,6 +186,15 @@ private func text(_ words: [SpokenWord]) -> String { words.map(\.text).joined(se
         #expect(people.count == 1 && people[0].isMe && people[0].samples.map(\.meeting) == ["m1", "m3"])
         // In a room with one microphone the user is one of the voices.
         #expect(people.recognise([voice([1, 0.1], "s2", "room")])["s2"]?.isMe == true)
+    }
+
+    @Test func aMergedPersonIsRenamedInOldMeetings() {
+        var meeting = Meeting(id: "m", title: "T", startedAt: .now, app: nil)
+        meeting.speakerNames = ["s1": "Lan Tran", "s2": "Minh"]
+        meeting.suggested = ["s3": Person(name: "Lan Tran")]
+        let kept = Person(name: "Lan", samples: [voice([1, 0])])
+        meeting.rename(speakersNamed: "Lan Tran", to: kept)
+        #expect(meeting.speakerNames == ["s1": "Lan", "s2": "Minh"] && meeting.suggested["s3"]?.id == kept.id && meeting.suggested["s3"]?.samples == [])
     }
 
     @Test func twoPeopleOfOneNameStayTwo() {

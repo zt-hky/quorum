@@ -23,6 +23,14 @@ public struct CallApp: Equatable, Sendable {
     /// Nil for apps that make calls themselves.
     public var browser: Browser?
 
+    /// The app to ask for its tabs. Safari takes the microphone through WebKit, which answers to nobody.
+    public var scriptID: String { browser == .safari ? "com.apple.Safari" : prefix }
+
+    /// The services a call can be on, besides Google Meet, by the names rules are kept under.
+    public static let services: [String] = all.filter { $0.browser == nil }.map(\.name).reduce(into: ["Microsoft Teams", "Zoom", "Slack"]) {
+        if !$0.contains($1) { $0.append($1) }
+    } + ["Jitsi Meet"]
+
     init(_ prefix: String, _ name: String, _ browser: Browser? = nil) {
         self.prefix = prefix
         self.name = name
@@ -74,24 +82,29 @@ public struct CallTracker: Sendable {
 
 /// Finds the meeting among the open tabs of a browser.
 public enum MeetingTab {
+    public static let googleMeet = "Google Meet"
+
+    /// A tab whose address is that of one meeting says more than a chat app left open all day, wherever the two are in the list.
     public static func find(_ tabs: [(url: String, title: String)]) -> (service: String, title: String?)? {
+        var open: (service: String, title: String?)?
         for tab in tabs {
             guard let url = URL(string: tab.url), let host = url.host()?.lowercased() else { continue }
             let path = url.path().lowercased()
             if host == "meet.google.com", path.wholeMatch(of: #/\/[a-z]{3}-[a-z]{4}-[a-z]{3}.*/#) != nil {
-                return ("Google Meet", title(tab.title, service: "Google Meet"))
-            }
-            if host.hasPrefix("teams."), host.hasSuffix("microsoft.com") || host.hasSuffix("live.com") || host.hasSuffix("cloud.microsoft") {
-                return ("Microsoft Teams", title(tab.title, service: "Microsoft Teams"))
+                return (googleMeet, title(tab.title, service: googleMeet))
             }
             if host.hasSuffix("zoom.us") || host.hasSuffix("zoom.com"), path.hasPrefix("/wc") || path.hasPrefix("/j/") {
                 return ("Zoom", title(tab.title, service: "Zoom"))
             }
-            if host.hasSuffix("webex.com"), path.contains("meet") { return ("Webex", nil) }
             if host == "app.slack.com", tab.title.localizedCaseInsensitiveContains("huddle") { return ("Slack", nil) }
             if host == "meet.jit.si", path.count > 1 { return ("Jitsi Meet", nil) }
+            if open != nil { continue }
+            if host.hasPrefix("teams."), host.hasSuffix("microsoft.com") || host.hasSuffix("live.com") || host.hasSuffix("cloud.microsoft") {
+                open = ("Microsoft Teams", title(tab.title, service: "Microsoft Teams"))
+            }
+            if host.hasSuffix("webex.com"), path.contains("meet") { open = ("Webex", nil) }
         }
-        return nil
+        return open
     }
 
     /// What each service puts in a tab title that says nothing about the meeting.

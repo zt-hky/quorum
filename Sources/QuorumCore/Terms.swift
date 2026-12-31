@@ -21,6 +21,17 @@ public enum Terms {
         }
     }
 
+    /// Whether a word is one of the languages of the meetings, for `KeywordFixer`, which works off the main actor. The spell checker does
+    /// not, so this goes there and waits; it is asked only about a word that would otherwise be written over.
+    public static func dictionary(_ languages: [String]) -> @Sendable (String) -> Bool {
+        { word in
+            // With a capital it may be a name that another language has, such as "Maroc".
+            let asked = word.first?.isUppercase == true ? languages + ["de", "es", "fr", "it", "pt"] : languages
+            @Sendable func ask() -> Bool { MainActor.assumeIsolated { isKnown(word, asked) || isKnown(word.lowercased(), asked) } }
+            return Thread.isMainThread ? ask() : DispatchQueue.main.sync(execute: ask)
+        }
+    }
+
     /// What macOS knows about an English word in a sentence: its basic form, and whether it is a place.
     private static func tag(_ word: String, _ scheme: NLTagScheme) -> NLTag? {
         let tagger = NLTagger(tagSchemes: [scheme]), text = "We talked about \(word) today."
@@ -107,23 +118,68 @@ public enum Terms {
     }
 
     /// Whether one may be a mishearing of the other: "sờ nâu phờ lếch" of "Snowflake", though not "doanh thu" of "revenue", which a model
-    /// likes to translate. Mostly by the consonants, in groups that are mixed up between Vietnamese and English.
+    /// likes to translate.
     static func sounds(_ a: String, like b: String) -> Bool {
-        func letters(_ s: String) -> String { s.lowercased().replacing("đ", with: "d").folding(options: .diacriticInsensitive, locale: nil).filter { $0.isASCII && $0.isLetter } }
-        func bones(_ s: String) -> [Character] {
-            var s = s
-            for (group, one) in [("kh", "k"), ("ph", "p"), ("th", "t"), ("ch", "k"), ("tr", "s"), ("ng", "n"), ("nh", "n"), ("gi", "s")] { s = s.replacing(group, with: one) }
-            let kin: [Character: Character] = ["c": "k", "q": "k", "g": "k", "k": "k", "x": "s", "z": "s", "j": "s", "s": "s", "d": "t", "t": "t", "b": "p", "p": "p", "v": "p", "f": "p",
-                                               "l": "l", "r": "l", "m": "n", "n": "n"]
-            return s.compactMap { kin[$0] }.reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+        let a = Sound(a), b = Sound(b)
+        return Sound.likeness(a.letters, b.letters) + Sound.likeness(a.bones, b.bones) >= 1
+    }
+
+    /// How a word sounds, roughly: its plain letters, and its consonants in the groups that are mixed up between Vietnamese and English.
+    struct Sound: Sendable {
+        let letters: [UInt8], bones: [UInt8]
+
+        init(_ text: String) { self.init(letters: Self.letters(text)) }
+
+        /// Without case, accents and whatever is no letter.
+        static func letters(_ text: String) -> [UInt8] {
+            text.lowercased().replacing("đ", with: "d").folding(options: .diacriticInsensitive, locale: nil).utf8
+                .filter { $0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z") }
         }
-        func alike(_ a: [Character], _ b: [Character]) -> Double {
-            let (a, b) = (a.map(String.init), b.map(String.init))
-            let errors = Align.pairs(a, b).count { i, j in i == nil || j == nil || a[i!] != b[j!] }
-            return a.isEmpty && b.isEmpty ? 0 : 1 - Double(errors) / Double(max(a.count, b.count))
+
+        init(letters: [UInt8]) {
+            self.letters = letters
+            var bones: [UInt8] = [], i = 0
+            while i < letters.count {
+                var one = i + 1 < letters.count ? Self.pairs[UInt16(letters[i]) << 8 | UInt16(letters[i + 1])] : nil
+                i += one == nil ? 1 : 2
+                one = one ?? Self.singles[Int(letters[i - 1] - UInt8(ascii: "a"))]
+                if let one, one != 0, bones.last != one { bones.append(one) }
+            }
+            self.bones = bones
         }
-        let (a, b) = (letters(a), letters(b))
-        return alike(Array(a), Array(b)) + alike(bones(a), bones(b)) >= 1
+
+        private static let pairs: [UInt16: UInt8] = Dictionary(uniqueKeysWithValues:
+            [("kh", "k"), ("ph", "p"), ("th", "t"), ("ch", "k"), ("tr", "s"), ("ng", "n"), ("nh", "n"), ("gi", "s")]
+                .map { pair, one in (pair.utf8.reduce(0) { $0 << 8 | UInt16($1) }, one.utf8.first!) })
+        /// By letter; 0 for the vowels and what is hardly heard.
+        private static let singles: [UInt8] = {
+            var table = [UInt8](repeating: 0, count: 26)
+            for (group, one) in [("cqgk", "k"), ("xzjs", "s"), ("dt", "t"), ("bpvf", "p"), ("lr", "l"), ("mn", "n")] {
+                for letter in group.utf8 { table[Int(letter - UInt8(ascii: "a"))] = one.utf8.first! }
+            }
+            return table
+        }()
+
+        /// 1 for the same, 0 for nothing in common or nothing at all.
+        static func likeness(_ a: [UInt8], _ b: [UInt8]) -> Double {
+            let longer = max(a.count, b.count)
+            return longer == 0 ? 0 : 1 - Double(distance(a, b)) / Double(longer)
+        }
+
+        /// Edits from one to the other.
+        static func distance(_ a: [UInt8], _ b: [UInt8]) -> Int {
+            var row = Array(0...b.count)
+            for (i, x) in a.enumerated() {
+                var before = row[0]
+                row[0] = i + 1
+                for (j, y) in b.enumerated() {
+                    let cost = min(row[j + 1] + 1, row[j] + 1, before + (x == y ? 0 : 1))
+                    before = row[j + 1]
+                    row[j + 1] = cost
+                }
+            }
+            return row[b.count]
+        }
     }
 
     // MARK: Names

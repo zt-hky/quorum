@@ -132,12 +132,12 @@ final class PanelModel {
 
 extension AppModel {
     func neverRecord(_ call: Call) {
-        settings.callRules[call.service] = .never
+        settings.setRule(.never, for: call.service)
         panel.send(.never)
     }
 
     func alwaysRecord(_ call: Call) {
-        settings.callRules[call.service] = .always
+        settings.setRule(.always, for: call.service)
         panel.send(.always)
     }
 

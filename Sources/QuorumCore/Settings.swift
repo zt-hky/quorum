@@ -158,8 +158,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     /// Languages people speak in the meetings. Anything else an engine thinks it heard is a mistake.
     public var languages = AppSettings.likelyLanguages()
     public var keywords: [Keyword] = []
-    /// Take suggested words into the keywords without asking.
-    public var addsWords = false
+    /// Take suggested words into the keywords without asking. On for new users; whoever had the app before keeps it off.
+    public var addsWords = true
     /// Name the voices of people the user named before.
     public var recogniseVoices = true
     /// Learn the user's own voice from the microphone in calls. Forgetting that voice turns it off.
@@ -212,6 +212,20 @@ public struct AppSettings: Codable, Hashable, Sendable {
         return all.reduce(into: []) { if !$0.contains($1), spokenLanguages.contains($1) { $0.append($1) } }
     }
 
+    /// What happens when a call of `service` begins; nil asks. "Always" switches on what it needs: calls are noticed, and for Google Meet,
+    /// which is a tab among others, the browser's tabs are read.
+    public mutating func setRule(_ rule: CallRule?, for service: String) {
+        callRules[service] = rule
+        guard rule == .always else { return }
+        detectCalls = true
+        if service == MeetingTab.googleMeet { readTabs = true }
+    }
+
+    /// Whether joining a Google Meet call records it: the rule, and a way to learn that the tab is one.
+    public func recordsMeet(withExtension: Bool) -> Bool {
+        detectCalls && callRules[MeetingTab.googleMeet] == .always && (readTabs || meetNames && withExtension)
+    }
+
     /// Reads saved settings; anything a newer version added keeps its default.
     public static func load(_ data: Data?) -> AppSettings { read(data).settings }
 
@@ -253,6 +267,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         // Nothing starts by itself, and no model is exchanged, because of an update.
         if new["autoProcess"] == nil { new["autoProcess"] = AutoProcess.never.rawValue }
         if new["quality"] == nil { new["quality"] = Quality.own.rawValue }
+        if new["addsWords"] == nil { new["addsWords"] = false }
         if new["languages"] == nil, let one = old["language"] as? String, !one.isEmpty { new["languages"] = [one] }
         if let name = ["Tiếng Việt": "vi", "English": "en"][old["minutesLanguage"] as? String ?? ""] { new["minutesLanguage"] = name }
         // Until 0.3.0 Claude was asked through Anthropic's imitation of OpenAI's API.

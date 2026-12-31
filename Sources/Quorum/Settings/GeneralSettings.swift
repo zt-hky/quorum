@@ -13,6 +13,7 @@ struct GeneralSettings: View {
             }
             Section(tr("When a call starts")) {
                 Toggle(isOn: $model.settings.detectCalls) { CardLabel() }
+                CallRows(model: model)
                 ExtensionRows(model: model)
                 Toggle(isOn: $model.settings.readTabs) {
                     Text(tr("Take names from browser tabs"))
@@ -39,6 +40,58 @@ struct GeneralSettings: View {
                 }
             }
         }.formStyle(.grouped)
+    }
+}
+
+/// What is recorded without asking: Google Meet by a switch, the other services in a list that stays closed until wanted.
+struct CallRows: View {
+    @Bindable var model: AppModel
+    @State var isOpen = false
+    private static let meet = MeetingTab.googleMeet
+
+    var body: some View {
+        let hasExtension = model.settings.meetNames && model.meet.isConnected
+        Toggle(isOn: Binding(get: { model.settings.recordsMeet(withExtension: model.meet.isConnected) },
+                             set: { model.settings.setRule($0 ? .always : nil, for: Self.meet) })) {
+            Text(tr("Record Google Meet by itself"))
+            Text(verbatim: tr("Recording starts five seconds after you join, and you can cancel.") + " "
+                + (hasExtension ? tr("Your browser extension tells Quorum when you join.")
+                    : tr("macOS asks once for each browser whether Quorum may read its tabs. The browser extension works too.")))
+        }
+        DisclosureGroup(isExpanded: $isOpen) {
+            ForEach(services, id: \.self) { service in
+                Picker(service, selection: rule(service)) {
+                    Text(tr("Ask")).tag(CallRule?.none)
+                    Text(tr("Always record")).tag(CallRule?.some(.always))
+                    Text(tr("Never ask")).tag(CallRule?.some(.never))
+                }
+            }
+            Text(tr("For a call in a browser, Quorum also needs to read its tabs, or the browser extension."))
+                .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("Other apps and services"))
+                Text(summary).font(.small).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Those with a rule of their own that are not in the list, such as a browser, are listed too.
+    private var services: [String] {
+        let rules = model.settings.callRules
+        let others = rules.keys.filter { !CallApp.services.contains($0) && ($0 != Self.meet || rules[$0] == .never) }.sorted()
+        return others + CallApp.services
+    }
+
+    private var summary: String {
+        let rules = model.settings.callRules.filter { $0.key != Self.meet || $0.value == .never }
+        func names(_ rule: CallRule) -> String { rules.filter { $0.value == rule }.keys.sorted().joined(separator: ", ") }
+        let parts = [names(.always).isEmpty ? nil : tr("Always: \(names(.always))"), names(.never).isEmpty ? nil : tr("Never: \(names(.never))")].compactMap(\.self)
+        return parts.isEmpty ? tr("Quorum asks each time.") : parts.joined(separator: " · ")
+    }
+
+    private func rule(_ service: String) -> Binding<CallRule?> {
+        Binding(get: { model.settings.callRules[service] }, set: { model.settings.setRule($0, for: service) })
     }
 }
 

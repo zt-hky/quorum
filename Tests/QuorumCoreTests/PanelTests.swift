@@ -25,6 +25,29 @@ struct PanelStateTests {
         return s
     }
 
+    /// The microphone says "Google Chrome" first; which service it is comes a moment later, from the tab or the extension.
+    @Test func aServiceLearnedLaterIsStillRecordedByItself() {
+        var s = offered(Call(bundleID: "com.google.Chrome", service: "Google Chrome"))
+        _ = s.handle(.call(meet, .always), at: 2)
+        #expect(s.face == .starting(meet))
+        #expect(run(&s, 2, 8) == .record)
+    }
+
+    @Test func leavingAndRejoiningCountsDownAgain() {
+        var s = PanelState()
+        _ = s.handle(.call(meet, .always), at: 0)
+        _ = s.handle(.cancel, at: 1)
+        _ = s.handle(.call(nil, nil), at: 2)
+        _ = s.handle(.call(meet, .always), at: 3)
+        #expect(s.face == .starting(meet))
+    }
+
+    @Test func aRecordedCallIsNotStartedTwice() {
+        var s = recording(meet)
+        _ = s.handle(.call(meet, .always), at: 5)
+        #expect(s.face == .recording && run(&s, 5, 12) == nil)
+    }
+
     // MARK: Offer
 
     @Test func offerLeavesIntoTheMenuBar() {

@@ -109,7 +109,8 @@ struct Pipeline {
         model.update(id) { $0.onMic = mine.isEmpty ? [Speaker.me] : Set(mine.map { Speaker.remote($0.speaker) }) }
 
         var first: String?
-        let fixer = KeywordFixer(model.settings.keywords)
+        let keywords = model.settings.keywords, listened = model.listenedFor
+        let fixer = KeywordFixer(listened, refused: model.suggestions.refusals, isWord: Terms.dictionary(model.settings.languages))
         let current = model.meeting(id)?.transcriptID
         let keepingEdits = keepingEdits && library.transcripts(id).contains { $0.id == current && $0.isEdited }
         let micSpeakers = mine, systemSpeakers = theirs
@@ -119,8 +120,12 @@ struct Pipeline {
             await attempt(name) {
                 let clock = ContinuousClock(), start = clock.now
                 let heard = try await words(engine, name, [audio.mic, audio.system])
-                let turns = try await offMain {
-                    Turns.build(mic: fixer.fix(heard.words[0]), system: fixer.fix(heard.words[1]), micSpeakers: micSpeakers, systemSpeakers: systemSpeakers)
+                let (turns, said, found) = try await offMain {
+                    var found: [KeywordFixer.Sounded] = []
+                    let mic = fixer.fix(heard.words[0], found: &found), system = fixer.fix(heard.words[1], found: &found)
+                    let turns = Turns.build(mic: mic, system: system, micSpeakers: micSpeakers, systemSpeakers: systemSpeakers)
+                    let transcript = Transcript(engineID: engine, engineName: name, seconds: 0, turns: turns)
+                    return (turns, keywords.mentions(in: transcript).map(\.text), found)
                 }
                 guard !turns.isEmpty else { throw ServiceError(tr("No words were recognised.")) }
                 if let speech = heard.onMac { model.models.ran(engine, audio: Double(audio.mic.map.count + audio.system.map.count) / Double(sampleRate), in: speech) }
@@ -129,6 +134,7 @@ struct Pipeline {
                     if first == nil || m.uses(transcriptBy: engine) { m.use(transcript: engine, kept: kept, keepingEdits: keepingEdits) }
                 }
                 first = first ?? engine
+                model.noticeKeywords(said: said, found: found, in: id)
             }
         }
         try Task.checkCancellation()
@@ -188,7 +194,7 @@ struct Pipeline {
 
     /// The words of each track; `onMac` is how many seconds a model on this Mac took.
     private func words(_ engine: String, _ name: String, _ tracks: [Track]) async throws -> (words: [[SpokenWord]], onMac: Double?) {
-        let settings = model.settings, id = id, model = model
+        let settings = model.settings, id = id, model = model, vocabulary = model.listenedFor.map(\.text)
         let report: @Sendable (Double) -> Void = { done in Task { @MainActor in model.report(id, tr("\(name) is transcribing"), done) } }
         report(0)
         if let local = LocalModel.all.first(where: { $0.id == engine }) {
@@ -198,7 +204,7 @@ struct Pipeline {
                 let clock = ContinuousClock(), start = clock.now
                 let words = try await LocalSpeech.stoppable { token in
                     try LocalSpeech.transcribe(tracks.map { ($0.audio, $0.map) }, model: file, byPhrase: local.byPhrase, languages: settings.languages,
-                                               vocabulary: settings.keywords.map(\.text), token: token, progress: report)
+                                               vocabulary: vocabulary, token: token, progress: report)
                 }
                 return (words, start.duration(to: clock.now) / .seconds(1))
             }
@@ -214,7 +220,7 @@ struct Pipeline {
                 let flac = try await offMain { try Flac.encode(track.audio[part]) }
                 let offset = Double(part.lowerBound) / Double(sampleRate)
                 let heard = try await client.transcribe(cloud, key: key, flac: flac, duration: Double(part.count) / Double(sampleRate),
-                                                        languages: settings.languages, vocabulary: settings.keywords.map(\.text))
+                                                        languages: settings.languages, vocabulary: vocabulary)
                 words += track.map.original(heard.map { SpokenWord($0.text, $0.t0 + offset, $0.t1 + offset) })
                 done += part.count
                 report(Double(done) / total)
@@ -231,7 +237,7 @@ struct Pipeline {
         guard let meeting = model.meeting(id), let transcript = library.transcripts(id).first(where: { $0.id == meeting.transcriptID }) else { return }
         let settings = model.settings, client = LLMClient(http: HTTP(meeting: id))
         let keepingEdits = keepingEdits && library.minutes(id).contains { $0.id == meeting.minutesID && $0.isEdited }
-        let brief = MinutesWriter.Brief(language: settings.minutesLanguage, instructions: settings.minutesInstructions, keywords: settings.keywords,
+        let brief = MinutesWriter.Brief(language: settings.minutesLanguage, instructions: settings.minutesInstructions, keywords: model.listenedFor,
                                         kind: meeting.kind ?? settings.minutesKind, prompt: settings.minutesPrompt)
         var first: MinutesRun?
         for provider in settings.providers where writers.contains(provider.id) {
