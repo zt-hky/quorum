@@ -49,6 +49,7 @@ To add a language, copy `Resources/Localization/vi.lproj` and translate the righ
 - Doc comments are short, plain English sentences that say why. No banners.
 - Colours, spacing, radii and motion come from the tokens in `Sources/Quorum/Theme.swift`; honour Reduce Motion (`Motion.isReduced`).
 - APIs newer than macOS 14.4 need `if #available`, or a stand-in in `OlderMacs.swift`.
+- The accent colour is in `Resources/Assets.xcassets`. The Command Line Tools cannot compile it, so the result is kept as `Resources/Assets.car`; make it again with Xcode's `actool` after a change.
 - `QuorumCore` is in Swift 6 mode, the app in Swift 5 mode.
 - Files saved by older versions must still decode.
 - Replace, do not keep both: remove what a change makes obsolete.

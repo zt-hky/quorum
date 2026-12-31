@@ -4,11 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$1
 work=$(mktemp -d)
-# The screens are drawn on a Retina display that is there for as long as retina.m runs.
-clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/retina.m -o "$work/retina"
-"$work/retina" &
-trap 'kill %1' EXIT
-sleep 6
+# CI has no Retina display, so there one is made up for as long as retina.m runs. Never on a Mac somebody uses: making and removing it
+# again and again has left the real display dark until the Mac slept.
+if [ -n "${CI:-}" ]; then
+  clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/retina.m -o "$work/retina"
+  "$work/retina" &
+  trap 'kill %1' EXIT
+  sleep 6
+fi
 # Each run starts with the sample meetings alone: the pages make up more of them along the way.
 for language in en vi; do
   for part in main setup; do

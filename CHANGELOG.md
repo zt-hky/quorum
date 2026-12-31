@@ -19,6 +19,7 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 
 **Fixed**
 
+- The app could quit when the inspector was opened in a narrow window.
 - The app could quit while the live transcript followed somebody who spoke for long without a pause.
 - Titles of browser tabs were never read, and tabs of Safari not at all.
 

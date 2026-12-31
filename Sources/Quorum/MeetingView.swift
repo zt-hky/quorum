@@ -106,6 +106,9 @@ struct MeetingView: View {
     /// The page with its columns and buttons; `body` adds what it does. In one piece it is too much for the compiler.
     private var framed: some View {
         sheet
+            // What the page needs changes with its width. Asked for its least width, it would send the columns of a narrow window round in
+            // circles until AppKit gives up and ends the app.
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
             .background { Backdrop() }
             .inspector(isPresented: Binding(get: { (inspecting || preview.inspector) && !isRecording }, set: { inspecting = $0 })) {
                 MeetingInspector(model: model, meeting: meeting, docs: docs, cast: cast, runAgain: { choosing = true }) {

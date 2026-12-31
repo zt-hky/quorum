@@ -44,7 +44,7 @@ cp -R "$bin/CTranscribe.framework" "$app/Contents/Frameworks/"
 install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/Quorum" 2>/dev/null
 cp -R extension "$app/Contents/Resources/MeetExtension"
 cp Resources/Info.plist "$app/Contents/"
-cp "$vad" Resources/AppIcon.icns Vendor/TranscribeCpp/THIRD-PARTY-LICENSES.md "$app/Contents/Resources/"
+cp "$vad" Resources/AppIcon.icns Resources/Assets.car Vendor/TranscribeCpp/THIRD-PARTY-LICENSES.md "$app/Contents/Resources/"
 cp -R Resources/Localization/*.lproj "$app/Contents/Resources/"
 mkdir "$app/Contents/Resources/Voiceprint"
 cp -R "$voice"/*.mlmodelc "$voice/LICENSE.md" "$app/Contents/Resources/Voiceprint/"
