@@ -105,9 +105,7 @@ private struct SlashMenu: View {
         }
         .font(.detail)
         .padding(Self.edge).frame(width: 220)
-        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: Radius.card))
-        .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.primary.opacity(0.1)) }
-        .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
+        .glass(in: .rect(cornerRadius: Radius.card, style: .continuous))
     }
 }
 
@@ -130,7 +128,7 @@ private struct SelectionBar: View {
                 .popover(isPresented: $formatting, arrowEdge: .bottom) { FormatPopover(editor: editor) }
         }
         .padding(.horizontal, 6).frame(width: Self.width, height: 36)
-        .floating(Radius.chip)
+        .glass(in: .rect(cornerRadius: Radius.chip, style: .continuous))
     }
 
     private func button(_ command: EditorCommand, _ symbol: String, _ style: RichText.Style?) -> some View {

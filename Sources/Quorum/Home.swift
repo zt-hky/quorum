@@ -200,7 +200,7 @@ private struct RecentRow: View {
     }
 }
 
-/// The one thing this app is for, as a card in its two colours. While a recording runs it shows that and leads there.
+/// The one thing this app is for, as a card. While a recording runs it shows that and leads there.
 private struct RecordCard: View {
     let model: AppModel
 
@@ -229,7 +229,7 @@ private struct RecordCard: View {
         }
         .padding(Space.xl)
         .background { Bars().opacity(0.5).mask(LinearGradient(stops: [.init(color: .clear, location: 0.6), .init(color: .black, location: 0.73), .init(color: .black, location: 0.77), .init(color: .clear, location: 0.85)], startPoint: .leading, endPoint: .trailing)).accessibilityHidden(true) }
-        .washed()
+        .paper()
     }
 
     private func button(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {

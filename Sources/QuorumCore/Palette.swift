@@ -13,6 +13,8 @@ public enum Palette {
 
     /// What the text of a page stands on.
     public static let paper = Tone(0xFFFFFF, 0x1E1E1E)
+    /// What the pages lie on.
+    public static let backdrop = Tone(0xF2F2F4, 0x141415)
 
     // Text. The user is violet and everybody else amber, everywhere; told-apart voices of the other side get the next ones.
     public static let mine = Tone(0x5B4FE9, 0xA59BFF)
@@ -30,11 +32,6 @@ public enum Palette {
 
     /// Bars of the waveform, which may be brighter than text: 3:1 is enough for a drawing.
     public static let theirBars = Tone(0xE07A1F, 0xFFAE5C)
-
-    /// Bars that float over the page, such as the player: a breath of violet sets them off from white paper. Dark only at night.
-    public static let bar = Tone(0xF4F2FE, 0x2B2939)
-    /// The two colours of a call as light in a corner of the window, never behind text without a page under it.
-    public static let glowMine = Tone(0xC9C3FF, 0x3B3277), glowTheirs = Tone(0xFFDDB0, 0x5A3A14)
 
     /// Contrast of two colours as WCAG 2 counts it, from 1 to 21.
     public static func contrast(_ a: Int, _ b: Int) -> Double {

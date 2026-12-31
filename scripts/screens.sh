@@ -9,12 +9,15 @@ clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/retina.m 
 "$work/retina" &
 trap 'kill %1' EXIT
 sleep 6
+# Each run starts with the sample meetings alone: the pages make up more of them along the way.
 for language in en vi; do
   for part in main setup; do
-    cp -R "Tests/Demo/$language" "$work/demo-$language-$part"
-    open -g -n -W dist/Quorum.app \
-      --env QUORUM_ROOT="$work/demo-$language-$part" --env QUORUM_SNAPSHOT="$out/$language" --env QUORUM_SNAPSHOT_ONLY=$part \
-      --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($language)" -AppleShowScrollBars WhenScrolling
+    for look in light dark; do
+      cp -R "Tests/Demo/$language" "$work/demo-$language-$part-$look"
+      open -g -n -W dist/Quorum.app \
+        --env QUORUM_ROOT="$work/demo-$language-$part-$look" --env QUORUM_SNAPSHOT="$out/$language" --env QUORUM_SNAPSHOT_ONLY=$part \
+        --env QUORUM_LOOK=$look --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($language)" -AppleShowScrollBars WhenScrolling
+    done
   done
 done
 # `open` does not tell when the app crashed on the way.

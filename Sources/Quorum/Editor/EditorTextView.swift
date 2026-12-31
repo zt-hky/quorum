@@ -293,25 +293,13 @@ final class EditorTextView: NSTextView {
         let rect = item.rect
         switch item.kind {
         case .card:
-            // A soft wash of the two colours of a call, with a hairline in them.
-            let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: Radius.card, yRadius: Radius.card)
-            NSGraphicsContext.saveGraphicsState()
-            shape.addClip()
-            NSGradient(starting: Pen.glowMine.withAlphaComponent(0.26), ending: Pen.glowTheirs.withAlphaComponent(0.24))?.draw(in: rect, angle: 20)
-            NSGraphicsContext.restoreGraphicsState()
-            guard let context = NSGraphicsContext.current?.cgContext else { return }
-            context.saveGState()
-            context.addPath(CGPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerWidth: Radius.card, cornerHeight: Radius.card, transform: nil))
-            context.setLineWidth(1)
-            context.replacePathWithStrokedPath()
-            context.clip()
-            NSGradient(starting: Pen.glowMine, ending: Pen.glowTheirs)?.draw(in: rect, angle: 20)
-            context.restoreGState()
+            NSColor.quaternarySystemFill.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: Radius.card, yRadius: Radius.card).fill()
         case .table(let header, let rows, let columns):
             let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: Radius.chip, yRadius: Radius.chip)
             NSGraphicsContext.saveGraphicsState()
             shape.addClip()
-            Pen.glowMine.withAlphaComponent(0.3).setFill()
+            Pen.wash.setFill()
             NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: header - rect.minY).fill(using: .sourceOver)
             Pen.hairline.setFill()
             for y in rows { NSRect(x: rect.minX, y: y.rounded() - 0.5, width: rect.width, height: 1).fill(using: .sourceOver) }

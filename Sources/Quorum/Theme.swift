@@ -16,9 +16,7 @@ enum Ink {
     /// For the smaller words of a page. Rows of the list keep the system's grey, which follows the selection.
     static let quiet = dynamic(Palette.quiet)
     private static let voices = Palette.voices.map(dynamic)
-    /// What floats over the page, such as the player.
-    static let bar = dynamic(Palette.bar)
-    static let glowMine = dynamic(Palette.glowMine), glowTheirs = dynamic(Palette.glowTheirs)
+    static let backdrop = dynamic(Palette.backdrop)
 
     /// The colour a speaker's name is written in.
     static func of(_ speaker: String) -> Color {
@@ -111,21 +109,9 @@ struct PillButton: ButtonStyle {
     }
 }
 
-/// What the window stands on: a breath of the two colours of a call, the user's from above and the others' from the far corner.
+/// What the window stands on: a grey without a colour of its own, so that the sheets, the glass and the words carry the page.
 struct Backdrop: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        GeometryReader { area in
-            let reach = max(area.size.width, area.size.height), strength = scheme == .dark ? 0.75 : 0.8
-            ZStack {
-                Color(nsColor: .windowBackgroundColor)
-                RadialGradient(colors: [Ink.glowMine.opacity(strength), .clear], center: .topLeading, startRadius: 0, endRadius: reach * 0.75)
-                RadialGradient(colors: [Ink.glowTheirs.opacity(strength), .clear], center: .bottomTrailing, startRadius: 0, endRadius: reach * 0.7)
-            }
-        }
-        .ignoresSafeArea().accessibilityHidden(true)
-    }
+    var body: some View { Ink.backdrop.ignoresSafeArea().accessibilityHidden(true) }
 }
 
 /// Lays its children out like words: side by side, and on the next line when the width is used up.
@@ -175,20 +161,8 @@ extension View {
     func paper() -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.paper, style: .continuous)
         return background(Color(nsColor: .textBackgroundColor), in: shape).clipShape(shape)
-            .overlay { shape.strokeBorder(.primary.opacity(0.07)) }
-            .shadow(color: .black.opacity(0.07), radius: 14, y: 4)
-    }
-
-    /// The one place on a page that is about recording: paper with a wash of the two colours of a call.
-    func washed() -> some View {
-        background { LinearGradient(colors: [Ink.glowMine.opacity(0.5), Ink.glowTheirs.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing) }.paper()
-    }
-
-    /// Floats over the page.
-    func floating(_ radius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(Ink.bar, in: shape).overlay { shape.strokeBorder(.primary.opacity(0.08)).allowsHitTesting(false) }
-            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            .overlay { shape.strokeBorder(.primary.opacity(0.06)) }
+            .shadow(color: .black.opacity(0.05), radius: 10, y: 3)
     }
 
     /// Small things to click are at least 24 points each way.

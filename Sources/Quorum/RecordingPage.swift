@@ -61,7 +61,7 @@ struct RecordingPage: View {
             }
         }
         .padding(.horizontal, Space.xl).padding(.vertical, Space.l)
-        .washed()
+        .paper()
     }
 
     private var tools: some View {

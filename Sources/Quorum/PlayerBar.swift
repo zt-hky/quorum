@@ -29,7 +29,7 @@ struct PlayerBar: View {
                 .help(tr("Change playback speed")).accessibilityLabel(tr("Speed"))
         }
         .padding(.leading, Space.l).padding(.trailing, Space.m).frame(height: 64)
-        .floating(Radius.bar)
+        .glass(in: .rect(cornerRadius: Radius.bar, style: .continuous))
         .padding(Space.m)
         .task(id: transcript?.turns) {
             guard let turns = transcript?.turns else { return voices = nil }
@@ -41,8 +41,7 @@ struct PlayerBar: View {
 
     private func skip(_ seconds: Double, _ symbol: String, _ title: String) -> some View {
         Button { model.player.seek(model.player.time + seconds) } label: {
-            Image(systemName: symbol).font(.title3).frame(width: 40, height: 40)
-                .background(.primary.opacity(0.06), in: .rect(cornerRadius: Radius.chip)).contentShape(.rect)
+            Image(systemName: symbol).font(.title3).frame(width: 40, height: 40).contentShape(.rect)
         }
         .buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
@@ -124,7 +123,7 @@ private struct Timeline: View {
         if let pointer, width > 0, meeting.duration > 0 {
             let at = min(max(pointer, 0), width)
             Text(clock(at / width * meeting.duration)).font(.small.weight(.medium).monospacedDigit())
-                .padding(.horizontal, 8).frame(height: 22).floating(11)
+                .padding(.horizontal, 8).frame(height: 22).flag()
                 .fixedSize().frame(width: 0).offset(x: at, y: -28)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
@@ -247,7 +246,7 @@ private struct Head: View {
                         .padding(.horizontal, 8).frame(height: 22).background(Ink.fill, in: .capsule)
                     if let speaker {
                         Text(meeting.name(of: speaker)).font(.small.weight(.semibold)).foregroundStyle(Ink.of(speaker)).lineLimit(1)
-                            .padding(.horizontal, 8).frame(height: 22).floating(11)
+                            .padding(.horizontal, 8).frame(height: 22).flag()
                     }
                 }
                 .fixedSize()
@@ -264,4 +263,9 @@ private struct Head: View {
 private struct PositionValue: ViewModifier {
     let player: Player
     func body(content: Content) -> some View { content.accessibilityValue(clock(player.time)) }
+}
+
+private extension View {
+    /// Small words over the timeline, solid so that the bars do not show through.
+    func flag() -> some View { background(.background, in: .capsule).overlay { Capsule().strokeBorder(.primary.opacity(0.12)) } }
 }

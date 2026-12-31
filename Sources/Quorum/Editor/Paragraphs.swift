@@ -155,7 +155,7 @@ func paragraphs(_ blocks: [Minutes.Block]) -> NSMutableAttributedString {
 /// The colours of Theme for drawing with AppKit.
 enum Pen {
     static let mine = NSColor(Ink.mine), theirs = NSColor(Ink.theirs), done = NSColor(Ink.done), quiet = NSColor(Ink.quiet),
-               warning = NSColor(Ink.warning), fill = NSColor(Ink.fill), glowMine = NSColor(Ink.glowMine), glowTheirs = NSColor(Ink.glowTheirs)
+               warning = NSColor(Ink.warning), fill = NSColor(Ink.fill)
     static let hairline = NSColor.labelColor.withAlphaComponent(0.09)
     static let wash = NSColor.labelColor.withAlphaComponent(0.055)
 }

@@ -2,14 +2,6 @@
 # Makes the pictures of the documentation (docs/images) from the screens that scripts/screens.sh drew. Usage: scripts/pictures.sh <folder>
 # Needs ffmpeg. The screens are drawn on a Mac with an unlocked screen, else without the glass:
 #   scripts/build-app.sh --debug && scripts/screens.sh /tmp/screens
-# The dark windows of that run list meetings that the other pages made up along the way. For clean ones, draw the four dark windows
-# again on their own, and then make the pictures:
-#   clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/retina.m -o /tmp/retina && { /tmp/retina & sleep 6; }
-#   for l in en vi; do
-#     work=$(mktemp -d)/demo && cp -R Tests/Demo/$l "$work"
-#     open -g -n -W dist/Quorum.app --env QUORUM_ROOT="$work" --env QUORUM_SNAPSHOT=/tmp/screens/$l --env QUORUM_LOOK=dark \
-#       --env QUORUM_ONLY=home,minutes,transcript,inspector --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($l)" -AppleShowScrollBars WhenScrolling
-#   done; kill %1
 #   scripts/pictures.sh /tmp/screens
 # A debug run keeps its settings. If a language was chosen in one, run `defaults delete vn.io.kyng.quorum.debug settings` first.
 set -euo pipefail
