@@ -156,4 +156,4 @@ To add a language, copy `Resources/Localization/vi.lproj` and translate the righ
 
 ## License
 
-[MIT](LICENSE), except `Vendor/FluidAudio` (Apache 2.0) and the models and sound clip under `Resources` (CC BY 4.0), each with its own license file. The kick-off in `Tests/Demo` is taken from meeting ES2002a of the [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) (CC BY 4.0), shortened and lightly trimmed; its minutes were written for the pictures.
+[MIT](LICENSE), except `Vendor/FluidAudio` (Apache 2.0) and the models and sound clip under `Resources` (CC BY 4.0), each with its own license file. The English kick-off in `Tests/Demo` is taken from meeting ES2002a of the [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) (CC BY 4.0), shortened and lightly trimmed. The Vietnamese one quotes [a planning call SkyNext put on YouTube](https://www.youtube.com/watch?v=vo6140uhZnU) (Creative Commons Attribution), with other names. The minutes of both were written for the pictures.

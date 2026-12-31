@@ -23,16 +23,19 @@ jobs:
         run: scripts/test.sh
       - name: Build
         run: scripts/build-app.sh --debug
-      # The app draws its own screens from the sample meetings in Tests/Demo.
+      # The app draws its own screens from the sample meetings in Tests/Demo, on a Retina display that is there for as long as retina.m runs.
       - name: Screens
         run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/retina.m -o "$RUNNER_TEMP/retina"
+          "$RUNNER_TEMP/retina" &
+          sleep 6
           for language in en vi; do
             cp -R "Tests/Demo/$language" "$RUNNER_TEMP/demo-$language"
             open -g -n -W dist/Quorum.app \
               --env QUORUM_ROOT="$RUNNER_TEMP/demo-$language" --env QUORUM_SNAPSHOT="$RUNNER_TEMP/screens/$language" \
               --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($language)" -AppleShowScrollBars WhenScrolling
           done
-          test -s "$RUNNER_TEMP/screens/en/minutes.png" && test -s "$RUNNER_TEMP/screens/vi/minutes.png"
+          for language in en vi; do sips -g pixelWidth "$RUNNER_TEMP/screens/$language/minutes.png" | grep "pixelWidth: 2360"; done
       - uses: actions/upload-artifact@v7
         with:
           name: screens
