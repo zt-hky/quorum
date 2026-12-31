@@ -1,0 +1,21 @@
+name: Retina try
+on: { push: { branches: [retina-screens] } }
+jobs:
+  try:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/retina.m -o "$RUNNER_TEMP/retina"
+          nohup "$RUNNER_TEMP/retina" > "$RUNNER_TEMP/retina.log" 2>&1 &
+          sleep 8; cat "$RUNNER_TEMP/retina.log"; system_profiler SPDisplaysDataType
+      - run: scripts/build-app.sh --debug
+      - run: |
+          for language in en vi; do
+            cp -R "Tests/Demo/$language" "$RUNNER_TEMP/demo-$language"
+            open -g -n -W dist/Quorum.app --env QUORUM_ROOT="$RUNNER_TEMP/demo-$language" --env QUORUM_SNAPSHOT="$RUNNER_TEMP/screens/$language" \
+              --env QUORUM_ONLY=minutes,recording,transcript --env QUORUM_LOOK=light --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($language)" -AppleShowScrollBars WhenScrolling
+          done
+          sips -g pixelWidth "$RUNNER_TEMP"/screens/*/*.png
+      - uses: actions/upload-artifact@v7
+        with: { name: retina, path: "${{ runner.temp }}/screens", retention-days: 7 }

@@ -312,7 +312,7 @@
             let session = CGSessionCopyCurrentDictionary() as? [String: Any]
             var image: NSBitmapImageRep?, file = file
             if session?["CGSSessionScreenIsLocked"] == nil, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") {
-                image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0).map { NSBitmapImageRep(cgImage: $0.takeRetainedValue()) }
+                image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3).map { NSBitmapImageRep(cgImage: $0.takeRetainedValue()) }
             } else if let view = window.contentView?.superview ?? window.contentView, let own = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 view.cacheDisplay(in: view.bounds, to: own)
                 image = own
