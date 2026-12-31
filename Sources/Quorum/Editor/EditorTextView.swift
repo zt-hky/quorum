@@ -236,9 +236,9 @@ final class EditorTextView: NSTextView {
             case .bullet: out.append(Item(kind: .bullet(block.indent), rect: CGRect(x: textX - 15, y: place.middle - 4, width: 8, height: 8), line: i))
             case .numbered: out.append(Item(kind: .number(numbers[i]), rect: CGRect(x: textX - 36, y: place.first, width: 30, height: 0), line: i))
             case .task:
-                out.append(Item(kind: .check(done: block.done), rect: CGRect(x: textX - 27, y: place.middle - 12, width: 24, height: 24), line: i))
+                out.append(Item(kind: .check(done: block.done), rect: CGRect(x: textX - Measure.listStep - 4.5, y: place.middle - 12, width: 24, height: 24), line: i))
                 if i + 1 < lines.count, lines[i + 1].block.kind == .task, lines[i + 1].cell == nil {
-                    out.append(Item(kind: .hairline, rect: CGRect(x: textX, y: place.end - 5, width: column.maxX - textX, height: 1), line: i))
+                    out.append(Item(kind: .hairline, rect: CGRect(x: textX, y: place.end - 5, width: column.maxX - 6 - textX, height: 1), line: i))
                 }
                 let overdue = !block.done && block.dueDate.map { $0 < Self.today } == true
                 let edge = right - (block.t == nil ? 0 : Measure.time)

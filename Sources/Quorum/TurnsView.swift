@@ -23,9 +23,11 @@ final class TurnsView: NSView {
     /// The row chosen with the keyboard.
     private(set) var selected: Int?
     private var elements: [TurnElement]?
-    /// Widths of the names and times measured so far.
-    private var widths: [String: CGFloat] = [:]
+    /// Names, times and initials made so far: every row that comes into sight has three of them.
+    private var made: [Words: (line: CTLine, width: CGFloat)] = [:]
+    private struct Words: Hashable { var text: String, font: ObjectIdentifier }
     private var nameFont = NSFont.preferredFont(forTextStyle: .callout), timeFont = NSFont.preferredFont(forTextStyle: .subheadline)
+    private let initialFont = NSFont.systemFont(ofSize: 10, weight: .semibold)
     #if DEBUG
         /// For `LyricsTour`: how often it drew and how long that took.
         private(set) var draws = 0, drawTime = 0.0
@@ -51,25 +53,39 @@ final class TurnsView: NSView {
     private func takeFonts() {
         nameFont = .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: .semibold)
         timeFont = .monospacedDigitSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .regular)
-        widths = [:]
+        made = [:]
     }
 
     private func width(_ text: String, _ font: NSFont) -> CGFloat {
-        if let width = widths[text] { return width }
-        let width = ceil((text as NSString).size(withAttributes: [.font: font]).width)
-        widths[text] = width
-        return width
+        line(text, font).width
     }
 
-    private func name(_ i: Int) -> (text: NSAttributedString, isGuess: Bool) {
+    private func line(_ text: String, _ font: NSFont) -> (line: CTLine, width: CGFloat) {
+        let key = Words(text: text, font: ObjectIdentifier(font))
+        if let line = made[key] { return line }
+        // The colour is that of the context, so that one line does for every state.
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font, .init(kCTForegroundColorFromContextAttributeName as String): true]))
+        let new = (line: line, width: CGFloat(ceil(CTLineGetTypographicBounds(line, nil, nil, nil))))
+        made[key] = new
+        return new
+    }
+
+    /// Words on one line with their middle at a height.
+    private func draw(_ line: CTLine, _ font: NSFont, _ color: NSColor, x: CGFloat, middle: CGFloat, _ context: CGContext) {
+        context.setFillColor(color.cgColor)
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        context.textPosition = CGPoint(x: x, y: middle + (font.ascender + font.descender) / 2)
+        CTLineDraw(line, context)
+    }
+
+    private func name(_ i: Int) -> (text: String, isGuess: Bool) {
         let meeting = pane.content!.cast.meeting, speaker = pane.layout_!.turns[i].speaker
-        return (NSAttributedString(string: meeting.name(of: speaker), attributes: [.font: nameFont, .foregroundColor: NSColor(Ink.of(speaker))]),
-                meeting.recognised.contains(speaker))
+        return (meeting.name(of: speaker), meeting.recognised.contains(speaker))
     }
 
     func nameRect(_ i: Int) -> CGRect {
         let (text, isGuess) = name(i)
-        let width = min(self.width(text.string, nameFont) + (isGuess ? 20 : 0), pane.textWidth - 60)
+        let width = min(self.width(text, nameFont) + (isGuess ? 20 : 0), pane.textWidth - 60)
         return CGRect(x: pane.textX, y: pane.rowTop(i) - 4, width: width, height: 24)
     }
 
@@ -231,9 +247,8 @@ final class TurnsView: NSView {
                 NSBezierPath(roundedRect: chip, xRadius: chip.height / 2, yRadius: chip.height / 2).fill()
             }
             if isHovered, isFirst { symbol("play.fill", size: 7, ink, centre: CGPoint(x: chip.minX + 10, y: chip.midY)) }
-            let time = clock(turn.t0) as NSString, timed: [NSAttributedString.Key: Any] = [.font: timeFont, .foregroundColor: ink]
-            let size = time.size(withAttributes: timed)
-            time.draw(at: CGPoint(x: chip.maxX - (isFirst ? 7 : 4) - size.width, y: chip.midY - size.height / 2), withAttributes: timed)
+            let time = line(clock(turn.t0), timeFont)
+            draw(time.line, timeFont, ink, x: chip.maxX - (isFirst ? 7 : 4) - time.width, middle: chip.midY, context)
         }
 
         if isHovered || selected == i {
@@ -251,19 +266,13 @@ final class TurnsView: NSView {
         let circle = CGRect(x: pane.rowX + Space.m, y: pane.rowTop(i), width: TranscriptPane.avatar, height: TranscriptPane.avatar)
         context.setFillColor(color.withAlphaComponent(0.16).cgColor)
         context.fillEllipse(in: circle)
-        let initials = String(full.split(separator: " ").last?.first ?? "?").uppercased() as NSString
-        let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: color]
-        let size = initials.size(withAttributes: style)
-        initials.draw(at: CGPoint(x: circle.midX - size.width / 2, y: circle.midY - size.height / 2), withAttributes: style)
+        let initial = line(String(full.split(separator: " ").last?.first ?? "?").uppercased(), initialFont)
+        draw(initial.line, initialFont, color, x: circle.midX - initial.width / 2, middle: circle.midY, context)
 
-        let (text, isGuess) = name(i), nameRect = nameRect(i)
-        let line = NSMutableParagraphStyle()
-        line.lineBreakMode = .byTruncatingTail
-        let cut = NSMutableAttributedString(attributedString: text)
-        cut.addAttribute(.paragraphStyle, value: line, range: NSRange(location: 0, length: cut.length))
-        if hovered == .name(i) { cut.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: NSRange(location: 0, length: cut.length)) }
-        let height = text.size().height
-        cut.draw(in: CGRect(x: nameRect.minX, y: nameRect.midY - height / 2, width: nameRect.width - (isGuess ? 20 : 0), height: height))
+        let (_, isGuess) = name(i), nameRect = nameRect(i), room = nameRect.width - (isGuess ? 20 : 0), text = line(full, nameFont)
+        let words = text.width <= room ? text.line : CTLineCreateTruncatedLine(text.line, room, .end, line("…", nameFont).line) ?? text.line
+        draw(words, nameFont, color, x: nameRect.minX, middle: nameRect.midY, context)
+        if hovered == .name(i) { context.fill(CGRect(x: nameRect.minX, y: nameRect.midY + nameFont.capHeight / 2 + 2, width: min(text.width, room), height: 1)) }
         if isGuess { symbol("person.wave.2.fill", size: 10, color, centre: CGPoint(x: nameRect.maxX - 8, y: nameRect.midY)) }
     }
 

@@ -142,7 +142,7 @@ struct MenuBarPanel: View {
                 Button { model.stopRecording() } label: { Label(tr("Stop"), systemImage: "stop.fill") }.buttonStyle(PillButton(role: .record))
                     .help(tr("Stop recording (\(model.settings.shortcut.label))")).accessibilityLabel(tr("Stop recording"))
             }
-            Lanes(model: model, panel: panel)
+            SoundLine(model: model, panel: panel)
             LivePart(transcript: preview?.transcript ?? model.liveTranscript, names: meeting?.speakerNames ?? [:],
                      isOn: preview?.transcript.map { .constant($0.state != .off) } ?? Bindable(model).showsLive, height: 230)
             NoteField(model: model, panel: panel)

@@ -242,7 +242,7 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
             p.paragraphSpacing = 3
             indent = CGFloat(block.indent + 1) * Measure.listStep
         case .task:
-            indent = CGFloat(block.indent + 1) * Measure.listStep + 4
+            indent = CGFloat(block.indent + 1) * Measure.listStep
             (p.paragraphSpacingBefore, p.paragraphSpacing) = (3, 9)
             if block.done {
                 color = Pen.quiet

@@ -17,7 +17,7 @@ struct RecordingFace: View {
             header
             if isOpen {
                 VStack(alignment: .leading, spacing: 12) {
-                    Lanes(model: model, panel: panel)
+                    SoundLine(model: model, panel: panel)
                     NoteField(model: model, panel: panel)
                     LivePart(transcript: transcript, names: model.meeting(model.recordingID)?.speakerNames ?? [:], isOn: $isLive, height: panel.transcriptHeight)
                 }
@@ -116,56 +116,48 @@ struct PanelMenu: View {
 
 // MARK: - Sound
 
-/// Each side on a line of its own, with what is wrong in words when it is silent.
-struct Lanes: View {
+/// Both sides on one line, the user above its middle and the others below, with what is wrong in words when one is silent.
+struct SoundLine: View {
     let model: AppModel
     let panel: PanelModel
 
+    private static let bar: CGFloat = 2.5, gap: CGFloat = 2
+
     var body: some View {
-        let warning = panel.warning
-        VStack(spacing: 7) {
-            Lane(name: tr("You"), symbol: "mic.fill", levels: model.live.mic, color: Ink.mine, warning: warning?.place == .mine ? warning?.text : nil,
-                 fix: (tr("Settings…"), Permissions.openSoundInput))
-            Lane(name: tr("Others"), symbol: "speaker.wave.2.fill", levels: model.live.system, color: Ink.theirs, warning: warning?.place == .theirs ? warning?.text : nil,
-                 fix: (tr("Allow"), Permissions.openSystemAudio))
-            if let warning, warning.place == .disk {
-                Label(warning.text, systemImage: "externaldrive.badge.exclamationmark").font(.system(size: 11.5)).foregroundStyle(Ink.warning)
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        let live = model.live, warning = panel.warning
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 10) {
+                side(tr("You"), "mic.fill", live.mic, Ink.mine, isMissing: warning?.place == .mine)
+                GeometryReader { area in
+                    let step = Self.bar + Self.gap, count = min(Int(area.size.width / step), LiveLevels.length)
+                    Waveform(mic: Self.latest(live.mic, count), system: Self.latest(live.system, count), bar: Self.bar, gap: Self.gap)
+                        .frame(width: CGFloat(count) * step).frame(maxWidth: .infinity)
+                }
+                .frame(height: 26)
+                side(tr("Others"), "speaker.wave.2.fill", live.system, Ink.theirs, isMissing: warning?.place == .theirs)
             }
-        }
-    }
-}
-
-private struct Lane: View {
-    let name: String, symbol: String
-    let levels: [Float]
-    let color: Color
-    let warning: String?
-    let fix: (name: String, action: () -> Void)
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 10)).foregroundStyle(warning == nil ? color : Ink.warning).frame(width: 16)
-            Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1).frame(width: 68, alignment: .leading)
             if let warning {
-                Text(warning).font(.system(size: 11.5)).foregroundStyle(Ink.warning).lineLimit(3).fixedSize(horizontal: false, vertical: true).help(warning)
-                Spacer(minLength: 0)
-                Button(fix.name, action: fix.action).buttonStyle(PillButton())
-            } else {
-                Canvas { context, size in
-                    let step = 4.5, count = min(Int(size.width / step), levels.count)
-                    for (i, level) in levels.suffix(count).enumerated() {
-                        let h = max(CGFloat(min(level, 1)) * size.height, 2.5)
-                        context.fill(Path(roundedRect: CGRect(x: CGFloat(i) * step, y: (size.height - h) / 2, width: 2.5, height: h), cornerRadius: 1.25),
-                                     with: .color(level < 0.03 ? .primary.opacity(0.2) : color))
+                HStack(spacing: 8) {
+                    Label(warning.text, systemImage: warning.place == .disk ? "externaldrive.badge.exclamationmark" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 11.5)).foregroundStyle(Ink.warning).labelGap(5).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    switch warning.place {
+                    case .mine: Button(tr("Settings…"), action: Permissions.openSoundInput).buttonStyle(PillButton())
+                    case .theirs: Button(tr("Allow"), action: Permissions.openSystemAudio).buttonStyle(PillButton())
+                    case .disk: EmptyView()
                     }
-                }.frame(height: 20)
+                }
             }
         }
-        .frame(minHeight: 20)
-        .accessibilityElement(children: warning == nil ? .ignore : .contain)
-        .accessibilityLabel(name).accessibilityValue(warning ?? ((levels.suffix(20).max() ?? 0) < 0.1 ? tr("Quiet") : tr("Sound")))
     }
+
+    private func side(_ name: String, _ symbol: String, _ levels: [Float], _ color: Color, isMissing: Bool) -> some View {
+        Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(isMissing ? Ink.warning : color)
+            .help(name).accessibilityLabel(name).accessibilityValue((levels.suffix(20).max() ?? 0) < 0.1 ? tr("Quiet") : tr("Sound"))
+    }
+
+    /// The last moments, one for each bar there is room for.
+    private static func latest(_ levels: [Float], _ count: Int) -> [UInt8] { levels.suffix(max(count, 1)).map { UInt8(min($0, 1) * 255) } }
 }
 
 /// Hidden: a slim tab at the edge that still shows both sides. A click brings the panel back.

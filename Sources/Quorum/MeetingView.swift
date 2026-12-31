@@ -150,7 +150,6 @@ struct MeetingView: View {
             .onChange(of: query) { place = 0 }
             .onChange(of: job?.stage, initial: true) { stepBegan = job == nil ? nil : .now }
             .onChange(of: meeting.notes) { notes.take(meeting.notes) }
-            .onChange(of: page, initial: true) { opened.insert(page) }
             .onAppear {
                 if meeting.minutesID == nil, meeting.transcriptID != nil { page = .transcript }
                 notes.save = { [model, id = meeting.id] text in model.update(id) { $0.notes = text } }
@@ -184,6 +183,7 @@ struct MeetingView: View {
             guard new != page else { return }
             // What is typed on a page is saved when it leaves, and keys go to the one that is seen.
             NSApp.keyWindow?.makeFirstResponder(nil)
+            opened.formUnion([page, new])
             page = new
             if new != .transcript { finding = false }
         })

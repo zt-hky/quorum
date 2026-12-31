@@ -16,7 +16,7 @@ The app itself is in **English and Vietnamese**, switched at any time.
 
 The transcript follows the sound like song lyrics: the sentence being said stands out, the rest steps back, and the page keeps up, also while you drag the timeline. Click a sentence to go there. Scrolling by hand pauses following, and "Back to now" resumes it.
 
-The map at the right edge is the scroll bar: the whole meeting in the colours of the speakers, your stars, and the part you see. Point at it for the time and the name, click or drag to go there. The timeline of the player marks the same part.
+The map at the right edge is the scroll bar: the whole meeting in the colours of the speakers, your stars, and the part you see. Point at it for the time and the name, click or drag to go there.
 
 - ⌘F finds as you type, also Vietnamese typed without tone marks; ⌘G and ⇧⌘G step through the matches.
 - Space plays and pauses; ⌥⌘← and ⌥⌘→ jump 5 seconds.

@@ -177,9 +177,10 @@ private struct SelectionBar: View {
         } label: {
             HStack(spacing: Space.xs) {
                 Text(title).lineLimit(1)
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(Ink.quiet)
             }
-            .font(.detail).frame(width: 84, height: 24).contentShape(.rect)
+            .font(.detail).padding(.horizontal, 6).frame(width: 84, height: 24).contentShape(.rect)
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .frame(width: 84)

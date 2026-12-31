@@ -9,7 +9,7 @@
 | The glass card | Appears when an app or a browser tab starts a call (Meet, Teams, Zoom, Slack, FaceTime, Zalo…). Click **Record**. Left alone, the card goes away and the menu bar keeps the offer. |
 | ⌃⌥R, from any app | Starts a recording; while it records, press it twice to stop. The keys can be changed in Settings → General. |
 | Menu bar | Click the sign for "Record meeting", or "Record this call" when one is on, and for your last meetings. |
-| Home page | The **Record** button on its card. |
+| Home page | The **Record** button. |
 | The pill | Stop button, with a second click to confirm. |
 | Links | `quorum://record` and `quorum://stop` ask first ([sharing](sharing.md#links)). |
 
@@ -19,7 +19,7 @@ Quorum notices a call by the apps that use the microphone; it hears nothing unti
 
 A small pill shows the time and both sides. Click it for notes and the live transcript, drag it anywhere, or tuck it into the edge of the screen.
 
-The menu bar always shows that a recording runs: its sign becomes a capsule with the time and the moving sound. Click it for both sides, the words as they are said, a quick note and the stop button.
+The menu bar always shows that a recording runs: its sign becomes a capsule with the time and the moving sound. Click it for the sound of both sides (you above the line, the others below), the words as they are said, a quick note and the stop button.
 
  The floating panel asks macOS to stay out of shared screens, although since macOS 15 ScreenCaptureKit ignores that.
 
