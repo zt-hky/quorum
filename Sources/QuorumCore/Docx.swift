@@ -21,12 +21,14 @@ enum Docx {
                 let style = piece.style
                 // In the order the schema asks for.
                 var properties = piece.link != nil ? "<w:rStyle w:val=\"Hyperlink\"/>" : ""
+                if style.contains(.code) { properties += "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:cs=\"Consolas\"/>" }
                 if style.contains(.bold) || bold { properties += "<w:b/>" }
                 if style.contains(.italic) { properties += "<w:i/>" }
                 if style.contains(.strikethrough) { properties += "<w:strike/>" }
                 if let size { properties += "<w:sz w:val=\"\(size)\"/>" }
                 if style.contains(.highlight) { properties += "<w:highlight w:val=\"yellow\"/>" }
                 if style.contains(.underline) { properties += "<w:u w:val=\"single\"/>" }
+                if style.contains(.code) { properties += "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"EEEEEE\"/>" }
                 let out = run(piece.text, properties)
                 guard let link = piece.link else { return out }
                 links.append(link)

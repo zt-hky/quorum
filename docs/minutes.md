@@ -27,20 +27,28 @@ The AI sees what sort of meeting it was and writes accordingly. Another kind, or
 
 ## The editor
 
-The minutes are a document to write in, as in Apple Notes, with a few things from Notion. Changes are saved as you type.
+The minutes are a page to write in, as in Notion. Changes are saved as you type.
 
 | To get | Type | Or press |
 |---|---|---|
-| Heading | `## ` | ⇧⌘H |
-| Bulleted or numbered list | `- ` or `1. ` | |
-| Task | `[] ` | ⇧⌘L, and ⇧⌘U ticks it |
-| Quote, divider | `> `, `---` | |
+| Text | | ⌥⌘0 |
+| Title, heading, subheading | `# `, `## `, `### ` | ⌥⌘1, ⌥⌘2, ⌥⌘3 (also ⇧⌘T, ⇧⌘H, ⇧⌘J) |
+| Task | `[] ` | ⌥⌘4 or ⇧⌘L, and ⇧⌘U ticks it |
+| Bulleted list | `- `, `* ` or `+ ` | ⌥⌘5 |
+| Numbered list | `1. ` | ⌥⌘6 |
+| Quote, divider | `> ` or `" `, `---` | |
 | Table | | ⌥⌘T; Tab goes to the next cell and adds a row at the end |
-| Any of them | `/` | |
+| Bold, italic | `**words**`, `*words*` or `_words_` | ⌘B, ⌘I |
+| Strikethrough, highlight | `~~words~~`, `==words==` | |
+| Inline code | `` `words` `` | ⌘E |
+| Link | `[words](address)`, or just the address | ⌘K |
+| Any block | `/` | |
 
-- **Select words** for bold, italic, underline, strikethrough, highlight and links.
+- **The margin**: beside the block under the pointer, `+` adds a line below it (⌥-click: above) and `⋮⋮` chooses it, opens its menu, and drags it.
+- **Whole blocks**: Esc chooses the block you are in. ↑ and ↓ move to another, with ⇧ to choose more; Return goes back to writing; ⌫ deletes; ⌘D duplicates; ⌘C and ⌘X copy; ⌘⇧↑ and ⌘⇧↓ (or ⌃⌘) move. ⌘A takes the words of a block, and pressed again every block.
+- **Select words** for a bar: what the line is, bold, italic, underline, strikethrough, code, link and highlight.
+- **Links**: paste an address over words to link them. Rest the pointer on a link to open, copy, change or remove it.
 - **Tasks** have an owner and a day; the heading shows how many are done. The home page lists the open ones of your last meetings.
-- **Drag the handle** beside a line to move it, or press ⌃⌘↑ and ⌃⌘↓.
 - **Times** play that moment of the recording.
 
 Everything comes along when you copy, export or send the minutes. When the talk compared things, the AI may add a table itself.

@@ -196,6 +196,7 @@ public struct MeetingDocument: Sendable {
     static func html(_ text: RichText, highlight: Bool = true) -> String {
         text.runs.map { run in
             var out = Self.xml(run.text).replacingOccurrences(of: "\n", with: "<br>")
+            if run.style.contains(.code) { out = "<code style=\"background-color:#eeeeee\">\(out)</code>" }
             if run.style.contains(.bold) { out = "<b>\(out)</b>" }
             if run.style.contains(.italic) { out = "<i>\(out)</i>" }
             if run.style.contains(.underline) { out = "<u>\(out)</u>" }

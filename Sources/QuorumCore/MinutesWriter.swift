@@ -326,7 +326,8 @@ public enum Markdown {
     private static func inline(_ text: RichText, _ flavor: Flavor) -> String {
         var out = ""
         for run in text.runs {
-            var words = flavor == .notion ? escape(run.text) : run.text
+            // Inside code every sign is itself.
+            var words = flavor == .notion && !run.style.contains(.code) ? escape(run.text) : run.text
             guard !run.style.isEmpty || run.link != nil else {
                 out += words
                 continue
@@ -337,6 +338,7 @@ public enum Markdown {
             var tail = ""
             while words.last?.isWhitespace == true { tail.insert(words.removeLast(), at: tail.startIndex) }
             if !words.isEmpty {
+                if run.style.contains(.code) { words = words.contains("`") ? "`` \(words) ``" : "`\(words)`" }
                 if run.style.contains(.strikethrough) { words = "~~\(words)~~" }
                 if run.style.contains(.italic) { words = "*\(words)*" }
                 if run.style.contains(.bold) { words = "**\(words)**" }

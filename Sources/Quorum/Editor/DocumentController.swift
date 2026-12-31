@@ -16,7 +16,7 @@ enum BlockChoice: CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .body: tr("Body")
+        case .body: tr("Text")
         case .title: tr("Title")
         case .heading: tr("Heading")
         case .subheading: tr("Subheading")
@@ -59,21 +59,49 @@ enum BlockChoice: CaseIterable, Identifiable {
         }
     }
 
+    /// What typing at the start of a line does the same.
+    var markdown: String {
+        switch self {
+        case .title: "#"
+        case .heading: "##"
+        case .subheading: "###"
+        case .checklist: "[]"
+        case .bulleted: "-"
+        case .numbered: "1."
+        case .quote: ">"
+        case .divider: "---"
+        case .body, .table: ""
+        }
+    }
+
     /// Words typed after '/' that find it, besides its own name: the English ones work in every language.
-    var words: String { "\(title) \(kind.rawValue) \(self == .checklist ? "todo" : self == .body ? "text" : "")" }
+    var words: String {
+        let more = switch self {
+        case .body: "text"
+        case .checklist: "todo"
+        case .title: "h1"
+        case .heading: "h2"
+        case .subheading: "h3"
+        default: ""
+        }
+        return "\(title) \(kind.rawValue) \(more)"
+    }
+
+    /// The blocks that hold words, which a line can be turned into.
+    static var texts: [BlockChoice] { allCases.filter { $0 != .table && $0 != .divider } }
 }
 
 /// What can be done to the text by key, by menu and by button.
 enum EditorCommand: CaseIterable {
-    case title, heading, subheading, body, checklist, bulleted, numbered, table, bold, italic, underline, strikethrough, highlight, link, tick,
-         moveUp, moveDown, find, pastePlain
+    case title, heading, subheading, body, checklist, bulleted, numbered, table, bold, italic, underline, strikethrough, code, highlight, link, tick,
+         duplicate, moveUp, moveDown, find, pastePlain
 
     var name: String {
         switch self {
         case .title: tr("Title")
         case .heading: tr("Heading")
         case .subheading: tr("Subheading")
-        case .body: tr("Body")
+        case .body: tr("Text")
         case .checklist: tr("Checklist")
         case .bulleted: tr("Bulleted list")
         case .numbered: tr("Numbered list")
@@ -82,9 +110,11 @@ enum EditorCommand: CaseIterable {
         case .italic: tr("Italic")
         case .underline: tr("Underline")
         case .strikethrough: tr("Strikethrough")
+        case .code: tr("Inline code")
         case .highlight: tr("Highlight")
         case .link: tr("Add link…")
         case .tick: tr("Tick the task")
+        case .duplicate: tr("Duplicate")
         case .moveUp: tr("Move up")
         case .moveDown: tr("Move down")
         case .find: tr("Find in the minutes…")
@@ -106,7 +136,9 @@ enum EditorCommand: CaseIterable {
         case .bold: ("b", .command)
         case .italic: ("i", .command)
         case .underline: ("u", .command)
+        case .code: ("e", .command)
         case .link: ("k", .command)
+        case .duplicate: ("d", .command)
         case .tick: ("u", [.command, .shift])
         case .moveUp: (Character(UnicodeScalar(NSUpArrowFunctionKey)!), [.command, .control])
         case .moveDown: (Character(UnicodeScalar(NSDownArrowFunctionKey)!), [.command, .control])
@@ -116,10 +148,14 @@ enum EditorCommand: CaseIterable {
         }
     }
 
+    /// ⌥⌘0 to ⌥⌘6, as in Notion, by the place of the digit keys.
+    private static let levels: [UInt16: EditorCommand] = [29: .body, 18: .title, 19: .heading, 20: .subheading, 21: .checklist, 23: .bulleted, 22: .numbered]
+
     /// The command a key press asks for. ⇧⌘8 is the third of the list keys and makes a checklist too.
     static func of(_ event: NSEvent) -> EditorCommand? {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         guard modifiers.contains(.command) else { return nil }
+        if modifiers == [.command, .option], let command = levels[event.keyCode] { return command }
         // With Shift a digit key types a sign, so digits are known by their place.
         let digits: [UInt16: Character] = [26: "7", 28: "8", 25: "9"]
         let typed = digits[event.keyCode] ?? event.charactersIgnoringModifiers?.lowercased().first
@@ -130,18 +166,70 @@ enum EditorCommand: CaseIterable {
 
 /// The '/' menu while it is open.
 struct SlashMenuState: Equatable {
-    /// Where the paragraph with the '/' begins.
+    struct Item: Hashable {
+        var choice: BlockChoice
+        /// Changes the line it was typed on, instead of putting a new block there.
+        var turns: Bool
+    }
+
+    /// Where the '/' stands.
     var start: Int
     var query = ""
     var selected = 0
-    /// The line it belongs to, in the view's own coordinates.
+    /// The line has words of its own, which can be turned into something else.
+    var hasText = false
+    /// Put there by the '+' of the gutter, so that Esc takes it away again.
+    var added = false
+    /// Around the '/', in the view's own coordinates.
     var line: CGRect = .zero
-    /// Whether there is room under the line, else the menu goes above it.
+    /// Under the line, else above it.
     var below = true
+    /// The most the menu may be high without leaving what is visible.
+    var room: CGFloat = 400
 
-    var choices: [BlockChoice] {
-        query.isEmpty ? BlockChoice.allCases : BlockChoice.allCases.filter { $0.words.localizedStandardContains(query) }
+    static let row: CGFloat = 26, header: CGFloat = 22, edge: CGFloat = 5
+
+    var basic: [Item] { matching(BlockChoice.allCases).map { Item(choice: $0, turns: false) } }
+    var turns: [Item] { hasText ? matching(BlockChoice.texts).map { Item(choice: $0, turns: true) } : [] }
+    var items: [Item] { basic + turns }
+
+    /// As high as everything in it, or as the room there is.
+    var height: CGFloat {
+        let sections = [basic, turns].filter { !$0.isEmpty }
+        let all = sections.reduce(2 * Self.edge) { $0 + Self.header + CGFloat($1.count) * (Self.row + 1) }
+        return min(all, room)
     }
+
+    private func matching(_ choices: [BlockChoice]) -> [BlockChoice] {
+        // Words without tone marks find the names that have them.
+        let find = Finder(query)
+        return find.isEmpty ? choices : choices.filter { !find.ranges(in: $0.words).isEmpty }
+    }
+}
+
+/// The bar over the selected words: it stands where the selection began, so that growing it moves nothing.
+struct SelectionBarState: Equatable {
+    var anchor: Int
+    var below: Bool
+    /// Where the anchor's line begins on it, and where the bar's middle goes.
+    var x: CGFloat
+    var y: CGFloat
+}
+
+/// The card under a link the pointer rests on.
+struct LinkCardState: Equatable {
+    var range: NSRange
+    var address: String
+    var frame: CGRect
+}
+
+/// The field at the selection where a link is typed.
+struct LinkFieldState: Equatable {
+    var range: NSRange
+    var address: String
+    /// The linked words, when they can be changed too.
+    var text: String?
+    var origin: CGPoint
 }
 
 /// The document of the minutes while it is open: what the user does to it, and when it is saved.
@@ -151,14 +239,23 @@ final class DocumentController: NSObject {
     private(set) var height: CGFloat = 60
     private(set) var isFocused = false
     private(set) var slash: SlashMenuState?
-    /// Around the selected words, for the bar over them.
-    private(set) var selectionRect: CGRect?
+    private(set) var bar: SelectionBarState?
+    private(set) var linkCard: LinkCardState?
+    private(set) var linkField: LinkFieldState?
     private(set) var activeStyle: RichText.Style = []
     private(set) var activeKind: Minutes.Block.Kind?
 
     @ObservationIgnored weak var view: EditorTextView?
     @ObservationIgnored var attendees: [Attendee] = []
     @ObservationIgnored var player: Player?
+    /// Where copy, cut and paste go.
+    @ObservationIgnored var pasteboard = NSPasteboard.general
+
+    /// Blocks chosen as blocks, after Esc or from the handle: the line the arrows move, and the one they started at.
+    private(set) var picked: (anchor: Int, head: Int)?
+    /// The link under the pointer, on its way to a card, and the card on its way out.
+    @ObservationIgnored private var resting: (range: NSRange, task: Task<Void, Never>)?
+    @ObservationIgnored private var leaving: Task<Void, Never>?
 
     /// Which version of which minutes the text is.
     @ObservationIgnored private var key = ""
@@ -207,7 +304,8 @@ final class DocumentController: NSObject {
         self.view = nil
         quit.map(NotificationCenter.default.removeObserver)
         quit = nil
-        (slash, selectionRect, isFocused) = (nil, nil, false)
+        (slash, bar, picked, linkField, isFocused) = (nil, nil, nil, nil, false)
+        hideLinkCard()
     }
 
     /// What the meeting holds now. Its own echo changes nothing; another version replaces the text.
@@ -257,7 +355,9 @@ final class DocumentController: NSObject {
         isDirty = false
         dirtySince = nil
         saved = storage.document
-        (slash, selectionRect) = (nil, nil)
+        (slash, bar, picked, linkField) = (nil, nil, nil, nil)
+        hideLinkCard()
+        view.showCaret(true)
         updateTyping()
         view.changed()
     }
@@ -376,9 +476,13 @@ final class DocumentController: NSObject {
 
     func focused(_ focus: Bool) {
         isFocused = focus
-        if !focus {
-            selectionRect = nil
-            slash = nil
+        if focus {
+            // Back in the text: the link field was left.
+            linkField = nil
+        } else {
+            bar = nil
+            closeSlash()
+            unpick()
             flush()
         }
     }
@@ -409,8 +513,9 @@ final class DocumentController: NSObject {
         lines.firstIndex { NSLocationInRange(location, $0.range) } ?? max(lines.count - 1, 0)
     }
 
-    /// The paragraphs the selection touches.
+    /// The paragraphs of the chosen blocks, or those the selection touches.
     private func selected(_ lines: [Line]) -> ClosedRange<Int> {
+        if let chosen = chosen(lines) { return chosen }
         let selection = view?.selectedRange() ?? NSRange()
         let first = line(at: selection.location, in: lines)
         return first...max(first, line(at: max(NSMaxRange(selection) - 1, selection.location), in: lines))
@@ -496,8 +601,10 @@ final class DocumentController: NSObject {
         case .italic: toggle(.italic)
         case .underline: toggle(.underline)
         case .strikethrough: toggle(.strikethrough)
+        case .code: toggle(.code)
+        case .duplicate: duplicate()
         case .highlight: toggle(.highlight)
-        case .link: view.editLink()
+        case .link: editLink()
         case .tick: tick()
         case .moveUp: move(-1)
         case .moveDown: move(1)
@@ -513,7 +620,7 @@ final class DocumentController: NSObject {
     func turn(into kind: Minutes.Block.Kind) {
         let lines = lines
         change(selected(lines)) { block in
-            guard block.kind != kind else { return }
+            guard block.kind != kind, block.kind != .divider else { return }
             let keepsIndent = block.kind.isList || block.kind == .paragraph
             block = .init(kind, indent: kind.isList && keepsIndent ? block.indent : 0, t: block.t)
         }
@@ -527,7 +634,13 @@ final class DocumentController: NSObject {
 
     func toggle(_ style: RichText.Style) {
         guard let view else { return }
-        let selection = view.selectedRange()
+        var selection = view.selectedRange()
+        // Of chosen blocks, all their words.
+        let lines = lines
+        if let chosen = chosen(lines) {
+            selection = range(of: chosen, in: lines)
+            selection.length = min(selection.length, storage.length - 1 - selection.location)
+        }
         guard selection.length > 0 else {
             var typing = view.typingAttributes
             var current = RichText.Style(rawValue: typing[.inlineStyle] as? Int ?? 0)
@@ -554,32 +667,158 @@ final class DocumentController: NSObject {
             if all { new.remove(style) } else { new.insert(style) }
             if new.isEmpty { part.removeAttribute(.inlineStyle, range: range) } else { part.addAttribute(.inlineStyle, value: new.rawValue, range: range) }
         }
-        replace(selection, with: part, select: selection)
+        replace(selection, with: part, select: picked == nil ? selection : NSRange(location: selection.location, length: 0))
         updateTyping()
     }
 
-    /// The link of the selection, to be changed.
-    var currentLink: String? {
-        guard let view, storage.length > 0 else { return nil }
-        return storage.attribute(.linkTarget, at: min(view.selectedRange().location, storage.length - 1), effectiveRange: nil) as? String
+    // MARK: Links
+
+    /// The whole of the link at `location`, when there is one.
+    func link(at location: Int) -> (range: NSRange, address: String)? {
+        guard location >= 0, location < storage.length else { return nil }
+        var range = NSRange()
+        guard let address = storage.attribute(.linkTarget, at: location, longestEffectiveRange: &range, in: NSRange(location: 0, length: storage.length)) as? String
+        else { return nil }
+        return (range, address)
     }
 
-    /// Links the selected words, or writes the address itself where nothing is selected; an empty address takes the link away.
-    func setLink(_ address: String, on selection: NSRange) {
+    /// The field for the address of the selected words, or of the link the caret is in.
+    func editLink() {
+        guard let view, view.isEditable else { return }
+        var selection = view.selectedRange()
+        let here = link(at: selection.location) ?? (selection.length == 0 ? link(at: selection.location - 1) : nil)
+        if selection.length == 0, let here { selection = here.range }
+        openLinkField(selection, address: here?.address ?? "")
+    }
+
+    /// Text and address of the link under the card.
+    func editLinkCard() {
+        guard let card = linkCard else { return }
+        openLinkField(card.range, address: card.address, text: storage.rich(card.range).plain)
+    }
+
+    private func openLinkField(_ range: NSRange, address: String, text: String? = nil) {
+        guard let view else { return }
+        hideLinkCard()
+        unpick()
+        view.window?.makeFirstResponder(view)
+        view.setSelectedRange(range)
+        let rect = view.rect(of: range.length > 0 ? range : NSRange(location: range.location, length: 0))
+        bar = nil
+        linkField = LinkFieldState(range: range, address: address, text: text, origin: CGPoint(x: rect.minX, y: rect.maxY + 6))
+    }
+
+    func closeLinkField() {
+        guard linkField != nil else { return }
+        linkField = nil
+        view?.window?.makeFirstResponder(view)
+        updateSelection()
+    }
+
+    /// What the link field was given.
+    func commitLink(_ address: String, text: String? = nil) {
+        guard let field = linkField else { return }
+        closeLinkField()
+        setLink(address, on: field.range, text: text == field.text ? nil : text)
+    }
+
+    /// Links the words of `selection`, or writes the address itself where nothing is selected; an empty address takes the link away.
+    func setLink(_ address: String, on selection: NSRange, text: String? = nil) {
         guard view != nil, NSMaxRange(selection) < storage.length else { return }
-        var address = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !address.isEmpty, !address.contains(":") { address = "https://" + address }
+        let address = Typing.normalized(address)
         let part: NSMutableAttributedString
         if selection.length == 0 {
+            let words = text?.isEmpty == false ? text! : address
             guard !address.isEmpty, let typing = view?.typingAttributes else { return }
-            part = NSMutableAttributedString(string: address, attributes: typing)
+            part = NSMutableAttributedString(string: words, attributes: typing)
         } else {
             part = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: selection))
+            if let text, !text.isEmpty {
+                part.replaceCharacters(in: NSRange(location: 0, length: part.length), with: text)
+            }
         }
         let all = NSRange(location: 0, length: part.length)
         part.removeAttribute(.link, range: all)
         if address.isEmpty { part.removeAttribute(.linkTarget, range: all) } else { part.addAttribute(.linkTarget, value: address, range: all) }
-        replace(selection, with: part, select: NSRange(location: selection.location, length: part.length))
+        replace(selection, with: part, select: NSRange(location: selection.location + (selection.length == 0 ? part.length : 0), length: selection.length == 0 ? 0 : part.length))
+        updateSelection()
+    }
+
+    /// The pointer is over a link, over the card of one, or elsewhere.
+    func hoverLink(at location: Int?, point: CGPoint) {
+        if linkCard?.frame.insetBy(dx: -6, dy: -8).contains(point) == true {
+            leaving?.cancel()
+            leaving = nil
+            return
+        }
+        guard let location, let found = link(at: location), linkField == nil, slash == nil else {
+            resting?.task.cancel()
+            resting = nil
+            leaveLinkCard()
+            return
+        }
+        if linkCard?.range == found.range {
+            leaving?.cancel()
+            leaving = nil
+            return
+        }
+        guard resting?.range != found.range else { return }
+        resting?.task.cancel()
+        resting = (found.range, Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.4))
+            if !Task.isCancelled { self?.showLinkCard(found.range) }
+        })
+    }
+
+    func showLinkCard(_ range: NSRange) {
+        guard let view, let found = link(at: range.location) else { return }
+        leaving?.cancel()
+        leaving = nil
+        let rect = view.rect(of: NSRange(location: range.location, length: 1)), size = LinkCardView.size
+        // Under the words, or above them at the foot of what is visible.
+        let below = rect.maxY + 4 + size.height <= view.visibleRect.maxY - view.covered
+        linkCard = LinkCardState(range: found.range, address: found.address,
+                                 frame: CGRect(x: max(view.gutter, min(rect.minX, view.bounds.width - view.gutter - size.width)),
+                                               y: below ? rect.maxY + 4 : rect.minY - 4 - size.height, width: size.width, height: size.height))
+    }
+
+    /// A moment to get from the words to the card.
+    func leaveLinkCard() {
+        guard linkCard != nil, leaving == nil else { return }
+        leaving = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.3))
+            if !Task.isCancelled { self?.hideLinkCard() }
+        }
+    }
+
+    func stayOnLinkCard() {
+        leaving?.cancel()
+        leaving = nil
+    }
+
+    func hideLinkCard() {
+        resting?.task.cancel()
+        leaving?.cancel()
+        (resting, leaving) = (nil, nil)
+        if linkCard != nil { linkCard = nil }
+    }
+
+    func copyLink() {
+        guard let card = linkCard else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(card.address, forType: .string)
+        hideLinkCard()
+    }
+
+    func openLink(_ address: String) {
+        hideLinkCard()
+        if let url = URL(string: address), ["http", "https", "mailto"].contains(url.scheme) { NSWorkspace.shared.open(url) }
+    }
+
+    func removeLink() {
+        guard let card = linkCard else { return }
+        hideLinkCard()
+        setLink("", on: card.range)
     }
 
     /// Ticks or unticks the selected tasks, or the one at `index`.
@@ -603,7 +842,7 @@ final class DocumentController: NSObject {
         }
     }
 
-    /// One place up (-1) or down (1): the selected paragraphs, a table as a whole.
+    /// One place up (-1) or down (1): the chosen or selected paragraphs, a table as a whole.
     func move(_ step: Int) {
         let lines = lines, chosen = selected(lines)
         let span = unit(at: chosen.lowerBound, in: lines).lowerBound...unit(at: chosen.upperBound, in: lines).upperBound
@@ -616,7 +855,7 @@ final class DocumentController: NSObject {
         }
     }
 
-    /// Takes paragraphs to stand before the one at `target`; the caret keeps its place in them.
+    /// Takes paragraphs to stand before the one at `target`; the caret keeps its place in them, and chosen blocks stay chosen.
     func move(_ span: ClosedRange<Int>, before target: Int) {
         let lines = lines
         guard let view, target < span.lowerBound || target > span.upperBound + 1 else { return }
@@ -634,16 +873,23 @@ final class DocumentController: NSObject {
         }
         let selection = view.selectedRange()
         let inside = NSLocationInRange(selection.location, moved) ? selection.location - moved.location : 0
+        let kept = picked.flatMap { span.contains($0.anchor) && span.contains($0.head) ? $0 : nil }
         replace(whole, with: out, select: NSRange(location: (up ? whole.location : whole.location + other.length) + inside, length: selection.length),
                 name: tr("Move"))
+        if let kept {
+            let shift = (up ? target : target - span.count) - span.lowerBound
+            pick(kept.anchor + shift, kept.head + shift)
+        }
     }
 
-    func delete(unit index: Int) {
+    /// Takes whole blocks away. The caret goes to the end of what was before them.
+    func delete(_ indices: ClosedRange<Int>) {
         let lines = lines
-        guard lines.indices.contains(index) else { return }
-        let span = unit(at: index, in: lines)
+        guard lines.indices.contains(indices.lowerBound), lines.indices.contains(indices.upperBound) else { return }
+        let span = unit(at: indices.lowerBound, in: lines).lowerBound...unit(at: indices.upperBound, in: lines).upperBound
+        unpick()
         if span.count == lines.count {
-            replace(NSRange(location: 0, length: storage.length), with: paragraphs([.init()]), select: NSRange())
+            replace(NSRange(location: 0, length: storage.length), with: paragraphs([.init()]), select: NSRange(), name: tr("Delete"))
             return
         }
         var range = range(of: span, in: lines)
@@ -653,16 +899,129 @@ final class DocumentController: NSObject {
             out = paragraph(RichText(), BlockBox(.init()))
         }
         range.length = min(range.length, storage.length - range.location)
-        replace(range, with: out, select: NSRange(location: max(range.location - (NSMaxRange(range) >= storage.length ? 1 : 0), 0), length: 0), name: tr("Delete"))
+        let caret = span.lowerBound > 0 ? NSMaxRange(lines[span.lowerBound - 1].words) : 0
+        replace(range, with: out, select: NSRange(location: caret, length: 0), name: tr("Delete"))
     }
 
-    func duplicate(unit index: Int) {
+    func delete(unit index: Int) {
         let lines = lines
-        guard lines.indices.contains(index) else { return }
-        let span = unit(at: index, in: lines)
+        if lines.indices.contains(index) { delete(unit(at: index, in: lines)) }
+    }
+
+    /// A copy of the chosen blocks, or of the one with the caret, right after them.
+    func duplicate() {
+        let lines = lines
+        guard !lines.isEmpty, let view else { return }
+        let chosen = selected(lines)
+        let span = unit(at: chosen.lowerBound, in: lines).lowerBound...unit(at: chosen.upperBound, in: lines).upperBound
+        let selection = view.selectedRange(), start = lines[span.lowerBound].range.location
         var blocks = storage.blocks(Array(lines[span]))
         blocks += blocks
-        put(blocks, over: span, caret: startOfWords(span.upperBound + 1), name: tr("Duplicate"))
+        let wasPicked = picked != nil
+        put(blocks, over: span, name: tr("Duplicate"))
+        let copy = (span.lowerBound + span.count)...(span.upperBound + span.count)
+        if wasPicked {
+            pick(copy.lowerBound, copy.upperBound)
+        } else {
+            let now = self.lines
+            guard now.indices.contains(copy.lowerBound) else { return }
+            view.setSelectedRange(NSRange(location: now[copy.lowerBound].range.location + max(selection.location - start, 0), length: selection.length))
+        }
+    }
+
+    // MARK: Chosen blocks
+
+    /// The paragraphs of the chosen blocks, tables whole.
+    func chosen(_ lines: [Line]) -> ClosedRange<Int>? {
+        guard let picked, lines.indices.contains(picked.anchor), lines.indices.contains(picked.head) else { return nil }
+        let a = unit(at: picked.anchor, in: lines), b = unit(at: picked.head, in: lines)
+        return min(a.lowerBound, b.lowerBound)...max(a.upperBound, b.upperBound)
+    }
+
+    var chosen: ClosedRange<Int>? { picked == nil ? nil : chosen(lines) }
+
+    /// Chooses blocks as blocks, from the line `anchor` to the line `head`.
+    func pick(_ anchor: Int, _ head: Int? = nil) {
+        let lines = lines
+        guard let view, view.isEditable, !lines.isEmpty else { return }
+        let clamp = { min(max($0, 0), lines.count - 1) }
+        picked = (clamp(anchor), clamp(head ?? anchor))
+        closeSlash()
+        hideLinkCard()
+        (bar, linkField) = (nil, nil)
+        let line = lines[picked!.head]
+        isEditing = true
+        view.setSelectedRange(NSRange(location: line.range.location, length: 0))
+        isEditing = false
+        view.showCaret(false)
+        updateTyping()
+        view.scrollRangeToVisible(line.range)
+        view.needsDisplay = true
+    }
+
+    func pickAll() { pick(0, lines.count - 1) }
+
+    func unpick() {
+        guard picked != nil else { return }
+        picked = nil
+        view?.showCaret(true)
+        view?.needsDisplay = true
+    }
+
+    /// ↑ and ↓: to the block before or after, or with ⇧ one more or one less.
+    func step(_ direction: Int, extend: Bool) {
+        let lines = lines
+        guard let picked, lines.indices.contains(picked.head) else { return }
+        let here = unit(at: picked.head, in: lines)
+        var next = direction < 0 ? here.lowerBound - 1 : here.upperBound + 1
+        guard lines.indices.contains(next) else { return extend ? () : pick(picked.head) }
+        next = unit(at: next, in: lines).lowerBound
+        pick(extend ? picked.anchor : next, next)
+    }
+
+    /// Return: back into the text, at the end of the chosen blocks.
+    func enterPicked() {
+        let lines = lines
+        guard let view, let chosen = chosen(lines) else { return }
+        unpick()
+        view.setSelectedRange(NSRange(location: NSMaxRange(lines[chosen.upperBound].words), length: 0))
+        updateSelection()
+    }
+
+    func deletePicked() {
+        if let chosen { delete(chosen) }
+    }
+
+    /// ⌘A: the words of the block first, then every block.
+    func selectAll() {
+        let lines = lines
+        guard let view, !lines.isEmpty else { return }
+        let selection = view.selectedRange(), words = lines[line(at: selection.location, in: lines)].words
+        if picked == nil, words.length > 0, NSUnionRange(selection, words) == words, selection != words {
+            view.setSelectedRange(words)
+        } else {
+            pickAll()
+        }
+    }
+
+    /// The '+' of the gutter: an empty line under the block at `index`, or above it, with the '/' menu open.
+    func addBlock(at index: Int, above: Bool) {
+        let lines = lines
+        guard let view, lines.indices.contains(index) else { return }
+        unpick()
+        hideLinkCard()
+        view.window?.makeFirstResponder(view)
+        let span = unit(at: index, in: lines), line = lines[index]
+        // An empty line is already the place.
+        var at = line.range.location
+        if above || line.cell != nil || line.block.kind != .paragraph || line.words.length > 0 {
+            at = above ? lines[span.lowerBound].range.location : NSMaxRange(lines[span.upperBound].range)
+            let indent = line.block.kind.isList || line.block.kind == .paragraph ? line.block.indent : 0
+            replace(NSRange(location: at, length: 0), with: paragraph(RichText(), BlockBox(.init(indent: indent))), select: NSRange(location: at, length: 0))
+        }
+        view.setSelectedRange(NSRange(location: at, length: 0))
+        view.insertText("/", replacementRange: view.selectedRange())
+        slash?.added = true
     }
 
     // MARK: Tables
@@ -719,6 +1078,7 @@ final class DocumentController: NSObject {
     private func insertReturn() -> Bool {
         guard let view else { return false }
         if view.selectedRange().length > 0 { view.delete(nil) }
+        linkAddress(before: view.selectedRange().location)
         let lines = lines, at = view.selectedRange().location, index = line(at: at, in: lines), line = lines[index]
         let block = line.block, empty = line.words.length == 0
         if line.cell != nil {
@@ -806,110 +1166,181 @@ final class DocumentController: NSObject {
             }
             return true
         }
-        if line.block.kind.isList {
-            indent(step)
-            return true
-        }
-        if step < 0 {
-            indent(step)
-            return true
-        }
-        return false
+        indent(step)
+        return true
     }
 
     // MARK: Markdown and '/'
 
-    /// Signs typed at the start of a line turn it into what they stand for, as in Notion.
+    /// Signs typed become what they stand for, as in Notion: at the start of a line, around words, and after an address.
     private func convertTyped() {
-        guard let view, typed == " " || typed == "-", !view.hasMarkedText() else { return }
-        let selection = view.selectedRange()
-        let lines = lines, index = line(at: selection.location, in: lines), line = lines[index]
-        guard line.cell == nil, selection.length == 0 else { return }
-        let prefix = (storage.string as NSString).substring(with: NSRange(location: line.range.location, length: selection.location - line.range.location))
-        var block: Minutes.Block?
-        if typed == " " {
-            switch (line.block.kind, prefix) {
-            case (.paragraph, "- "), (.paragraph, "* "), (.paragraph, "• "): block = .init(.bullet, indent: line.block.indent)
-            case (.paragraph, "1. "), (.paragraph, "1) "): block = .init(.numbered, indent: line.block.indent)
-            case (.paragraph, "[] "), (.paragraph, "[ ] "), (.bullet, "[] "), (.bullet, "[ ] "): block = .init(.task, indent: line.block.indent)
-            case (.paragraph, "[x] "): block = .init(.task, indent: line.block.indent, done: true)
-            case (.paragraph, "# "): block = .init(.heading)
-            case (.paragraph, "## "): block = .init(.subheading)
-            case (.paragraph, "> "): block = .init(.quote)
-            default: break
-            }
-        } else if line.block.kind == .paragraph, prefix == "---", line.words.length == 3 {
-            block = .init(.divider)
+        guard let view, !view.hasMarkedText(), typed.count == 1, view.selectedRange().length == 0 else { return }
+        let at = view.selectedRange().location
+        let lines = lines, index = line(at: at, in: lines), line = lines[index]
+        guard at > line.range.location else { return }
+        let before = (storage.string as NSString).substring(with: NSRange(location: line.range.location, length: at - line.range.location))
+        if typed == " " || typed == "-", line.cell == nil, var block = Typing.block(for: before, in: line.block) {
+            block.indent = block.kind.isList ? line.block.indent : 0
+            later(index, line.range) { self.turnTyped(index, into: block, dropping: before.utf16.count) }
+        } else if typed == " " {
+            if Typing.addressEnding(String(before.dropLast())) != nil { later(index, line.range) { self.linkAddress(before: at - 1, caret: at) } }
+        } else if "*_~`=)".contains(typed), let mark = Typing.mark(endingIn: before) {
+            later(index, line.range) { self.apply(mark, at: line.range.location) }
         }
-        guard var block else { return }
-        block.t = line.block.t
-        // Undo then gives back what was typed.
+    }
+
+    /// Once the typed character is in, so that undo gives back what was typed.
+    private func later(_ index: Int, _ range: NSRange, _ change: @escaping @MainActor () -> Void) {
+        guard let view else { return }
         view.breakUndoCoalescing()
         Task { @MainActor in
             let now = self.lines
-            guard now.indices.contains(index), now[index].range == line.range, self.view === view else { return }
-            let rest = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: now[index].range))
-            rest.deleteCharacters(in: NSRange(location: 0, length: prefix.utf16.count))
-            rest.addAttribute(.block, value: BlockBox(block), range: NSRange(location: 0, length: rest.length))
-            var caret = now[index].range.location
-            if block.kind == .divider {
-                rest.append(paragraph(RichText(), BlockBox(.init())))
-                caret += 1
-            }
-            replace(now[index].range, with: rest, select: NSRange(location: caret, length: 0))
+            if now.indices.contains(index), now[index].range == range, self.view === view { change() }
         }
+    }
+
+    private func turnTyped(_ index: Int, into block: Minutes.Block, dropping prefix: Int) {
+        let line = lines[index]
+        let rest = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: line.range))
+        rest.deleteCharacters(in: NSRange(location: 0, length: prefix))
+        rest.addAttribute(.block, value: BlockBox(block), range: NSRange(location: 0, length: rest.length))
+        var caret = line.range.location
+        if block.kind == .divider {
+            rest.append(paragraph(RichText(), BlockBox(.init())))
+            caret += 1
+        }
+        replace(line.range, with: rest, select: NSRange(location: caret, length: 0))
+    }
+
+    /// Takes the marks away and styles the words between them; what is typed next is plain again.
+    private func apply(_ mark: Typing.Mark, at start: Int) {
+        guard let view else { return }
+        let whole = NSRange(location: start + mark.range.lowerBound, length: mark.range.count)
+        let inner = NSRange(location: start + mark.inner.lowerBound, length: mark.inner.count)
+        // Inside code, signs are signs.
+        guard !RichText.Style(rawValue: storage.attribute(.inlineStyle, at: whole.location, effectiveRange: nil) as? Int ?? 0).contains(.code) else { return }
+        let part = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: inner))
+        var runs: [(NSRange, RichText.Style)] = []
+        part.enumerateAttributes(in: NSRange(location: 0, length: part.length)) { attributes, range, _ in
+            runs.append((range, .init(rawValue: attributes[.inlineStyle] as? Int ?? 0)))
+        }
+        for (range, style) in runs where !mark.style.isEmpty { part.addAttribute(.inlineStyle, value: style.union(mark.style).rawValue, range: range) }
+        if let link = mark.link { part.addAttribute(.linkTarget, value: link, range: NSRange(location: 0, length: part.length)) }
+        replace(whole, with: part, select: NSRange(location: whole.location + part.length, length: 0))
+        var typing = view.typingAttributes
+        if let box = typing[.block] as? BlockBox, let setAs = typing[.setAs] as? SetAs {
+            let style = RichText.Style(rawValue: typing[.inlineStyle] as? Int ?? 0).subtracting(mark.style)
+            typing = look(box, setAs.setting, style: style, link: nil)
+            typing[.setAs] = setAs
+            view.typingAttributes = typing
+            activeStyle = style
+        }
+    }
+
+    /// Makes a link of the address that ends at `end`, if one does; the caret goes back to `caret`.
+    private func linkAddress(before end: Int, caret: Int? = nil) {
+        guard let view else { return }
+        let lines = lines, line = lines[line(at: end, in: lines)]
+        guard end > line.range.location else { return }
+        let words = NSRange(location: line.range.location, length: end - line.range.location)
+        guard let found = Typing.addressEnding((storage.string as NSString).substring(with: words)) else { return }
+        let range = NSRange(location: words.location + found.range.lowerBound, length: found.range.count)
+        guard storage.attribute(.linkTarget, at: range.location, effectiveRange: nil) == nil,
+              !RichText.Style(rawValue: storage.attribute(.inlineStyle, at: range.location, effectiveRange: nil) as? Int ?? 0).contains(.code) else { return }
+        let part = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: range))
+        part.addAttribute(.linkTarget, value: found.link, range: NSRange(location: 0, length: part.length))
+        replace(range, with: part, select: NSRange(location: caret ?? end, length: 0))
+        view.breakUndoCoalescing()
     }
 
     private func updateSlash() {
         guard let view else { return }
         let selection = view.selectedRange()
         guard !view.hasMarkedText(), storage.length > 0 else { return }
-        let lines = lines, index = line(at: selection.location, in: lines), line = lines[index]
-        let text = (storage.string as NSString).substring(with: line.words)
-        guard line.cell == nil, line.block.kind != .divider, text.hasPrefix("/"), selection.location > line.range.location else {
-            if slash != nil { slash = nil }
-            return
+        let lines = lines, line = lines[line(at: selection.location, in: lines)]
+        let text = storage.string as NSString
+        func close() { if slash != nil { slash = nil } }
+        guard line.cell == nil, line.block.kind != .divider, selection.length == 0 else { return close() }
+        // Only a '/' just typed, at the start or after a blank, opens it; one that was there already stays text.
+        var state: SlashMenuState
+        if let open = slash, open.start >= line.range.location, selection.location > open.start, text.substring(with: NSRange(location: open.start, length: 1)) == "/" {
+            state = open
+        } else {
+            let start = selection.location - 1
+            guard typed == "/", start >= line.range.location, text.substring(with: NSRange(location: start, length: 1)) == "/",
+                  start == line.range.location || text.substring(with: NSRange(location: start - 1, length: 1)).allSatisfy(\.isWhitespace) else { return close() }
+            state = SlashMenuState(start: start)
         }
-        // Only a '/' just typed opens it; one that was there already stays text.
-        guard var state = slash?.start == line.range.location ? slash : typed == "/" && text == "/" ? SlashMenuState(start: line.range.location) : nil else {
-            if slash != nil { slash = nil }
-            return
-        }
-        let query = String(text.dropFirst())
+        let query = text.substring(with: NSRange(location: state.start + 1, length: selection.location - state.start - 1))
+        if query.first?.isWhitespace == true { return close() }
         if query != state.query { (state.query, state.selected) = (query, 0) }
+        state.hasText = state.start > line.range.location || selection.location < NSMaxRange(line.words)
         // Where the line is once the text has followed the caret there.
         view.scrollRangeToVisible(selection)
-        state.line = view.lineRect(line)
-        // The player lies over the last part of what is visible.
-        state.below = view.visibleRect.maxY - state.line.maxY > 420
-        let new = state.choices.isEmpty ? nil : state
+        state.line = view.rect(of: NSRange(location: state.start, length: 1))
+        let visible = view.visibleRect
+        let under = visible.maxY - view.covered - state.line.maxY - 12, over = state.line.minY - visible.minY - 12
+        state.room = .greatestFiniteMagnitude
+        let all = state.height
+        state.below = under >= all || under >= over
+        state.room = max(state.below ? under : over, 4 * SlashMenuState.row)
+        state.selected = min(state.selected, max(state.items.count - 1, 0))
+        let new = state.items.isEmpty ? nil : state
         if slash != new { slash = new }
     }
 
-    func closeSlash() { slash = nil }
+    /// Esc and a click elsewhere: what '+' put there goes again.
+    func closeSlash() {
+        guard let open = slash else { return }
+        slash = nil
+        guard open.added, open.query.isEmpty, open.start < storage.length, (storage.string as NSString).substring(with: NSRange(location: open.start, length: 1)) == "/" else { return }
+        replace(NSRange(location: open.start, length: 1), with: NSAttributedString(), select: NSRange(location: open.start, length: 0))
+    }
 
-    /// Replaces the '/' and what was typed after it by the block.
-    func choose(_ choice: BlockChoice) {
-        guard let slash else { return }
+    /// The pointer over a row chooses it, as the arrows do.
+    func slashPoint(_ item: SlashMenuState.Item) {
+        guard var state = slash, let index = state.items.firstIndex(of: item), state.selected != index else { return }
+        state.selected = index
+        slash = state
+    }
+
+    /// Takes the '/' and what was typed after it away, then turns the line into the block, or puts the block after its words.
+    func choose(_ item: SlashMenuState.Item) {
+        guard let slash, let view else { return }
         self.slash = nil
-        let lines = lines, index = line(at: slash.start, in: lines)
-        let old = lines[index].block
+        let lines = lines, index = line(at: slash.start, in: lines), line = lines[index]
+        let old = line.block, choice = item.choice
+        let end = min(slash.start + 1 + (slash.query as NSString).length, NSMaxRange(line.words))
+        let before = storage.rich(NSRange(location: line.range.location, length: slash.start - line.range.location))
+        let after = storage.rich(NSRange(location: end, length: NSMaxRange(line.words) - end))
+        var words = before + after
         var block = Minutes.Block(choice.kind, indent: choice.kind.isList ? old.indent : 0, t: old.t)
-        var blocks: [Minutes.Block]
-        var caret = index
+        var blocks: [Minutes.Block] = [], at = index, offset = before.plain.utf16.count
+        // A new block goes under a line that keeps its words.
+        if !item.turns, !words.isBlank {
+            var kept = old
+            kept.text = words.trimmed
+            blocks.append(kept)
+            (words, offset, at, block.t) = (RichText(), 0, index + 1, nil)
+        } else if old.kind == choice.kind {
+            block = old
+        }
         switch choice {
         case .table:
-            block = .table(Array(repeating: [RichText(), RichText()], count: 2))
-            blocks = [block]
+            blocks.append(.table(Array(repeating: [RichText(), RichText()], count: 2)))
             if index + 1 >= lines.count || lines[index + 1].cell != nil { blocks.append(.init()) }
+            offset = 0
         case .divider:
-            blocks = [block, .init()]
-            caret += 1
+            blocks += [block, .init()]
+            (at, offset) = (at + 1, 0)
         default:
-            blocks = [block]
+            block.text = words
+            blocks.append(block)
         }
-        put(blocks, over: index...index, caret: startOfWords(caret), name: choice.title)
-        view?.window?.makeFirstResponder(view)
+        put(blocks, over: index...index, caret: { lines in
+            NSRange(location: lines[min(at, lines.count - 1)].range.location + offset, length: 0)
+        }, name: choice.title)
+        view.window?.makeFirstResponder(view)
     }
 
     /// For the snapshots: the menu as if '/' was typed on a new line at the end.
@@ -954,6 +1385,7 @@ final class DocumentController: NSObject {
     /// The selected words; a selection over several paragraphs keeps what each is.
     var selectedBlocks: [Minutes.Block] {
         guard let view else { return [] }
+        if let chosen { return storage.blocks(Array(lines[chosen])) }
         let selection = view.selectedRange()
         guard selection.length > 0 else { return [] }
         let lines = lines, chosen = selected(lines)
@@ -1005,6 +1437,11 @@ final class DocumentController: NSObject {
     @discardableResult
     func paste(_ board: NSPasteboard, plain: Bool = false) -> Bool {
         let text = board.string(forType: .string)
+        // An address pasted over words links them.
+        if !plain, picked == nil, let view, view.selectedRange().length > 0, let text, let address = Typing.address(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            setLink(address, on: view.selectedRange())
+            return true
+        }
         var blocks: [Minutes.Block]?
         if !plain {
             if let data = board.data(forType: Self.blocksType) { blocks = try? JSONDecoder().decode([Minutes.Block].self, from: data) }
@@ -1023,8 +1460,17 @@ final class DocumentController: NSObject {
             blocks = (lines.count > 1 && lines.last == "" ? lines.dropLast() : lines[...]).map { .init(.paragraph, RichText($0)) }
         }
         guard let blocks, !blocks.isEmpty else { return false }
-        insert(blocks, plain: plain)
+        let linked = blocks.map { $0.linkingAddresses() }
+        if let chosen { insert(linked, after: chosen) } else { insert(linked, plain: plain) }
         return true
+    }
+
+    /// Onto chosen blocks: whole blocks after them, chosen in their place.
+    private func insert(_ blocks: [Minutes.Block], after chosen: ClosedRange<Int>) {
+        let lines = lines
+        let added = paragraphs(blocks).lines.count
+        put(storage.blocks(Array(lines[chosen])) + blocks, over: chosen, name: tr("Paste"))
+        pick(chosen.upperBound + 1, chosen.upperBound + added)
     }
 
     /// Words go into the paragraph at the caret and keep it what it is; whole blocks go in as they are.
@@ -1072,6 +1518,12 @@ extension DocumentController: NSTextViewDelegate {
 
     func textView(_ textView: NSTextView, shouldChangeTextIn affected: NSRange, replacementString: String?) -> Bool {
         typed = replacementString ?? ""
+        guard isEditing || picked == nil else {
+            // Undo and redo change the text under chosen blocks, which then are no longer chosen.
+            if textView.undoManager?.isUndoing != true, textView.undoManager?.isRedoing != true, replacementString != nil { return false }
+            unpick()
+            return true
+        }
         guard !isEditing, let replacement = replacementString, textView.undoManager?.isUndoing != true, textView.undoManager?.isRedoing != true else { return true }
         let storage = storage, length = storage.length
         guard length > 0 else { return true }
@@ -1129,6 +1581,7 @@ extension DocumentController: NSTextViewDelegate {
 
     func textDidChange(_: Notification) {
         guard let view else { return }
+        hideLinkCard()
         // Text an input method is still composing is left alone.
         if !view.hasMarkedText() {
             if storage.length == 0 || !storage.string.hasSuffix("\n") {
@@ -1147,17 +1600,28 @@ extension DocumentController: NSTextViewDelegate {
 
     func textViewDidChangeSelection(_: Notification) {
         guard let view, !isEditing else { return }
+        unpick()
+        hideLinkCard()
         updateTyping()
         updateSelection()
-        if let slash, view.selectedRange().location <= slash.start { self.slash = nil }
+        if let slash, view.selectedRange().location <= slash.start { closeSlash() }
         view.needsDisplay = true
     }
 
     func updateSelection() {
         guard let view else { return }
         let selection = view.selectedRange()
-        let rect = view.isEditable && selection.length > 0 && !view.isSelecting && view.window?.firstResponder === view ? view.rect(of: selection) : nil
-        if rect != selectionRect { selectionRect = rect }
+        guard view.isEditable, picked == nil, linkField == nil, selection.length > 0, !view.isSelecting, view.window?.firstResponder === view else {
+            if bar != nil { bar = nil }
+            return
+        }
+        // It stays where the selection began while that is still a part of it.
+        let kept = bar.flatMap { $0.anchor >= selection.location && $0.anchor <= NSMaxRange(selection) ? $0 : nil }
+        let anchor = min(kept?.anchor ?? selection.location, NSMaxRange(selection) - 1)
+        let rect = view.rect(of: NSRange(location: anchor, length: 1))
+        let below = kept?.below ?? (rect.minY - 48 < view.visibleRect.minY)
+        let new = SelectionBarState(anchor: kept?.anchor ?? anchor, below: below, x: rect.minX, y: below ? rect.maxY + 6 : rect.minY - 6)
+        if new != bar { bar = new }
     }
 
     func textView(_: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -1165,15 +1629,15 @@ extension DocumentController: NSTextViewDelegate {
         if var state = slash {
             switch selector {
             case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
-                let step = selector == #selector(NSResponder.moveUp(_:)) ? -1 : 1, count = state.choices.count
+                let step = selector == #selector(NSResponder.moveUp(_:)) ? -1 : 1, count = state.items.count
                 state.selected = (state.selected + step + count) % count
                 slash = state
                 return true
             case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
-                choose(state.choices[state.selected])
+                choose(state.items[state.selected])
                 return true
             case #selector(NSResponder.cancelOperation(_:)), #selector(NSTextView.complete(_:)):
-                slash = nil
+                closeSlash()
                 return true
             default: break
             }
@@ -1186,9 +1650,9 @@ extension DocumentController: NSTextViewDelegate {
         case #selector(NSResponder.deleteBackward(_:)): return deleteBack()
         case #selector(NSResponder.insertTab(_:)): return tab(1)
         case #selector(NSResponder.insertBacktab(_:)): return tab(-1)
-        // Escape would offer word completions, which nobody asks for here.
+        // Esc chooses the block; word completions, which it would offer, nobody asks for here.
         case #selector(NSResponder.cancelOperation(_:)), #selector(NSTextView.complete(_:)):
-            selectionRect = nil
+            pick(line(at: view.selectedRange().location, in: lines))
             return true
         default: return false
         }

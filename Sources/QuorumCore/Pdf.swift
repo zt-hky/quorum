@@ -83,7 +83,7 @@ struct Pdf {
     }
 
     /// What Core Text does not draw by itself, drawn around its lines by `put`.
-    private static let marked = NSAttributedString.Key("quorumMarked"), struck = NSAttributedString.Key("quorumStruck"),
+    private static let marked = NSAttributedString.Key("quorumMarked"), shaded = NSAttributedString.Key("quorumShaded"), struck = NSAttributedString.Key("quorumStruck"),
                        linked = NSAttributedString.Key("quorumLinked")
 
     private static func text(_ s: String, _ size: CGFloat, bold: Bool = false, gray: CGFloat = 0.1) -> NSAttributedString {
@@ -98,14 +98,18 @@ struct Pdf {
         let out = NSMutableAttributedString()
         for run in s.runs {
             let bold = bold || run.style.contains(.bold), italic = run.style.contains(.italic)
-            let font = bold ? italic ? "Arial-BoldItalicMT" : "Arial-BoldMT" : italic ? "Arial-ItalicMT" : "ArialMT"
+            let code = run.style.contains(.code)
+            let font = code ? bold ? italic ? "Menlo-BoldItalic" : "Menlo-Bold" : italic ? "Menlo-Italic" : "Menlo-Regular"
+                : bold ? italic ? "Arial-BoldItalicMT" : "Arial-BoldMT" : italic ? "Arial-ItalicMT" : "ArialMT"
             let color = run.link == nil ? CGColor(gray: gray, alpha: 1) : CGColor(srgbRed: 0.02, green: 0.39, blue: 0.76, alpha: 1)
             var attributes: [NSAttributedString.Key: Any] = [
-                .init(kCTFontAttributeName as String): CTFontCreateWithName(font as CFString, size, nil),
+                // Menlo is wider and taller than the words around it.
+                .init(kCTFontAttributeName as String): CTFontCreateWithName(font as CFString, code ? size * 0.9 : size, nil),
                 .init(kCTForegroundColorAttributeName as String): color,
                 .init(kCTParagraphStyleAttributeName as String): style,
             ]
             if run.style.contains(.underline) || run.link != nil { attributes[.init(kCTUnderlineStyleAttributeName as String)] = CTUnderlineStyle.single.rawValue }
+            if code { attributes[shaded] = true }
             if run.style.contains(.highlight) { attributes[marked] = true }
             if run.style.contains(.strikethrough) { attributes[struck] = size * 0.28 }
             if let link = run.link { attributes[linked] = link }
@@ -133,12 +137,16 @@ struct Pdf {
             for run in CTLineGetGlyphRuns(line) as! [CTRun] {
                 let attributes = CTRunGetAttributes(run) as NSDictionary
                 let isMarked = attributes[Self.marked.rawValue] != nil, strike = attributes[Self.struck.rawValue] as? CGFloat
-                let link = attributes[Self.linked.rawValue] as? String
-                guard isMarked || strike != nil || link != nil else { continue }
+                let link = attributes[Self.linked.rawValue] as? String, isCode = attributes[Self.shaded.rawValue] != nil
+                guard isMarked || isCode || strike != nil || link != nil else { continue }
                 var ascent: CGFloat = 0, descent: CGFloat = 0
                 let advance = CTRunGetTypographicBounds(run, CFRange(), &ascent, &descent, nil)
                 let box = CGRect(x: baseline.x + CTLineGetOffsetForStringIndex(line, CTRunGetStringRange(run).location, nil),
                                  y: baseline.y - descent, width: advance, height: ascent + descent)
+                if isCode, !isMarked {
+                    context.setFillColor(gray: 0.93, alpha: 1)
+                    context.fill(box)
+                }
                 if isMarked {
                     context.setFillColor(red: 1, green: 0.95, blue: 0.62, alpha: 1)
                     context.fill(box)
