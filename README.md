@@ -4,6 +4,8 @@ A native macOS app that records meetings, transcribes them and writes the minute
 
 [Website](https://quorum.agentbox.io.vn) | [Download](https://github.com/zt-hky/quorum/releases/latest/download/Quorum.dmg)
 
+![The minutes of a meeting in Quorum: summary, decisions, tasks and open questions, each with its time](docs/minutes.png)
+
 - **Notices calls.** A small glass card appears when an app or a browser tab starts a call (Meet, Teams, Zoom, Slack, FaceTime, Zalo…). Click to record, or press ⌃⌥R anywhere (the shortcut can be changed); while it records, press it twice to stop. Left alone, the card goes away and the menu bar keeps the offer.
 - **Stays out of the way.** While recording, a small pill shows the time and both sides. Click it for notes and the live transcript, drag it anywhere, or tuck it into the edge of the screen; the menu bar always shows that a recording runs. After the call it stops by itself once nobody speaks.
 - **Minutes by themselves.** They are written after every meeting, on this Mac, and never while you are in another call. The AI sees whether it was a 1:1, a stand-up, an interview or a lecture and writes accordingly; another kind, or your own prompt, is one click.
