@@ -42,7 +42,6 @@
 "%@: your own name was not found. Open the participants panel or your account menu once." = "%@: chưa tìm thấy tên của bạn. Hãy mở bảng người tham gia hoặc menu tài khoản một lần.";
 ", %@% wrong against your edited version" = ", sai %@% so với bản đã sửa";
 "1:1" = "1:1";
-"A browser extension tells Quorum who is speaking in Google Meet, Microsoft Teams and Zoom. Works in Chrome, Dia, Arc, Edge and Brave." = "Một tiện ích trong trình duyệt cho Quorum biết ai đang nói trên Google Meet, Microsoft Teams và Zoom. Dùng được với Chrome, Dia, Arc, Edge và Brave.";
 "A browser extension tells who is speaking in Meet, Teams and Zoom." = "Tiện ích trình duyệt cho biết ai đang nói trên Meet, Teams và Zoom.";
 "a deleted meeting" = "cuộc họp đã xóa";
 "A link wants to record" = "Một liên kết muốn ghi âm";
@@ -62,7 +61,6 @@
 "about %@ min left" = "còn khoảng %@ phút";
 "about %@" = "khoảng %@";
 "Accept %@" = "Thêm %@";
-"Accept a word, and the AI will listen for it from the next meeting on. A dismissed one does not come back." = "Thêm từ nào thì từ cuộc họp sau AI sẽ chú ý nghe từ đó. Từ đã bỏ qua sẽ không hiện lại.";
 "Accept all" = "Thêm tất cả";
 "Accurate, also when languages are mixed. The right one for most Macs." = "Chính xác, cả khi nói lẫn nhiều thứ tiếng. Hợp với hầu hết các máy.";
 "Add a keyword" = "Thêm từ khóa";
@@ -88,7 +86,6 @@
 "Adds date, attendees and tags on top of each file." = "Thêm ngày, người dự và thẻ ở đầu mỗi tệp.";
 "Add…" = "Thêm…";
 "Advanced" = "Nâng cao";
-"AI apps you connect above read through their own service. What they read is not in the list." = "Ứng dụng AI bạn kết nối ở trên đọc qua dịch vụ riêng của nó. Những gì nó đọc không có trong danh sách.";
 "AIs that write minutes" = "AI viết biên bản";
 "All versions are the same" = "Các bản giống hệt nhau";
 "Allow" = "Cấp quyền";
@@ -102,12 +99,9 @@
 "An hour's meeting takes about %@ min." = "Cần khoảng %@ phút để xử lý cuộc họp một giờ.";
 "An M4A of both sides, about 14 MB an hour." = "Tệp M4A gồm cả hai phía, khoảng 14 MB mỗi giờ.";
 "An older model that is no longer offered. Yours keeps working." = "Mô hình cũ, không còn cung cấp cho người mới. Bản đã tải vẫn dùng được.";
-"Another AI, online or on my own server" = "AI khác, qua mạng hoặc trên máy chủ của tôi";
 "Another app has taken this shortcut. Choose a different one." = "Ứng dụng khác đã dùng phím tắt này. Hãy chọn phím tắt khác.";
 "Another model" = "Mô hình khác";
 "Another service, by its address…" = "Dịch vụ khác, nhập địa chỉ…";
-"Answer the question of macOS with “Allow”." = "Khi macOS hỏi, hãy chọn “Cho phép”.";
-"Answer “Allow” when macOS asks." = "Chọn “Cho phép” khi macOS hỏi.";
 "Anthropic compatible (Messages)" = "Tương thích Anthropic (Messages)";
 "Any name from ollama.com/library" = "Tên bất kỳ trong ollama.com/library";
 "Any" = "Bất kỳ";
@@ -116,9 +110,7 @@
 "Apple Notes" = "Ghi chú của Apple";
 "Apple Reminders" = "Lời nhắc của Apple";
 "Are “%@” and “%@” one person?" = "“%@” và “%@” có phải cùng một người?";
-"As a form with the fields payload and file, an M4A of both sides. An hour is about 14 MB." = "Gửi dạng form với hai trường payload và file. File là M4A gồm tiếng của cả hai phía, khoảng 14 MB mỗi giờ.";
 "Ask" = "Hỏi trước";
-"Audio and text" = "Âm thanh và văn bản";
 "Audio and text, %@" = "Âm thanh và văn bản, %@";
 "Audio" = "Âm thanh";
 "Automatic" = "Tự động";
@@ -151,7 +143,6 @@
 "Choose a Notion page or database in Settings → Share." = "Chọn một trang hoặc database Notion trong Cài đặt → Chia sẻ.";
 "Choose AIs to transcribe and write minutes" = "Chọn AI để chép lời và viết biên bản";
 "Choose at least two recordings to join." = "Hãy chọn ít nhất hai bản ghi để gộp.";
-"Choose to see which AI" = "Chọn để xem tên AI";
 "Choose two or more to compare them." = "Chọn hai AI trở lên để so sánh.";
 "Choose" = "Chọn";
 "Choose…" = "Chọn…";
@@ -217,7 +208,6 @@
 "Downloading the models, about %@ left" = "Đang tải mô hình, còn khoảng %@";
 "Downloading" = "Đang tải";
 "Draft" = "Bản nháp";
-"draft" = "bản nháp";
 "Drag to move, click for more" = "Kéo để di chuyển, bấm để xem thêm";
 "due %@" = "hạn %@";
 "Due" = "Hạn";
@@ -235,7 +225,6 @@
 "Everything as JSON" = "Toàn bộ dưới dạng JSON";
 "Everything is on this Mac." = "Mọi thứ đã có trên máy này.";
 "Everything is recorded, and transcribed after the meeting." = "Vẫn ghi âm đầy đủ, chép lời sau cuộc họp.";
-"Everything people speak there. Fewer languages mean fewer mistakes." = "Mọi ngôn ngữ được nói trong đó. Chọn càng ít, AI càng ít nhầm.";
 "Everything people speak there." = "Chọn mọi ngôn ngữ được nói trong họp.";
 "Export…" = "Xuất tệp…";
 "Extension %@ connected" = "Tiện ích %@ đã kết nối";
@@ -243,7 +232,6 @@
 "Fast and small, but it gets more words wrong." = "Nhanh và nhỏ gọn nhưng sai nhiều từ hơn.";
 "Fast" = "Nhanh";
 "Fewer languages mean fewer mistakes." = "Chọn càng ít, AI càng ít nhầm.";
-"Files" = "Tệp";
 "Find in the minutes…" = "Tìm trong biên bản…";
 "Find in the transcript" = "Tìm trong bản chép lời";
 "Find in the transcript…" = "Tìm trong bản chép lời…";
@@ -251,7 +239,6 @@
 "Find previous" = "Tìm lùi";
 "Finish setting up…" = "Hoàn tất thiết lập…";
 "Fix…" = "Sửa…";
-"Floating panel" = "Khung ghi nổi";
 "Folder" = "Thư mục";
 "Follow live" = "Theo dõi trực tiếp";
 "For a call in a browser, Quorum also needs to read its tabs, or the browser extension." = "Với cuộc gọi trong trình duyệt, Quorum còn cần đọc được các tab hoặc có tiện ích trình duyệt.";
@@ -295,7 +282,6 @@
 "Import audio or video…" = "Nhập tệp âm thanh hoặc video…";
 "Import" = "Nhập";
 "Importing “%@”" = "Đang nhập “%@”";
-"In the browser, Teams, Zoom, Slack, FaceTime, Zalo… Quorum sees that the microphone is in use and hears nothing until you record." = "Trong trình duyệt, Teams, Zoom, Slack, FaceTime, Zalo… Quorum chỉ thấy micrô đang được dùng, không nghe gì trước khi bạn bấm ghi.";
 "In this order, %@ in total. The originals move to the Trash." = "Gộp theo thứ tự này, tổng cộng %@. Các bản gốc sẽ được chuyển vào Thùng rác.";
 "In use" = "Đang dùng";
 "Include the transcript" = "Kèm bản chép lời";
@@ -338,14 +324,11 @@
 "Listen to the recording" = "Nghe lại bản ghi âm";
 "Listening to the voice…" = "Đang nghe giọng…";
 "Live transcript" = "Phụ đề trực tiếp";
-"Live" = "Trực tiếp";
 "Look-up, nothing from a meeting" = "Tra cứu, không kèm nội dung cuộc họp";
 "Looking for speech" = "Đang tìm đoạn có tiếng nói";
 "macOS asks once for each browser whether Quorum may read its tabs. The browser extension works too." = "macOS hỏi một lần cho mỗi trình duyệt xem Quorum có được đọc các tab không. Dùng tiện ích trình duyệt cũng được.";
-"macOS asks once whether Quorum may control Notes. A note you edited is kept, and a new one is made." = "macOS sẽ hỏi một lần xem Quorum có được điều khiển Ghi chú không. Quorum giữ nguyên ghi chú bạn đã sửa và tạo một ghi chú mới.";
 "macOS asks once whether Quorum may control Notes." = "macOS hỏi một lần xem Quorum có được điều khiển Ghi chú không.";
 "macOS asks twice, for the microphone and for this Mac's sound: answer “Allow”." = "macOS hỏi hai lần, cho micrô và âm thanh của máy: hãy chọn “Cho phép”.";
-"macOS asks twice: for the microphone and for the sound of this Mac. Apart from this check, Quorum listens only while you record." = "macOS sẽ hỏi hai lần: quyền dùng micrô và quyền ghi âm thanh của máy. Ngoài lần thử này, Quorum chỉ nghe khi bạn đang ghi.";
 "macOS did not allow recording system audio (%@, code %@)." = "macOS không cho ghi âm thanh hệ thống (%@, mã %@).";
 "macOS lets many call apps show it all the same. To be sure, share one window instead of the whole screen, or hide the panel to the menu bar." = "macOS vẫn để nhiều ứng dụng họp chiếu cả khung này. Để chắc chắn, hãy chia sẻ một cửa sổ thay vì cả màn hình, hoặc ẩn khung ghi lên thanh menu.";
 "Make smaller" = "Thu nhỏ";
@@ -369,7 +352,6 @@
 "Minutes by %@ on this Mac" = "Biên bản do %@ viết, ngay trên máy này";
 "Minutes by %@" = "Biên bản do %@ viết";
 "Minutes by %@, online" = "Biên bản do %@ viết, qua mạng";
-"Minutes go only where you add an output and switch it on. An API request or a shell command can also be called when a recording ends or a transcript is ready." = "Biên bản chỉ đi tới những nơi gửi bạn đã thêm và bật. Yêu cầu API và lệnh shell còn gọi được ngay khi ghi xong hoặc khi có bản chép lời.";
 "Minutes go only where you add an output and switch it on." = "Biên bản chỉ đi tới những nơi gửi bạn đã thêm và bật.";
 "Minutes written by" = "Biên bản do ai viết";
 "Minutes written" = "Đã viết biên bản";
@@ -392,7 +374,6 @@
 "Name this speaker" = "Đặt tên người nói";
 "Name" = "Tên";
 "Named voices are recognised in later meetings." = "Giọng đã đặt tên được nhận ra ở các cuộc họp sau.";
-"Named voices are saved on this Mac only and recognised in later meetings. Ask people before you remember theirs." = "Giọng đã đặt tên chỉ lưu trên máy Mac này và được nhận ra ở các cuộc họp sau. Hãy hỏi ý kiến trước khi nhớ giọng của ai.";
 "Names a recording after the event that is on." = "Đặt tên bản ghi âm theo sự kiện đang diễn ra.";
 "Names already in your meetings stay." = "Tên đã ghi trong các cuộc họp vẫn giữ nguyên.";
 "Names and terms you add are written right, and listed here when somebody says them." = "Tên riêng và thuật ngữ bạn thêm sẽ được viết đúng, và hiện ở đây khi có người nhắc tới.";
@@ -428,7 +409,6 @@
 "No" = "Không";
 "nobody speaking" = "chưa ai nói";
 "Nobody" = "Không ai";
-"None of your keywords was said." = "Không ai nhắc tới từ khóa nào của bạn.";
 "Not done" = "Chưa xong";
 "Not downloaded yet" = "Chưa tải";
 "Not every call app obeys; sharing one window is sure." = "Một số app vẫn hiện thẻ; chia sẻ riêng một cửa sổ là chắc nhất.";
@@ -455,7 +435,6 @@
 "Nothing of your meetings leaves this Mac." = "Không có gì trong các cuộc họp rời khỏi máy này.";
 "Nothing so far" = "Chưa có gì";
 "Nothing to do from your last meetings." = "Không còn việc nào từ các cuộc họp gần đây.";
-"Nothing written yet." = "Chưa có bản chép lời hay biên bản nào.";
 "Notion cannot see this page. Open it, go to ••• → Connections and add your connection." = "Notion không thấy trang này. Mở trang, vào ••• → Connections và thêm kết nối của bạn.";
 "Notion database" = "Database Notion";
 "Notion no longer offers the tool “%@”. Update Quorum or use a token." = "Notion không còn công cụ “%@”. Hãy cập nhật Quorum hoặc dùng token.";
@@ -481,7 +460,6 @@
 "Only transcribe" = "Chỉ chép lời";
 "Open a transcript, click a speaker, type their name and keep “Remember this voice” on." = "Mở một bản chép lời, bấm vào người nói, nhập tên và để bật “Nhớ giọng này”.";
 "Open chrome://extensions, turn on Developer mode, drag the folder in." = "Mở chrome://extensions, bật Developer mode, rồi kéo thư mục vào.";
-"Open chrome://extensions, turn on Developer mode, then drag the folder “Quorum for Google Meet” onto that page." = "Mở chrome://extensions, bật “Chế độ dành cho nhà phát triển” (Developer mode), rồi kéo thư mục “Quorum for Google Meet” vào trang đó.";
 "Open in %@" = "Mở trong %@";
 "Open questions" = "Chưa chốt";
 "Open Quorum at login" = "Mở Quorum khi đăng nhập";
@@ -518,7 +496,6 @@
 "Play or pause: Space" = "Phát hoặc tạm dừng: phím cách";
 "Play the next mention" = "Nghe lần nhắc tiếp theo";
 "Play the test sound" = "Phát âm thanh thử";
-"Play the test sound, which stands for the others." = "Phát âm thanh thử, thay cho tiếng của mọi người.";
 "Play" = "Phát";
 "Playback position" = "Vị trí phát";
 "Playback" = "Phát lại";
@@ -532,23 +509,19 @@
 "Questions to review" = "Câu hỏi ôn tập";
 "Quick note" = "Ghi chú nhanh";
 "Quiet" = "Im lặng";
-"quiet" = "im lặng";
 "Quit Quorum" = "Thoát Quorum";
 "Quitting stops the recording. What is recorded so far is saved." = "Thoát sẽ dừng ghi. Phần đã ghi được lưu lại.";
 "Quorum asks before it records a call, and hears nothing until then." = "Quorum hỏi trước khi ghi cuộc gọi; chưa đồng ý thì không nghe gì.";
 "Quorum asks each time." = "Lần nào Quorum cũng hỏi trước.";
-"Quorum can notice a call and offer to record it. It hears nothing before you say so." = "Quorum nhận ra khi bạn vào cuộc gọi và hỏi có ghi không. Trước khi bạn đồng ý, Quorum không nghe gì.";
 "Quorum can record %@" = "Quorum có thể ghi %@";
 "Quorum forgot the sign-in, but Notion was not told. Remove Quorum under Connections in Notion’s settings." = "Quorum đã quên lần đăng nhập, nhưng chưa báo được cho Notion. Hãy gỡ Quorum trong mục Connections ở phần cài đặt của Notion.";
 "Quorum has no access to the microphone" = "Quorum chưa được dùng micrô";
 "Quorum has no access to the microphone. Open System Settings → Privacy & Security → Microphone and turn Quorum on." = "Quorum chưa được dùng micrô. Mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micrô rồi bật Quorum.";
 "Quorum is missing its speech detector. Install Quorum again." = "Quorum bị thiếu mô hình phát hiện lời nói. Hãy cài lại Quorum.";
 "Quorum is recording" = "Quorum đang ghi";
-"Quorum learns your names and terms and how they are misheard, and writes them right in every transcript." = "Quorum ghi nhớ tên riêng, thuật ngữ của bạn cùng những chỗ hay nghe nhầm, rồi viết đúng trong mọi bản chép lời.";
 "Quorum may not use Notes. Turn it on in System Settings → Privacy & Security → Automation." = "Quorum chưa được phép dùng Ghi chú. Bật trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Tự động hóa.";
 "Quorum may not use Reminders. Turn it on in System Settings → Privacy & Security → Reminders." = "Quorum chưa được phép dùng Lời nhắc. Bật trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Lời nhắc.";
 "Quorum names this person by itself in other meetings." = "Quorum sẽ tự ghi tên người này ở các cuộc họp khác.";
-"Quorum needs its models once. After that it works without the internet, and nothing of your meetings leaves this Mac." = "Quorum chỉ cần tải mô hình một lần. Sau đó ứng dụng chạy không cần mạng và không có gì của cuộc họp rời khỏi máy này.";
 "Quorum turns speech into text with a model on this Mac. It is downloaded once." = "Quorum chép lời bằng một mô hình chạy trên máy này. Chỉ cần tải một lần.";
 "Quorum was closed while it recorded. The recording is kept up to %@." = "Quorum bị đóng khi đang ghi. Bản ghi âm được giữ đến %@.";
 "Quote" = "Trích dẫn";
@@ -573,7 +546,6 @@
 "Recording failed: %@" = "Không ghi được: %@";
 "Recording saved" = "Đã lưu bản ghi âm";
 "Recording started" = "Đã bắt đầu ghi";
-"Recording starts five seconds after you join, and you can cancel." = "Quorum bắt đầu ghi âm 5 giây sau khi bạn vào họp, có thể hủy.";
 "Recording starts now" = "Sắp bắt đầu ghi";
 "Recording stopped" = "Đã dừng ghi";
 "Recording" = "Đang ghi";
@@ -617,7 +589,6 @@
 "Saved in Keychain" = "Đã lưu trong Chuỗi khóa";
 "Saved, %@" = "Đã lưu %@";
 "Say a few words" = "Hãy nói vài câu";
-"Say a few words." = "Nói vài câu.";
 "Search names and what was said" = "Tìm theo tên và lời đã nói";
 "Search pages and databases" = "Tìm trang và database";
 "Search" = "Tìm";
@@ -632,7 +603,6 @@
 "Send" = "Gửi";
 "Sending to %@" = "Đang gửi tới %@";
 "Sends by itself" = "Tự gửi";
-"Sends every transcript to %@ without asking again. Waits while you are in a call." = "Gửi mọi bản chép lời tới %@ mà không hỏi lại. Tạm chờ nếu bạn đang trong cuộc gọi.";
 "Sends every transcript to %@ without asking again." = "Gửi mọi bản chép lời tới %@ mà không hỏi lại.";
 "Sends when you ask" = "Gửi khi bạn bấm";
 "Sent as a form with the fields payload and file." = "Gửi dạng form với hai trường payload và file.";
@@ -664,7 +634,6 @@
 "Show panel" = "Hiện khung ghi";
 "Shown above the minutes, where one click changes it for that meeting." = "Hiện phía trên biên bản, bấm một lần để đổi cho cuộc họp đó.";
 "Shown" = "Đang hiện";
-"Shows the words while they are said. A light model (%@) listens along on this Mac and steps back when the Mac is busy, hot or saving its battery." = "Hiện lời nói ngay khi đang họp. Một mô hình nhẹ (%@) nghe cùng trên máy này và tự tạm dừng khi máy bận, nóng hoặc đang tiết kiệm pin.";
 "Shows the words while they are said. The recording goes on either way." = "Hiện lời nói ngay trong lúc họp. Bật hay tắt thì việc ghi âm vẫn tiếp tục.";
 "Side by side, without the names of the AIs until you choose" = "Đặt cạnh nhau, giấu tên AI cho tới khi bạn chọn";
 "Sign in with Notion" = "Đăng nhập bằng Notion";
@@ -685,7 +654,6 @@
 "Speaker names in web calls" = "Tên người nói trong cuộc gọi trên trình duyệt";
 "Speaker's name" = "Tên người nói";
 "Speech becomes text on this Mac; only the text goes to the service you choose." = "Lời nói được chép ngay trên máy; chỉ phần chữ được gửi tới dịch vụ bạn chọn.";
-"Speech still becomes text on this Mac. Only the text goes to the service you choose, each time minutes are written." = "Lời nói vẫn được chép thành chữ trên máy này. Chỉ phần chữ được gửi tới dịch vụ bạn chọn, mỗi lần viết biên bản.";
 "Speech to text on this Mac" = "Chép lời trên máy này";
 "Speech to text online" = "Chép lời qua mạng";
 "Speech to text, speakers told apart" = "Chép lời và tách người nói";
@@ -761,7 +729,6 @@
 "The full version, for Macs with 24 GB or more. No more accurate than Balanced in our tests." = "Bản đầy đủ, dành cho máy có từ 24 GB bộ nhớ. Qua thử nghiệm, bản này không chính xác hơn bản Cân bằng.";
 "The joined recording could not be checked. The recordings are as they were." = "Không kiểm tra được bản ghi đã gộp. Các bản ghi vẫn như cũ.";
 "The joined recording could not be put in place: %@" = "Không lưu được bản ghi đã gộp: %@";
-"The live transcript is off. Everything is recorded, and transcribed after the meeting." = "Phụ đề trực tiếp đang tắt. Mọi thứ vẫn được ghi âm và chép lời sau cuộc họp.";
 "The live transcript stopped, the recording goes on: %@" = "Phụ đề trực tiếp đã dừng, việc ghi âm vẫn tiếp tục: %@";
 "The meeting could not be deleted: %@" = "Không xóa được cuộc họp: %@";
 "The meeting could not be saved: %@" = "Không lưu được cuộc họp: %@";
@@ -802,7 +769,6 @@
 "The transcript, to write minutes" = "Bản chép lời, để viết biên bản";
 "The type and the address are in the documentation of the service. Most speak the first type." = "Xem loại API và địa chỉ trong tài liệu của dịch vụ. Phần lớn dùng loại đầu tiên.";
 "The voices could not be saved: %@" = "Không lưu được giọng nói: %@";
-"The words appear here as they are said." = "Lời nói sẽ hiện ở đây ngay khi có người nói.";
 "Their voice is kept as “%@”, and older meetings get that name too." = "Giọng được gộp dưới tên “%@”, các cuộc họp cũ cũng đổi theo tên này.";
 "There is no filter “%@”." = "Không có bộ lọc “%@”.";
 "There is no placeholder {{%@}}." = "Không có biến {{%@}}.";
@@ -841,13 +807,11 @@
 "Trial key: 1,000 requests a month" = "Khóa dùng thử: 1.000 yêu cầu mỗi tháng";
 "Try again" = "Thử lại";
 "Try it as" = "Thử với sự kiện";
-"Try to keep it out of shared screens" = "Hạn chế hiện khung ghi khi chia sẻ màn hình";
 "Try to keep the panel out of shared screens" = "Cố giấu thẻ nổi khi chia sẻ màn hình";
 "trying again at %@" = "sẽ thử lại lúc %@";
 "Turn into" = "Chuyển thành";
 "Turn Quorum on under Microphone, then check again." = "Bật Quorum trong mục Micrô rồi thử lại.";
 "Turn Quorum on under System Audio Recording, then play again." = "Bật Quorum trong mục Ghi âm thanh hệ thống, rồi phát lại.";
-"Turn Quorum on under System Audio Recording, then play the test sound again." = "Bật Quorum trong mục Ghi âm thanh hệ thống, rồi phát lại âm thanh thử.";
 "Two voices that are one person become one speaker." = "Hai giọng của cùng một người được gộp thành một người nói.";
 "Type of API" = "Loại API";
 "Type what matters. The AI gives your notes priority in the minutes." = "Gõ điều cần nhớ. AI ưu tiên đưa ghi chú của bạn vào biên bản.";
@@ -860,7 +824,6 @@
 "Uses the transcript in use when none is chosen above." = "Nếu không chọn AI chép lời nào ở trên, Quorum dùng bản chép lời hiện tại.";
 "Value" = "Giá trị";
 "Version %@" = "Bản %@";
-"Versions" = "Các bản";
 "Voices stay on this Mac. Ask people before you remember theirs." = "Giọng chỉ lưu trên máy này. Hãy hỏi ý kiến trước khi nhớ giọng ai.";
 "Voices" = "Giọng nói";
 "Waiting to be named" = "Chờ xác nhận tên";
@@ -875,7 +838,6 @@
 "When a call starts" = "Khi có cuộc gọi";
 "When a recording ends" = "Khi ghi xong";
 "When a transcript is ready" = "Khi có bản chép lời";
-"When hidden, show" = "Khi ẩn, chỉ hiện";
 "When the floating panel is hidden, show" = "Khi ẩn thẻ nổi, hiện";
 "When the Mac is plugged in" = "Khi máy cắm sạc";
 "When the minutes are ready" = "Khi có biên bản";
@@ -889,9 +851,7 @@
 "With %@ on this Mac" = "Bằng %@, ngay trên máy này";
 "With %@" = "Bằng %@";
 "With everything chosen under “What to send”." = "Kèm mọi phần đã chọn ở “Nội dung gửi”.";
-"With the title, time and notes. There is no transcript yet." = "Kèm tên, thời gian và ghi chú. Lúc này chưa có bản chép lời.";
 "With the title, time and notes; no transcript yet." = "Kèm tên, thời gian và ghi chú; chưa có bản chép lời.";
-"With the transcript, before the minutes are written." = "Kèm bản chép lời, trước khi viết biên bản.";
 "Without asking you. Each one stands in this list, and one you delete does not come back." = "Không hỏi lại bạn. Từ nào cũng nằm trong danh sách này, và từ bạn đã xóa sẽ không quay lại.";
 "Words appear here when somebody speaks." = "Lời nói sẽ hiện ở đây khi có người nói.";
 "Works in Chrome, Dia, Arc, Edge and Brave." = "Dùng được với Chrome, Dia, Arc, Edge và Brave.";
@@ -912,7 +872,6 @@
 "Yes" = "Đúng";
 "Yesterday" = "Hôm qua";
 "You are in a call" = "Bạn đang trong cuộc họp";
-"You can also start any time with %@, also for a meeting in a room. Ask the others before you record them." = "Bạn cũng có thể bấm %@ bất cứ lúc nào, kể cả khi họp trong phòng. Hãy hỏi ý kiến mọi người trước khi ghi.";
 "You can go on or close this window; the download continues." = "Bạn cứ tiếp tục hoặc đóng cửa sổ này, việc tải vẫn chạy.";
 "You corrected it." = "Bạn đã sửa từ này.";
 "You" = "Bạn";
