@@ -5,7 +5,8 @@
 
     /// `QUORUM_EDITOR=<file>` puts the editor of the minutes in a window, types into it and presses its keys through the responder
     /// chain, compares the blocks that come out, writes what it found to the file, and quits. It uses a pasteboard of its own and
-    /// leaves the user's alone.
+    /// leaves the user's alone. With `QUORUM_BEHIND=1` its window stays behind every other. Beside the report it puts pictures of the
+    /// page, light and dark.
     @MainActor
     enum EditorTour {
         @Observable
@@ -34,7 +35,12 @@
             let window = NSWindow(contentRect: .init(x: 120, y: 120, width: 760, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: Stage(paper: paper, editor: editor).frame(width: 760, height: 700))
-            window.orderFrontRegardless()
+            if ProcessInfo.processInfo.environment["QUORUM_BEHIND"] == nil {
+                window.orderFrontRegardless()
+            } else {
+                NSApp.windows.forEach { $0.orderBack(nil) }
+                window.orderBack(nil)
+            }
             let board = NSPasteboard(name: .init("vn.io.kyng.quorum.tour"))
             var log: [String] = [], failures = 0
 
@@ -94,6 +100,9 @@
                     try? "FAIL no editor view".write(to: report, atomically: true, encoding: .utf8)
                     exit(1)
                 }
+                editor.pasteboard = board
+                var menu: NSMenu?
+                view.takeMenu = { menu = $0 }
                 window.makeFirstResponder(view)
                 await check("empty", "")
 
@@ -159,7 +168,7 @@
 
                 view.setSelectedRange(NSRange(location: (view.string as NSString).length - 1, length: 0))
                 await type("/quo")
-                expect("'/' opens the menu and typing narrows it", editor.slash?.choices == [.quote], "\(String(describing: editor.slash))")
+                expect("'/' opens the menu and typing narrows it", editor.slash?.items == [.init(choice: .quote, turns: false)], "\(String(describing: editor.slash))")
                 await enter()
                 await type("said")
                 await check("'/' turns the line into a quote", "heading(Plan) paragraph(Hello world) bullet(one) bullet>1(two) task✓(second) task(do it) table(a,b,;e,,) quote(said)")
@@ -224,6 +233,7 @@
                 // Copy everything, and paste it into an empty document.
                 let before = editor.document
                 view.selectAll(nil)
+                view.selectAll(nil)
                 _ = view.writeSelection(to: board, types: DocumentController.copyTypes)
                 expect("copy offers every form", DocumentController.copyTypes.allSatisfy { board.data(forType: $0) != nil }, "\(board.types ?? [])")
                 await backspace()
@@ -256,6 +266,7 @@
                 // The other keys for styles, on the last line.
                 view.undoManager?.removeAllActions()
                 view.selectAll(nil)
+                view.selectAll(nil)
                 await backspace()
                 await type("word")
                 for (code, key, flags, wanted) in [(UInt16(17), "T", NSEvent.ModifierFlags.shift, "title"), (38, "J", .shift, "subheading"), (11, "B", .shift, "paragraph"),
@@ -265,7 +276,8 @@
                 }
                 await enter()
                 await type("below")
-                editor.duplicate(unit: 0)
+                view.setSelectedRange(NSRange(location: 0, length: 0))
+                editor.duplicate()
                 await check("duplicate", "paragraph(word) paragraph(word) paragraph(below)")
                 editor.delete(unit: 1)
                 await check("delete a block", "paragraph(word) paragraph(below)")
@@ -279,13 +291,13 @@
                     NSEvent.mouseEvent(with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)!
                 }
-                if let circle = view.point(check: true, line: 2) {
+                if let circle = view.point(.check, line: 2) {
                     view.mouseDown(with: mouse(.leftMouseDown, circle))
                     await check("a click on the circle ticks", "paragraph(word) paragraph(below) task✓(ticked)")
                 } else {
                     expect("circle found", false)
                 }
-                if let handle = view.point(check: false, line: 2), let first = editor.lines.first {
+                if let handle = view.point(.handle, line: 2), let first = editor.lines.first {
                     let top = view.lineRect(first).minY
                     NSApp.postEvent(mouse(.leftMouseDragged, CGPoint(x: handle.x, y: top)), atStart: false)
                     NSApp.postEvent(mouse(.leftMouseUp, CGPoint(x: handle.x, y: top)), atStart: false)
@@ -300,10 +312,208 @@
                 await pause(300)
                 expect("⌥⌘F opens the find bar", view.enclosingScrollView?.isFindBarVisible == true)
 
+                // Notion's ways, on an empty page.
+                @MainActor func clear() async {
+                    window.makeFirstResponder(view)
+                    editor.pickAll()
+                    await backspace()
+                    view.undoManager?.removeAllActions()
+                }
+                @MainActor func arrow(_ down: Bool, _ modifiers: NSEvent.ModifierFlags = []) async {
+                    await press(down ? 125 : 126, String(UnicodeScalar(down ? NSDownArrowFunctionKey : NSUpArrowFunctionKey)!), modifiers.union([.numericPad, .function]))
+                }
+                @MainActor func escape() async { await press(53, "\u{1b}") }
+                @MainActor func runs(_ i: Int) -> [RichText.Run] { editor.document.indices.contains(i) ? editor.document[i].text.runs : [] }
+
+                await clear()
+                for (typed, kind) in [("# ", "title"), ("## ", "heading"), ("### ", "subheading"), ("+ ", "bullet"), ("\" ", "quote"), ("1. ", "numbered")] {
+                    await type(typed + "a")
+                    await check("'\(typed)' makes \(kind)", "\(kind)(a)")
+                    await clear()
+                }
+                await type("a")
+                for (code, kind) in [(UInt16(18), "title"), (19, "heading"), (20, "subheading"), (21, "task"), (23, "bullet"), (22, "numbered"), (29, "paragraph")] {
+                    await press(code, "", [.command, .option])
+                    await check("⌥⌘ digit makes \(kind)", "\(kind)(a)")
+                }
+
+                for (typed, style) in [("**b**", RichText.Style.bold), ("*b*", .italic), ("_b_", .italic), ("~~b~~", .strikethrough), ("`b`", .code), ("==b==", .highlight)] {
+                    await clear()
+                    await type("a " + typed)
+                    await pause(80)
+                    expect("\(typed) while typing", runs(0) == [.init("a "), .init("b", style)], "\(runs(0))")
+                    view.undoManager?.undo()
+                    await check("undo gives back \(typed)", "paragraph(a \(typed))")
+                }
+                await clear()
+                await type("[t](example.com)")
+                await pause(80)
+                expect("a Markdown link", runs(0) == [.init("t", link: "https://example.com")], "\(runs(0))")
+                await clear()
+                await type("x")
+                await press(14, "e", .command)
+                view.setSelectedRange(NSRange(location: 0, length: 1))
+                await press(14, "e", .command)
+                expect("⌘E makes code", runs(0) == [.init("x", .code)], "\(runs(0))")
+
+                await clear()
+                await type("see https://example.com now")
+                await pause(80)
+                expect("a typed address becomes a link", runs(0).map(\.link) == [nil, "https://example.com", nil], "\(runs(0))")
+                let link = view.rect(of: (view.string as NSString).range(of: "example"))
+                view.hover(CGPoint(x: link.midX, y: link.midY))
+                await pause(150)
+                expect("the card waits", editor.linkCard == nil)
+                await pause(450)
+                expect("the card shows", editor.linkCard?.address == "https://example.com", "\(String(describing: editor.linkCard))")
+                if let card = editor.linkCard {
+                    view.hover(CGPoint(x: card.frame.midX, y: card.frame.midY))
+                    await pause(500)
+                    expect("the card stays under the pointer", editor.linkCard != nil)
+                    editor.copyLink()
+                    expect("copy of the address", board.string(forType: .string) == "https://example.com")
+                }
+                caret(after: "exam")
+                await press(40, "k", .command)
+                expect("⌘K prefills the address", editor.linkField?.address == "https://example.com", "\(String(describing: editor.linkField))")
+                editor.commitLink("")
+                expect("an empty address unlinks", runs(0).allSatisfy { $0.link == nil }, "\(runs(0))")
+                window.makeFirstResponder(view)
+                select("now")
+                board.clearContents()
+                board.setString("https://example.org", forType: .string)
+                await press(9, "v", .command)
+                view.paste(nil)
+                expect("an address pasted over words links them", runs(0).last?.link == "https://example.org" && runs(0).last?.text == "now", "\(runs(0))")
+
+                await clear()
+                for text in ["one", "two", "three"] {
+                    await type(text)
+                    if text != "three" { await enter() }
+                }
+                let three = "paragraph(one) paragraph(two) paragraph(three)"
+                await pause(100)
+                let height = editor.height
+                await escape()
+                expect("Esc chooses the block", editor.chosen == 2...2, "\(String(describing: editor.chosen))")
+                await arrow(false)
+                await arrow(false, .shift)
+                expect("arrows move and extend", editor.chosen == 0...1, "\(String(describing: editor.chosen))")
+                view.hover(CGPoint(x: view.bounds.midX, y: view.lineRect(editor.lines[0]).midY))
+                await pause(200)
+                expect("choosing and hovering move nothing", editor.height == height && show(editor.document) == three, "\(height) → \(editor.height)")
+                await arrow(true, [.command, .shift])
+                await check("⌘⇧↓ moves the chosen blocks", "paragraph(three) paragraph(one) paragraph(two)")
+                await arrow(false, [.command, .control])
+                await check("⌃⌘↑ moves them back", three)
+                await press(8, "c", .command)
+                await press(2, "d", .command)
+                await check("⌘D duplicates them", "paragraph(one) paragraph(two) paragraph(one) paragraph(two) paragraph(three)")
+                await backspace()
+                await check("delete removes them", three)
+                editor.pick(2)
+                await press(9, "v", .command)
+                await check("⌘V puts copied blocks after", three + " paragraph(one) paragraph(two)")
+                await press(7, "x", .command)
+                await check("⌘X takes them", three)
+                editor.pick(0)
+                await enter()
+                await type("!")
+                await check("return goes back to the end of the block", "paragraph(one!) paragraph(two) paragraph(three)")
+                await press(0, "a", .command)
+                expect("⌘A takes the words", view.selectedRange() == NSRange(location: 0, length: 4) && editor.picked == nil, "\(view.selectedRange())")
+                await press(0, "a", .command)
+                expect("⌘A again takes all blocks", editor.chosen == 0...2, "\(String(describing: editor.chosen))")
+                editor.unpick()
+
+                select("two")
+                await pause(80)
+                let bar = editor.bar
+                expect("the bar shows over the selection", bar != nil)
+                await press(124, String(UnicodeScalar(NSRightArrowFunctionKey)!), [.shift, .numericPad, .function])
+                await press(124, String(UnicodeScalar(NSRightArrowFunctionKey)!), [.shift, .numericPad, .function])
+                expect("the bar stays while the selection grows", editor.bar == bar, "\(String(describing: bar)) → \(String(describing: editor.bar))")
+
+                caret(after: "three")
+                await enter()
+                if let plus = view.point(.plus, line: 0) {
+                    view.mouseDown(with: mouse(.leftMouseDown, plus))
+                    await pause(80)
+                    expect("'+' opens the menu under the block", editor.slash != nil && editor.lines[1].words.length == 1, "\(show(editor.document))")
+                    await escape()
+                    await check("Esc takes the '/' of '+' away", "paragraph(one!) paragraph() paragraph(two) paragraph(three)")
+                } else {
+                    expect("'+' found", false)
+                }
+                if let handle = view.point(.handle, line: 0) {
+                    NSApp.postEvent(mouse(.leftMouseUp, handle), atStart: false)
+                    view.mouseDown(with: mouse(.leftMouseDown, handle))
+                    let titles = menu?.items.map(\.title) ?? []
+                    expect("the handle chooses the block and opens its menu", editor.chosen == 0...0 && [tr("Turn into"), tr("Duplicate"), tr("Move up"), tr("Move down"), tr("Delete")].allSatisfy(titles.contains), "\(titles)")
+                } else {
+                    expect("handle found", false)
+                }
+                editor.unpick()
+                caret(after: "three")
+                await type(" /head")
+                expect("'/' after words offers to turn the line", editor.slash?.turns.map(\.choice) == [.heading, .subheading], "\(String(describing: editor.slash))")
+                if let turn = editor.slash?.turns.first { editor.choose(turn) }
+                await check("turn into from '/'", "paragraph(one!) paragraph() paragraph(two) heading(three )")
+
+                // Pictures of a whole page.
+                editor.flush()
+                await clear()
+                editor.flush()
+                await pause(200)
+                paper.minutes = EditorSamples.run().minutes
+                await pause(600)
+                let done = NSMenuItem()
+                done.tag = NSTextFinder.Action.hideFindInterface.rawValue
+                view.performTextFinderAction(done)
+                let folder = report.deletingLastPathComponent()
+                for (look, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                    window.appearance = NSAppearance(named: appearance)
+                    @MainActor func take(_ name: String) async {
+                        await pause(500)
+                        Snapshots.picture(of: window, folder.appending(path: "\(name)-\(look).png"))
+                    }
+                    @MainActor func reset() async {
+                        editor.closeSlash()
+                        editor.unpick()
+                        editor.hideLinkCard()
+                        view.hover(nil)
+                        window.makeFirstResponder(view)
+                        view.setSelectedRange(NSRange(location: 0, length: 0))
+                        view.scroll(.zero)
+                    }
+                    await reset()
+                    await take("page")
+                    view.hover(CGPoint(x: view.bounds.midX, y: view.lineRect(editor.lines[1]).midY))
+                    await take("gutter")
+                    await reset()
+                    editor.pick(3, 4)
+                    await take("picked")
+                    await reset()
+                    editor.selectSample()
+                    await take("selection-bar")
+                    await reset()
+                    let range = (view.string as NSString).range(of: "release guide")
+                    if range.location != NSNotFound {
+                        view.scrollRangeToVisible(range)
+                        editor.showLinkCard(range)
+                        await take("link-card")
+                    }
+                    await reset()
+                    editor.openSlash()
+                    await take("slash")
+                    editor.closeSlash()
+                    view.undoManager?.undo()
+                    await pause(100)
+                }
+
                 log.append(failures == 0 ? "all ok" : "\(failures) failed")
                 try? log.joined(separator: "\n").write(to: report, atomically: true, encoding: .utf8)
                 board.releaseGlobally()
-                Snapshots.picture(of: window, report.deletingPathExtension().appendingPathExtension("png"))
                 exit(failures == 0 ? 0 : 1)
             }
         }

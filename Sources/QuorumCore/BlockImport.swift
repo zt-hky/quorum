@@ -96,6 +96,12 @@ extension Minutes.Block {
                 rest = rest.dropFirst(2)
                 continue
             }
+            if c == "`", let end = rest.dropFirst().firstIndex(of: "`"), end > rest.index(after: rest.startIndex) {
+                flush()
+                out.append(.init(String(rest[rest.index(after: rest.startIndex)..<end]), style.union(.code), link: link))
+                rest = rest[rest.index(after: end)...]
+                continue
+            }
             if c == "[", link == nil, let m = rest.firstMatch(of: #/^\[([^\]]*)\]\(([^)\s]+)\)/#) {
                 flush()
                 out.append(inline(String(m.1), style, link: String(m.2)))
@@ -210,6 +216,10 @@ private struct HTMLReader {
             children(context)
         case "s", "strike", "del":
             context.style.insert(.strikethrough)
+            children(context)
+        case "code", "kbd", "samp", "tt":
+            // A block of preformatted text is not words set as code.
+            if !context.preformatted { context.style.insert(.code) }
             children(context)
         case "mark":
             context.style.insert(.highlight)

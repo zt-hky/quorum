@@ -121,6 +121,7 @@
 "Back 5 seconds" = "Tua lại 5 giây";
 "Back to now" = "Về đoạn đang phát";
 "Balanced" = "Cân bằng";
+"Basic" = "Cơ bản";
 "Being prepared for this Mac…" = "Đang chuẩn bị cho máy này…";
 "Best" = "Tốt nhất";
 "Body" = "Nội dung";
@@ -154,6 +155,7 @@
 "Clear" = "Xóa danh sách";
 "Click a word to hear that moment again." = "Bấm vào một từ để nghe lại đúng đoạn đó.";
 "Click for notes and the live transcript" = "Bấm để ghi chú và xem phụ đề trực tiếp";
+"Click to add below, ⌥-click to add above" = "Bấm để thêm bên dưới, ⌥-bấm để thêm bên trên";
 "Click to edit" = "Bấm để sửa";
 "Click, then press the new keys" = "Bấm rồi nhấn tổ hợp phím mới";
 "Close" = "Đóng";
@@ -168,6 +170,7 @@
 "Continues “%@”" = "Ghi tiếp “%@”";
 "Copied" = "Đã sao chép";
 "Copied. Put your secrets in place of the names in angle brackets." = "Đã sao chép. Hãy điền mã bí mật vào chỗ các tên trong dấu ngoặc nhọn.";
+"Copy" = "Sao chép";
 "Copy a line asking for consent" = "Sao chép câu xin phép ghi âm";
 "Copy as curl" = "Sao chép thành lệnh curl";
 "Copy diagnosis" = "Sao chép chẩn đoán";
@@ -205,6 +208,7 @@
 "Downloading the models" = "Đang tải mô hình";
 "Downloading the models, about %@ left" = "Đang tải mô hình, còn khoảng %@";
 "draft" = "bản nháp";
+"Drag to move, click for more" = "Kéo để di chuyển, bấm để xem thêm";
 "Due" = "Hạn";
 "due %@" = "hạn %@";
 "Duplicate" = "Nhân đôi";
@@ -282,6 +286,7 @@
 "In this order, %@ in total. The originals move to the Trash." = "Gộp theo thứ tự này, tổng cộng %@. Các bản gốc sẽ được chuyển vào Thùng rác.";
 "In use" = "Đang dùng";
 "Include the transcript" = "Kèm bản chép lời";
+"Inline code" = "Mã trong dòng";
 "Insert placeholder" = "Chèn biến";
 "Inspector" = "Khung thông tin";
 "Interview" = "Phỏng vấn";
@@ -560,6 +565,7 @@
 "Reminders has no account to make a list in." = "Lời nhắc chưa có tài khoản nào để tạo danh sách.";
 "Reminders list" = "Danh sách trong Lời nhắc";
 "Remove %@" = "Bỏ %@";
+"Remove link" = "Gỡ liên kết";
 "Remove this AI" = "Xóa AI này";
 "Remove this output" = "Xóa nơi gửi này";
 "Remove this service" = "Xóa dịch vụ này";
@@ -697,6 +703,7 @@
 "Test with a made-up meeting" = "Thử với một cuộc họp mẫu";
 "Test with a second of silence" = "Thử với một giây im lặng";
 "Testing is nearly done." = "Sắp kiểm thử xong.";
+"Text" = "Văn bản";
 "Text style" = "Kiểu chữ";
 "The address now points to %@. Enter the secrets of this output again." = "Địa chỉ giờ trỏ tới %@. Hãy nhập lại các mã bí mật của nơi gửi này.";
 "The address of the request is not valid." = "Địa chỉ của yêu cầu không hợp lệ.";

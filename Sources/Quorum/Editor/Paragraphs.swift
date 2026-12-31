@@ -154,10 +154,17 @@ func paragraphs(_ blocks: [Minutes.Block]) -> NSMutableAttributedString {
 
 /// The colours of Theme for drawing with AppKit.
 enum Pen {
-    static let mine = NSColor(Ink.mine), theirs = NSColor(Ink.theirs), done = NSColor(Ink.done), quiet = NSColor(Ink.quiet),
-               warning = NSColor(Ink.warning), fill = NSColor(Ink.fill)
-    static let hairline = NSColor.labelColor.withAlphaComponent(0.09)
-    static let wash = NSColor.labelColor.withAlphaComponent(0.055)
+    static let quiet = NSColor(Ink.quiet), warning = NSColor(Ink.warning), fill = NSColor(Ink.fill)
+    static let hairline = ink(0.09), wash = ink(0.04)
+    /// Behind what is chosen, behind selected words and behind what the pointer is on.
+    static let chosen = ink(0.08), selection = ink(0.14), hover = ink(0.045)
+    /// A link is words like the others, a little quieter, on a grey line.
+    static let link = ink(0.72), underline = ink(0.3)
+
+    /// Black on light and white on dark, this strong; the alpha of a system colour would keep the look it was made in.
+    private static func ink(_ alpha: CGFloat) -> NSColor {
+        NSColor(name: nil) { ($0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.white : .black).withAlphaComponent(alpha) }
+    }
 }
 
 /// The type of the document. Text styles, so that it follows the text size set in macOS.
@@ -166,19 +173,22 @@ enum Fonts {
         NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize, weight: weight)
     }
 
-    static var reading: NSFont { font(.title3) }
-    static var lead: NSFont { font(.title2) }
+    static var reading: NSFont { font(.body) }
+    static var lead: NSFont { font(.title3) }
+    /// The owner, the day and the time beside a line.
+    static var beside: NSFont { .monospacedDigitSystemFont(ofSize: font(.subheadline).pointSize, weight: .regular) }
 }
 
 /// Where things stand, measured from the left edge of the text.
 enum Measure {
-    static let listStep: CGFloat = 28
-    /// The room for a section's symbol before its heading.
-    static let symbol: CGFloat = 36
-    static let card: CGFloat = 20
+    static let listStep: CGFloat = 24
     /// The room for a time at the right.
-    static let time: CGFloat = 76
-    static let cellPadding: CGFloat = 10
+    static let time: CGFloat = 52
+    static let cellPadding: CGFloat = 8
+    /// How wide the words beside a line are with the room around them.
+    static func beside(_ text: String) -> CGFloat { min(ceil((text as NSString).size(withAttributes: [.font: Fonts.beside]).width) + 12, 180) }
+    /// The room a task keeps at the right for its owner and its day, so that nothing moves when they are offered.
+    static func who(_ block: Minutes.Block) -> (owner: CGFloat, due: CGFloat) { (beside(block.owner ?? tr("Owner")), beside(block.due ?? tr("Date"))) }
 }
 
 /// What the look of a paragraph depends on besides its own block.
@@ -195,13 +205,14 @@ struct Setting: Equatable {
 func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: String?) -> [NSAttributedString.Key: Any] {
     let block = box.block
     let p = NSMutableParagraphStyle()
-    p.lineSpacing = 3
+    p.lineSpacing = 3.5
     var font = Fonts.reading
     var color = NSColor.labelColor
     var strike = style.contains(.strikethrough)
 
     if let cell = box.cell {
         font = Fonts.font(.body, cell.row == 0 ? .semibold : .regular)
+        p.lineSpacing = 2
         if let table = setting.table {
             let text = NSTextTableBlock(table: table, startingRow: cell.row, rowSpan: 1, startingColumn: cell.column, columnSpan: 1)
             text.setWidth(Measure.cellPadding, type: .absoluteValueType, for: .padding)
@@ -210,55 +221,56 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
             text.verticalAlignment = .topAlignment
             p.textBlocks = [text]
         }
-        p.paragraphSpacing = 6
-        p.paragraphSpacingBefore = 6
+        p.paragraphSpacing = 4
+        p.paragraphSpacingBefore = 4
     } else {
         var indent: CGFloat = 0
         switch block.kind {
         case .title:
-            font = Fonts.font(.title1, .bold)
-            (p.paragraphSpacingBefore, p.paragraphSpacing) = (26, 12)
-        case .heading:
             font = Fonts.font(.title2, .bold)
-            (p.paragraphSpacingBefore, p.paragraphSpacing) = (34, 14)
-            if block.part != nil { indent = Measure.symbol }
+            (p.paragraphSpacingBefore, p.paragraphSpacing) = (22, 5)
+        case .heading:
+            font = Fonts.font(.title3, .bold)
+            (p.paragraphSpacingBefore, p.paragraphSpacing) = (20, 4)
         case .subheading:
-            font = Fonts.font(.title3, .semibold)
-            (p.paragraphSpacingBefore, p.paragraphSpacing) = (18, 8)
+            font = Fonts.font(.headline, .semibold)
+            (p.paragraphSpacingBefore, p.paragraphSpacing) = (14, 3)
         case .paragraph:
-            p.paragraphSpacing = 10
+            p.paragraphSpacing = 5
             indent = CGFloat(block.indent) * Measure.listStep
         case .bullet, .numbered:
-            p.paragraphSpacing = 8
+            p.paragraphSpacing = 3
             indent = CGFloat(block.indent + 1) * Measure.listStep
         case .task:
             indent = CGFloat(block.indent + 1) * Measure.listStep + 4
-            (p.paragraphSpacingBefore, p.paragraphSpacing) = (2, block.owner != nil || block.due != nil ? 42 : 14)
+            (p.paragraphSpacingBefore, p.paragraphSpacing) = (3, 9)
             if block.done {
                 color = Pen.quiet
                 strike = true
             }
         case .quote:
-            indent = 18
-            color = Pen.quiet
-            (p.paragraphSpacingBefore, p.paragraphSpacing) = (8, 12)
+            indent = 14
+            (p.paragraphSpacingBefore, p.paragraphSpacing) = (4, 7)
         case .divider:
-            p.minimumLineHeight = 24
-            p.paragraphSpacing = 4
+            p.minimumLineHeight = 18
+            p.paragraphSpacing = 3
         case .table: break
         }
-        if setting.afterTable { p.paragraphSpacingBefore = max(p.paragraphSpacingBefore, 18) }
+        if setting.afterTable { p.paragraphSpacingBefore = max(p.paragraphSpacingBefore, 12) }
         (p.headIndent, p.firstLineHeadIndent) = (indent, indent)
-        if block.t != nil { p.tailIndent = -Measure.time }
-        if setting.inSummary {
-            if block.kind == .paragraph { font = Fonts.lead; p.lineSpacing = 6 }
-            p.headIndent += Measure.card
-            p.firstLineHeadIndent += Measure.card
-            p.tailIndent -= Measure.card
-            if block.kind.isHeading { p.paragraphSpacingBefore = 20 }
+        var right: CGFloat = block.t == nil ? 0 : Measure.time
+        if block.kind == .task, block.owner != nil || block.due != nil {
+            let who = Measure.who(block)
+            right += who.owner + who.due + Space.m
+        }
+        p.tailIndent = -right
+        if setting.inSummary, block.kind == .paragraph {
+            font = Fonts.lead
+            p.lineSpacing = 4
         }
     }
 
+    if style.contains(.code) { font = .monospacedSystemFont(ofSize: font.pointSize * 0.9, weight: codeWeight(box)) }
     if style.contains(.bold) { font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
     if style.contains(.italic) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
     var out: [NSAttributedString.Key: Any] = [.block: box, .font: font, .foregroundColor: color, .paragraphStyle: p]
@@ -268,10 +280,16 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
         out[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
         out[.strikethroughColor] = color
     }
+    if style.contains(.code) { out[.backgroundColor] = Pen.chosen }
     if style.contains(.highlight) { out[.backgroundColor] = NSColor.systemYellow.withAlphaComponent(0.35) }
     if let link {
         out[.linkTarget] = link
         if let url = URL(string: link) { out[.link] = url }
     }
     return out
+}
+
+/// Code in a heading stays as heavy as the heading.
+private func codeWeight(_ box: BlockBox) -> NSFont.Weight {
+    box.block.kind.isHeading || box.cell?.row == 0 ? .semibold : .regular
 }

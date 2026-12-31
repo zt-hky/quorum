@@ -8,7 +8,8 @@ public struct RichText: Hashable, Sendable, ExpressibleByStringLiteral {
         public var rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
         public static let bold = Style(rawValue: 1), italic = Style(rawValue: 2), underline = Style(rawValue: 4),
-                          strikethrough = Style(rawValue: 8), highlight = Style(rawValue: 16)
+                          strikethrough = Style(rawValue: 8), highlight = Style(rawValue: 16),
+                          code = Style(rawValue: 32)
     }
 
     public struct Run: Hashable, Sendable {
