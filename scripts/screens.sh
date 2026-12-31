@@ -10,9 +10,16 @@ clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/retina.m 
 trap 'kill %1' EXIT
 sleep 6
 for language in en vi; do
-  cp -R "Tests/Demo/$language" "$work/demo-$language"
-  open -g -n -W dist/Quorum.app \
-    --env QUORUM_ROOT="$work/demo-$language" --env QUORUM_SNAPSHOT="$out/$language" \
-    --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($language)" -AppleShowScrollBars WhenScrolling
+  for part in main setup; do
+    cp -R "Tests/Demo/$language" "$work/demo-$language-$part"
+    open -g -n -W dist/Quorum.app \
+      --env QUORUM_ROOT="$work/demo-$language-$part" --env QUORUM_SNAPSHOT="$out/$language" --env QUORUM_SNAPSHOT_ONLY=$part \
+      --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($language)" -AppleShowScrollBars WhenScrolling
+  done
 done
-for language in en vi; do sips -g pixelWidth "$out/$language/minutes.png" | grep "pixelWidth: 2360"; done
+# `open` does not tell when the app crashed on the way.
+cp ~/Library/Logs/DiagnosticReports/Quorum-*.ips "$out" 2>/dev/null || true
+for language in en vi; do
+  sips -g pixelWidth "$out/$language/minutes.png" | grep "pixelWidth: 2360"
+  ls "$out/$language/settings-general.png"
+done
