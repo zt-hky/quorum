@@ -147,7 +147,6 @@
 "Choose to see which AI" = "Chọn để xem tên AI";
 "Choose two or more to compare them." = "Chọn hai AI trở lên để so sánh.";
 "Choose…" = "Chọn…";
-"chosen by the AI" = "AI tự chọn";
 "Chosen by you %@ times. " = "Bạn đã chọn %@ lần. ";
 "Chosen for this Mac (%@, %@ GB): the same as %@." = "Chọn theo máy này (%@, %@ GB): giống mức %@.";
 "Chosen once the key is saved" = "Tự chọn sau khi lưu khóa";
@@ -351,9 +350,6 @@
 "Minutes" = "Biên bản";
 "Minutes and transcript" = "Biên bản và bản chép lời";
 "Minutes are ready" = "Đã có biên bản";
-"Minutes by %@" = "Biên bản do %@ viết";
-"Minutes by %@ on this Mac" = "Biên bản do %@ viết, ngay trên máy này";
-"Minutes by %@, online" = "Biên bản do %@ viết, qua mạng";
 "Minutes go only where you add an output and switch it on. An API request or a shell command can also be called when a recording ends or a transcript is ready." = "Biên bản chỉ đi tới những nơi gửi bạn đã thêm và bật. Yêu cầu API và lệnh shell còn gọi được ngay khi ghi xong hoặc khi có bản chép lời.";
 "Minutes written" = "Đã viết biên bản";
 "Minutes written by" = "Biên bản do ai viết";
@@ -400,7 +396,7 @@
 "No meetings yet" = "Chưa có cuộc họp nào";
 "No microphone was found. Connect one and try again." = "Không tìm thấy micrô nào. Cắm micrô rồi thử lại.";
 "no minutes" = "chưa có biên bản";
-"no minutes yet" = "chưa có biên bản";
+"No minutes yet" = "Chưa có biên bản";
 "No sound from others" = "Chưa có tiếng người khác";
 "No sound from you" = "Chưa có tiếng bạn";
 "No speech model is ready. Download one in Settings." = "Chưa có mô hình chép lời nào sẵn sàng. Tải một mô hình trong Cài đặt.";
@@ -529,7 +525,6 @@
 "Quorum turns speech into text with a model on this Mac. It is downloaded once." = "Quorum chép lời bằng một mô hình chạy trên máy này. Chỉ cần tải một lần.";
 "Quorum was closed while it recorded. The recording is kept up to %@." = "Quorum bị đóng khi đang ghi. Bản ghi âm được giữ đến %@.";
 "Quote" = "Trích dẫn";
-"Read the transcript meanwhile" = "Đọc bản chép lời trong lúc chờ";
 "Read, then choose the best one. The AI names appear after you choose." = "Đọc rồi chọn bản tốt nhất. Tên AI hiện ra sau khi bạn chọn.";
 "Ready when you are" = "Sẵn sàng ghi";
 "Recognise people by their voice" = "Nhận ra người nói qua giọng";
@@ -704,7 +699,6 @@
 "Test with a second of silence" = "Thử với một giây im lặng";
 "Testing is nearly done." = "Sắp kiểm thử xong.";
 "Text" = "Văn bản";
-"Text style" = "Kiểu chữ";
 "The address now points to %@. Enter the secrets of this output again." = "Địa chỉ giờ trỏ tới %@. Hãy nhập lại các mã bí mật của nơi gửi này.";
 "The address of the request is not valid." = "Địa chỉ của yêu cầu không hợp lệ.";
 "The AI chooses" = "AI tự chọn";
@@ -739,7 +733,6 @@
 "The meeting could not be saved: %@" = "Không lưu được cuộc họp: %@";
 "The meetings with this voice are gone." = "Các cuộc họp có giọng này không còn nữa.";
 "The minutes and what you chose with them" = "Biên bản và những phần bạn chọn gửi kèm";
-"The minutes are being written." = "Đang viết biên bản.";
 "The minutes are written when the Mac is plugged in." = "Biên bản sẽ được viết khi máy cắm sạc.";
 "The minutes are written when the models are downloaded." = "Biên bản sẽ được viết khi tải xong mô hình.";
 "The minutes are written when your call is over." = "Biên bản sẽ được viết khi cuộc gọi của bạn kết thúc.";
@@ -765,7 +758,6 @@
 "The sound is added to the end of “%@”. The recording as it is now moves to the Trash." = "Âm thanh được thêm vào cuối “%@”. Bản ghi hiện tại sẽ được chuyển vào Thùng rác.";
 "The sound of this Mac does not arrive" = "Chưa thu được âm thanh của máy";
 "The suggested words could not be saved: %@" = "Không lưu được các từ gợi ý: %@";
-"The transcript appears here as soon as it is ready." = "Bản chép lời sẽ hiện ở đây ngay khi có.";
 "The transcript could not be made." = "Chưa chép lời được.";
 "The transcript could not be saved: %@" = "Không lưu được bản chép lời: %@";
 "The transcript goes to %@ each time minutes are written." = "Bản chép lời được gửi tới %@ mỗi lần viết biên bản.";
@@ -804,11 +796,7 @@
 "Too little clear speech here, or more than one person in it, to know this voice again." = "Ở đây có quá ít tiếng nói rõ, hoặc lẫn giọng nhiều người, nên lần sau chưa nhận ra được giọng này.";
 "Topics" = "Chủ đề";
 "Transcribe" = "Chép lời";
-"Transcribed" = "Đã chép lời";
 "Transcript" = "Bản chép lời";
-"Transcript by %@" = "Bản chép lời do %@ chép";
-"Transcript by %@ on this Mac" = "Bản chép lời do %@ chép, ngay trên máy này";
-"Transcript by %@, online" = "Bản chép lời do %@ chép, qua mạng";
 "Trial key: 1,000 requests a month" = "Khóa dùng thử: 1.000 yêu cầu mỗi tháng";
 "Try again" = "Thử lại";
 "Try it as" = "Thử với sự kiện";
@@ -870,6 +858,9 @@
 "Write, or type “/” for blocks" = "Viết ở đây hoặc gõ “/” để chèn";
 "Writes one JSON file per meeting to the outbox folder, for another machine to collect." = "Ghi mỗi cuộc họp thành một tệp JSON vào thư mục outbox để máy khác đến lấy.";
 "Writing the minutes" = "Viết biên bản";
+"Written by %@" = "%@ viết";
+"Written by %@ on this Mac" = "%@ viết trên máy này";
+"Written by %@, online" = "%@ viết qua mạng";
 "Yes" = "Đúng";
 "Yesterday" = "Hôm qua";
 "You" = "Bạn";

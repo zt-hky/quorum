@@ -260,6 +260,7 @@
                 await page("working", half)
                 await page("working-transcript", half, .init(page: .transcript))
                 await page("working-notes", half, .init(page: .notes))
+                await page("working-minutes", half, .init(page: .minutes))
                 model.pretend(recording: nil, job: nil)
                 // The same meeting after the writer failed: long Vietnamese name, a failure and its button.
                 half.problems = ["Ollama: " + tr("No connection to \("127.0.0.1"): \("Could not connect to the server.")")]

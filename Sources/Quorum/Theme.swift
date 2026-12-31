@@ -59,6 +59,8 @@ extension Font {
 
 /// Steps of space and of rounding; nothing in between.
 enum Space {
+    /// The width of a readable column of text.
+    static let column: CGFloat = 680
     static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 20, xxl: CGFloat = 28
 }
 
@@ -170,7 +172,7 @@ struct Flow: Layout {
 
 extension View {
     /// Column width of a readable document.
-    func page() -> some View { frame(maxWidth: 680, alignment: .leading).frame(maxWidth: .infinity) }
+    func page() -> some View { frame(maxWidth: Space.column, alignment: .leading).frame(maxWidth: .infinity) }
 
     /// White up to the edges of the window, like a page of Notes.
     func whitePage() -> some View { background { Color(nsColor: .textBackgroundColor).ignoresSafeArea().accessibilityHidden(true) } }

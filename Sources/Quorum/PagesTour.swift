@@ -82,6 +82,19 @@
                 }
                 let changed = difference(whole, Snapshots.image(of: window).image, x: 0..<1320, of: size)
                 check("closing and opening the inspector leaves the page as it was (\(percent(changed)) changed)", changed < 0.002)
+                // Narrow, the inspector is no column any more, and nothing goes to the overflow.
+                for width in [820, size.width] {
+                    window.setContentSize(.init(width: width, height: size.height))
+                    await pause(3)
+                    let bar = window.toolbar
+                    let shown = Set((bar?.visibleItems ?? []).map(ObjectIdentifier.init))
+                    let hidden = (bar?.items ?? []).filter { !shown.contains(ObjectIdentifier($0)) }.map(\.itemIdentifier.rawValue)
+                    check("at \(Int(width)) no button in the overflow \(hidden)", hidden.allSatisfy { $0.contains("Space") || $0.contains("Separator") })
+                    let page: TranscriptPane? = find(in: frame)
+                    check("at \(Int(width)) the page is \(Int(page?.bounds.width ?? 0)) points wide", (page?.bounds.width ?? 0) > 500)
+                    check("at \(Int(width)) the buttons are the same", (bar?.items.map(ObjectIdentifier.init) ?? []) == buttons)
+                    Snapshots.picture(of: window, report.deletingLastPathComponent().appending(path: "pages-\(Int(width)).png"))
+                }
                 lines.append("\(failures) failures")
                 try? lines.joined(separator: "\n").write(to: report, atomically: true, encoding: .utf8)
                 exit(failures == 0 ? 0 : 1)

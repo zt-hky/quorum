@@ -1,52 +1,69 @@
 import QuorumCore
 import SwiftUI
 
-/// The one line under the title: what happened to this meeting, what is going on, what failed and the one button that fixes it,
-/// and where the minutes went. `MeetingStatus` in the core chooses the words.
+/// What goes on with this meeting, what failed and the one button that fixes it, and where the minutes went. Nothing is there when
+/// there is nothing to say or to do. `MeetingStatus` in the core chooses the words.
 struct StatusLine: View {
     let status: MeetingStatus
     /// An AI is at it now.
     var isThinking = false
-    /// Left out where the page itself shows the button.
-    var showsAction = true
+    /// The page below has the button that starts the work, so it is not said twice.
+    var pageOffers = false
     let act: (MeetingStatus.Action) -> Void
 
-    var body: some View {
-        HStack(alignment: .top, spacing: Space.s) {
-            if status.tone == .working || status.tone == .problem { mark.frame(width: 18, height: 18).padding(.top, 3) }
-            VStack(alignment: .leading, spacing: Space.xs) {
-                // Each place carries its own mark, so the line can break between any two of them.
-                Flow(spacing: Space.l, lineSpacing: 2) {
-                    words.foregroundStyle(status.tone == .problem ? Ink.warning : status.tone == .working ? .primary : Ink.quiet)
-                        .fontWeight(status.tone == .problem ? .semibold : .regular)
-                        .contentTransition(.opacity).frame(minHeight: 24)
-                    ForEach(status.places) { PlaceLabel(place: $0).frame(minHeight: 24) }
-                }
-                if isThinking { ThinkingBar(fraction: status.fraction).frame(maxWidth: 320).padding(.bottom, Space.xs) }
-                if let detail = status.detail {
-                    Text(detail).font(.small).foregroundStyle(Ink.quiet).lineLimit(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if showsAction, let action = status.action {
-                Button(action.title) { act(action) }.buttonStyle(.bordered).fixedSize()
-                    .accessibilityHint(status.text)
-            }
-        }
-        .font(.detail)
-        .padding(.horizontal, status.tone == .problem ? Space.m : 0).padding(.vertical, status.tone == .problem ? Space.s : 0)
-        .background(Ink.warning.opacity(status.tone == .problem ? 0.1 : 0), in: .rect(cornerRadius: Radius.chip))
-        .animation(Motion.spring, value: status.tone)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(tr("Status"))
-        // The end of the work and a failure are said aloud; the steps in between would be chatter.
-        .onChange(of: status.tone) {
-            if status.tone == .done || status.tone == .problem { AccessibilityNotification.Announcement(status.text).post() }
+    private var words: String { pageOffers && status.isOnlyOffer ? "" : status.text }
+
+    private var action: MeetingStatus.Action? {
+        switch status.action {
+        case .writeMinutes, .tryAgain, .setUpSpeech, .setUpWriter: pageOffers ? nil : status.action
+        case .stop, .retry, nil: status.action
         }
     }
 
-    @ViewBuilder private var words: some View {
-        if isThinking { ThinkingText(text: status.text) } else { Text(status.text) }
+    var body: some View {
+        let words = words, action = action
+        // While work runs or after a failure the button stands at the far end; else it follows the words.
+        let atEnd = status.tone == .working || status.tone == .problem
+        if !words.isEmpty || status.detail != nil || !status.places.isEmpty || action != nil {
+            HStack(alignment: .top, spacing: Space.s) {
+                if atEnd { mark.frame(width: 18, height: 18).padding(.top, 3) }
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    if !words.isEmpty || !status.places.isEmpty || action != nil && !atEnd {
+                        // Each place carries its own mark, so the line can break between any two of them.
+                        Flow(spacing: Space.l, lineSpacing: 2) {
+                            if !words.isEmpty {
+                                said(words).foregroundStyle(status.tone == .problem ? Ink.warning : status.tone == .working ? .primary : Ink.quiet)
+                                    .fontWeight(status.tone == .problem ? .semibold : .regular)
+                                    .contentTransition(.opacity).frame(minHeight: 24)
+                            }
+                            ForEach(status.places) { PlaceLabel(place: $0).frame(minHeight: 24) }
+                            if !atEnd, let action { button(action) }
+                        }
+                    }
+                    if isThinking { ThinkingBar(fraction: status.fraction).frame(maxWidth: 320).padding(.bottom, Space.xs) }
+                    if let detail = status.detail {
+                        Text(detail).font(.small).foregroundStyle(Ink.quiet).lineLimit(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if atEnd, let action { button(action) }
+            }
+            .font(.detail)
+            .padding(.horizontal, status.tone == .problem ? Space.m : 0).padding(.vertical, status.tone == .problem ? Space.s : 0)
+            .background(Ink.warning.opacity(status.tone == .problem ? 0.1 : 0), in: .rect(cornerRadius: Radius.chip))
+            .animation(Motion.spring, value: status.tone)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(tr("Status"))
+        }
+    }
+
+    private func button(_ action: MeetingStatus.Action) -> some View {
+        Button(action.title) { act(action) }.buttonStyle(.bordered).fixedSize()
+            .accessibilityHint(status.text)
+    }
+
+    @ViewBuilder private func said(_ words: String) -> some View {
+        if isThinking { ThinkingText(text: words) } else { Text(words) }
     }
 
     @ViewBuilder private var mark: some View {
@@ -83,20 +100,12 @@ private struct PlaceLabel: View {
 
 extension AppModel {
     /// The facts of a meeting as the status line needs them. `since` is when the step that runs now began.
-    func status(of meeting: Meeting, transcript: Transcript?, run: MinutesRun?, since: Date? = nil) -> MeetingStatus {
+    func status(of meeting: Meeting, since: Date? = nil) -> MeetingStatus {
         var facts = MeetingStatus.Facts(meeting)
         if let job = jobs[meeting.id] {
             facts.stage = job.stage
             facts.fraction = job.fraction
             if let since, let fraction = job.fraction { facts.secondsLeft = MeetingStatus.secondsLeft(elapsed: -since.timeIntervalSinceNow, fraction: fraction) }
-        }
-        if let transcript {
-            facts.transcriptBy = transcript.engineName
-            facts.transcriptOnMac = LocalModel.all.contains { $0.id == transcript.engineID } ? true : settings.cloud.first { $0.id == transcript.engineID }?.isLocal
-        }
-        if let run {
-            facts.minutesBy = run.name
-            facts.minutesOnMac = settings.providers.first { $0.id == run.providerID }?.isLocal
         }
         facts.engines = LocalModel.all.map(\.name) + settings.cloud.map(\.name)
         facts.writers = settings.providers.map(\.name)

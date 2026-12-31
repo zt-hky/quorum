@@ -190,27 +190,24 @@ private func transcript(_ turns: [Turn]) -> Transcript {
         #expect(MeetingStatus.left(20) == "less than a minute left")
     }
 
-    @Test func doneSaysWhoWroteItWhereAndWhereItWent() {
+    @Test func doneSaysWhatIsLeftAndWhereItWent() {
         let done = meeting {
             $0.state = .processed
             $0.transcriptID = "cohere-2"
             $0.minutesID = "ollama"
         }
         let status = MeetingStatus(facts(done) {
-            $0.minutesBy = "Qwen3.5 9B"
-            $0.minutesOnMac = true
             $0.places = [.init(id: "n", name: "Notion", state: .sent, link: "https://notion.so/p"), .init(id: "s", name: "Slack", state: .failed, detail: "401")]
         })
-        #expect(status.tone == .done && status.text == "Minutes by Qwen3.5 9B on this Mac")
+        #expect(status.tone == .done && status.text.isEmpty)
         #expect(status.places.map(\.text) == ["Open in Notion", "Slack: not sent"] && status.action == .retry(output: "s"))
-        #expect(MeetingStatus(facts(done) { $0.minutesBy = "Gemini"; $0.minutesOnMac = false }).text == "Minutes by Gemini, online")
 
         let half = meeting {
             $0.state = .processed
             $0.transcriptID = "cohere-2"
         }
-        let only = MeetingStatus(facts(half) { $0.transcriptBy = "Cohere Transcribe 2"; $0.transcriptOnMac = true })
-        #expect(only.text == "Transcript by Cohere Transcribe 2 on this Mac · no minutes yet" && only.action == .writeMinutes)
+        let only = MeetingStatus(facts(half))
+        #expect(only.text == "No minutes yet" && only.action == .writeMinutes)
         #expect(MeetingStatus(facts(half) { $0.writerReady = false }).action == .setUpWriter)
     }
 
@@ -259,8 +256,8 @@ private func transcript(_ turns: [Turn]) -> Transcript {
             $0.minutesID = "ollama"
             $0.problems = ["Gemini: Gemini says the quota is used up (429)."]
         }
-        let fine = MeetingStatus(facts(partly) { $0.minutesBy = "Ollama" })
-        #expect(fine.tone == .done && fine.text == "Minutes by Ollama" && fine.detail == "Gemini: Gemini says the quota is used up (429).")
+        let fine = MeetingStatus(facts(partly))
+        #expect(fine.tone == .done && fine.text.isEmpty && fine.detail == "Gemini: Gemini says the quota is used up (429).")
     }
 
     @Test func theListSaysTheStateInPlaceOfTheNames() {

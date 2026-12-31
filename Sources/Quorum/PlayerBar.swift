@@ -20,7 +20,7 @@ struct PlayerBar: View {
             }
             Now(player: player)
             Timeline(player: player, meeting: meeting, mic: peaks.mic, system: peaks.system, voices: voices)
-            Text(clock(meeting.duration)).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet).accessibilityHidden(true)
+            Text(clock(meeting.duration)).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet).fixedSize().accessibilityHidden(true)
             Menu {
                 Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
                     ForEach([1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.speed($0)).tag($0) }
@@ -32,7 +32,10 @@ struct PlayerBar: View {
         }
         .padding(.leading, Space.s).padding(.trailing, Space.m).frame(height: 44)
         .glass(in: .rect(cornerRadius: Radius.bar, style: .continuous))
-        .padding(Space.m)
+        // A little wider than the words of the page above it, and centred with them.
+        .frame(maxWidth: Space.column + 2 * Space.m)
+        .padding(.horizontal, Space.l).padding(.vertical, Space.m)
+        .frame(maxWidth: .infinity)
         .task(id: transcript?.turns) {
             guard let turns = transcript?.turns else { return voices = nil }
             voices = await Task.detached { Voices(turns) }.value
@@ -151,6 +154,11 @@ private struct Pieces: View, Equatable {
 
     var body: some View {
         Canvas { context, size in
+            // Nothing was measured to draw: a plain track.
+            if mic.isEmpty, system.isEmpty {
+                let track = CGRect(x: 0, y: (size.height - 3) / 2, width: size.width, height: 3)
+                return context.fill(Path(roundedRect: track, cornerRadius: 1.5), with: .color(.primary.opacity(0.3)))
+            }
             let count = max(Int(size.width / 4), 1)
             let above = Waveform.fit(mic, count), below = Waveform.fit(system, count)
             var colors: [String: Color] = [:]
@@ -186,7 +194,7 @@ private struct Now: View {
     let player: Player
 
     var body: some View {
-        Text(clock(player.time)).font(.small.weight(.medium).monospacedDigit()).frame(minWidth: 34, alignment: .trailing).accessibilityHidden(true)
+        Text(clock(player.time)).font(.small.weight(.medium).monospacedDigit()).fixedSize().frame(minWidth: 34, alignment: .trailing).accessibilityHidden(true)
     }
 }
 
