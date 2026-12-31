@@ -15,28 +15,35 @@
             func sheet(_ step: SetupSheet.Step, _ check: SoundCheck, online: Bool = false) -> SetupSheet {
                 SetupSheet(model: model, step: step, check: check, online: online)
             }
-            await shoot(sheet(.sound, SoundCheck()), 600, 560, file("setup-1-start"))
-            await shoot(sheet(.sound, SoundCheck(showing: .running, mine: true)), 600, 560, file("setup-1-half"))
-            await shoot(sheet(.sound, SoundCheck(showing: .running, mine: true, others: true)), 600, 560, file("setup-1-heard"))
-            await shoot(sheet(.sound, SoundCheck(showing: .running, mine: true, isDeaf: true)), 600, 560, file("setup-1-deaf"))
-            await shoot(sheet(.sound, SoundCheck(showing: .running, others: true)), 600, 560, file("setup-1-mute"))
-            await shoot(sheet(.sound, SoundCheck(showing: .refused)), 600, 560, file("setup-1-refused"))
+            await shoot(sheet(.sound, SoundCheck()), 600, 470, file("setup-1-start"))
+            await shoot(sheet(.sound, SoundCheck(showing: .running, mine: true)), 600, 470, file("setup-1-half"))
+            await shoot(sheet(.sound, SoundCheck(showing: .running, mine: true, others: true)), 600, 470, file("setup-1-heard"))
+            await shoot(sheet(.sound, SoundCheck(showing: .running, mine: true, isDeaf: true)), 600, 470, file("setup-1-deaf"))
+            await shoot(sheet(.sound, SoundCheck(showing: .running, others: true)), 600, 470, file("setup-1-mute"))
+            await shoot(sheet(.sound, SoundCheck(showing: .refused)), 600, 470, file("setup-1-refused"))
+            await shoot(sheet(.sound, SoundCheck(showing: .done, mine: true, others: true)), 600, 470, file("setup-1-done"))
+            await shoot(sheet(.sound, SoundCheck(showing: .failed("The audio device is busy."))), 600, 470, file("setup-1-failed"))
             model.setup.choose(.best)
-            await shoot(sheet(.models, SoundCheck()), 600, 560, file("setup-2-start"))
+            await shoot(sheet(.models, SoundCheck()), 600, 470, file("setup-2-start"))
             model.setup.pretend(0.43, secondsLeft: 760)
-            await shoot(sheet(.models, SoundCheck()), 600, 560, file("setup-2-loading"))
+            await shoot(sheet(.models, SoundCheck()), 600, 470, file("setup-2-loading"))
             model.setup.pretend(nil)
             model.setup.choose(.automatic)
             model.settings.write(with: "gemini")
-            await shoot(sheet(.models, SoundCheck(), online: true), 600, 560, file("setup-2-online"))
+            await shoot(sheet(.models, SoundCheck(), online: true), 600, 470, file("setup-2-online"))
             model.settings = fresh
-            await shoot(sheet(.calls, SoundCheck()), 600, 560, file("setup-3"))
+            await shoot(sheet(.calls, SoundCheck()), 600, 470, file("setup-3"))
+            model.settings.meetNames = true
+            await shoot(sheet(.calls, SoundCheck()), 600, 470, file("setup-3-extension"))
+            model.settings = fresh
 
             func page(_ page: SettingsView.Page, _ name: String) async {
                 model.settingsPage = page
                 await shoot(SettingsView(model: model), 660, 680, file(name))
             }
             await page(.general, "settings-general")
+            // The pages scroll; these show what is below the fold.
+            await shoot(GeneralSettings(model: model), 660, 1000, file("settings-general-full"))
             model.settings.setRule(.always, for: MeetingTab.googleMeet)
             model.settings.setRule(.never, for: "Zoom")
             await shoot(Form { Section { CallRows(model: model, isOpen: true) } }.formStyle(.grouped), 660, 760, file("settings-calls"))
@@ -45,10 +52,11 @@
             model.settings.write(with: "gemini")
             model.settings.minutesKind = .own
             await page(.minutes, "settings-minutes-online")
+            await shoot(MinutesSettings(model: model), 660, 1100, file("settings-minutes-full"))
             model.settings.providers.append(.init(id: "own", name: "vLLM", kind: .anthropic, baseURL: "http://192.168.1.10:8000/v1", model: "qwen3.8-27b"))
             model.settings.write(with: "own")
             await page(.minutes, "settings-minutes-own")
-            await shoot(sheet(.models, SoundCheck(), online: true), 600, 640, file("setup-2-own"))
+            await shoot(sheet(.models, SoundCheck(), online: true), 600, 470, file("setup-2-own"))
             model.settings = fresh
             model.settings.keywords = [Keyword("go-live", heard: ["gâu lai", "go lai"]), Keyword("rollback"), Keyword("Culex", heard: ["kêu lex"])]
             await suggesting(model) {

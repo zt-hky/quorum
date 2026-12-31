@@ -45,7 +45,7 @@ struct OutputList: View {
                 }
             }.fixedSize()
         } header: { Text(tr("Send minutes to")) } footer: {
-            Text(tr("Minutes go only where you add an output and switch it on. An API request or a shell command can also be called when a recording ends or a transcript is ready."))
+            Text(tr("Minutes go only where you add an output and switch it on."))
         }
     }
 
@@ -62,13 +62,11 @@ struct OutputList: View {
     private func row(_ output: Binding<Output>) -> some View {
         let o = output.wrappedValue
         let last = model.deliveries.log.last { $0.output == o.id }
-        return HStack(spacing: 11) {
-            Image(systemName: o.symbol).foregroundStyle(Ink.quiet).frame(width: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(o.name)
-                Text(o.isAuto ? tr("Sends by itself") : tr("Sends when you ask")).font(.caption).foregroundStyle(.secondary)
-            }
+        return HStack(spacing: Space.s) {
+            Image(systemName: o.symbol).foregroundStyle(Ink.quiet).frame(width: 20)
+            Text(o.name).lineLimit(1)
             Spacer()
+            Text(o.isAuto ? tr("Sends by itself") : tr("Sends when you ask")).font(.small).foregroundStyle(.secondary)
             if let last {
                 Image(systemName: last.error == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(last.error == nil ? Color.green : Ink.warning)
@@ -92,7 +90,7 @@ struct OutputEditor: View {
         case "notion": NotionFields(model: model, output: $output)
         case "notes":
             TextField(tr("Notes folder"), text: config("folder"), prompt: Text(verbatim: "Quorum"))
-            hint(tr("macOS asks once whether Quorum may control Notes. A note you edited is kept, and a new one is made."))
+            hint(tr("A note you edited is kept, and a new one is made.")).help(tr("macOS asks once whether Quorum may control Notes."))
         case "reminders":
             TextField(tr("Reminders list"), text: config("list"), prompt: Text(verbatim: "Quorum"))
             Toggle(tr("Only my tasks"), isOn: flag("mine"))
@@ -106,8 +104,9 @@ struct OutputEditor: View {
             }
         case "http": RequestFields(model: model, output: $output)
         case "command":
-            TextField(tr("Command"), text: config("command"), prompt: Text(verbatim: "~/bin/push-minutes \"$QUORUM_MARKDOWN\""), axis: .vertical).font(.system(size: 12, design: .monospaced))
-            hint(tr("Gets JSON on stdin. File paths are in QUORUM_JSON, QUORUM_MARKDOWN, QUORUM_AUDIO_MIC and QUORUM_AUDIO_SYSTEM, the step in QUORUM_EVENT."))
+            TextField(tr("Command"), text: config("command"), prompt: Text(verbatim: "~/bin/push-minutes \"$QUORUM_MARKDOWN\""), axis: .vertical).font(.detail.monospaced())
+            hint(tr("JSON on stdin; file paths in QUORUM_JSON, QUORUM_MARKDOWN…"))
+                .help(tr("Gets JSON on stdin. File paths are in QUORUM_JSON, QUORUM_MARKDOWN, QUORUM_AUDIO_MIC and QUORUM_AUDIO_SYSTEM, the step in QUORUM_EVENT."))
         case "hub": hint(tr("Writes one JSON file per meeting to the outbox folder, for another machine to collect."))
         default: hint(tr("This output needs a newer version of Quorum."))
         }
@@ -126,7 +125,7 @@ struct OutputEditor: View {
                 ForEach(Array(history), id: \.self) { attempt in
                     LabeledContent([attempt.at.long, attempt.step?.rawValue].compactMap(\.self).joined(separator: " · ")) {
                         Text(attempt.error ?? tr("Sent")).foregroundStyle(attempt.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.warning)).textSelection(.enabled)
-                    }.font(.caption)
+                    }.font(.small)
                 }
             }
         }
@@ -137,20 +136,21 @@ struct OutputEditor: View {
     /// When a program behind it is called, each time with what there is by then.
     @ViewBuilder
     private var steps: some View {
-        Text(tr("Call it by itself")).font(.headline)
+        Text(tr("Call it by itself")).font(.strong)
         Toggle(isOn: on(.recorded)) {
             Text(tr("When a recording ends"))
-            Text(tr("With the title, time and notes. There is no transcript yet."))
+            Text(tr("With the title, time and notes; no transcript yet."))
         }
         if output.kind == "http", output.events.contains(.recorded) {
             Toggle(isOn: Binding(get: { output.request?.attachesAudio == true }, set: { output.request?.attachesAudio = $0 })) {
                 Text(tr("Send the recording along"))
-                Text(tr("As a form with the fields payload and file, an M4A of both sides. An hour is about 14 MB."))
+                Text(tr("An M4A of both sides, about 14 MB an hour."))
             }
+            .help(tr("Sent as a form with the fields payload and file."))
         }
         Toggle(isOn: on(.transcribed)) {
             Text(tr("When a transcript is ready"))
-            Text(tr("With the transcript, before the minutes are written."))
+            Text(tr("Before the minutes are written."))
         }
         Toggle(isOn: on(.written)) {
             Text(tr("When the minutes are ready"))
@@ -182,7 +182,7 @@ struct OutputEditor: View {
         Binding(get: { output.config[key] == "true" }, set: { output.config[key] = $0 ? "true" : nil })
     }
 
-    private func hint(_ text: String) -> some View { Text(text).font(.caption).foregroundStyle(.secondary) }
+    private func hint(_ text: String) -> some View { Text(text).font(.small).foregroundStyle(.secondary) }
 
     private func chooseFolder() {
         let panel = NSOpenPanel()
@@ -254,12 +254,12 @@ private struct NotionFields: View {
                           prompt: Text(tr("Paste a Notion link")))
                 HStack {
                     Button(tr("Test connection"), action: test).disabled(work != nil)
-                    if let check { Text(check).font(.caption).foregroundStyle(.secondary) }
+                    if let check { Text(check).font(.small).foregroundStyle(.secondary) }
                 }
-                Text(tr("A personal access token from notion.so/developers works on every page you can open.")).font(.caption).foregroundStyle(.secondary)
+                Text(tr("A personal access token from notion.so/developers works on every page you can open.")).font(.small).foregroundStyle(.secondary)
             }
         }
-        if let problem { Text(problem).font(.caption).foregroundStyle(Ink.warning).textSelection(.enabled) }
+        if let problem { Text(problem).font(.small).foregroundStyle(Ink.warning).textSelection(.enabled) }
     }
 
     private func run(_ job: @escaping @MainActor () async throws -> Void) {
@@ -362,7 +362,7 @@ private struct RequestFields: View {
             if sending { ProgressView().controlSize(.small) }
         }
         if let shown {
-            ScrollView { Text(shown).font(.system(size: 11, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+            ScrollView { Text(shown).font(.small.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                 .frame(maxHeight: 180)
         }
         DisclosureGroup(tr("Request")) {
@@ -373,6 +373,7 @@ private struct RequestFields: View {
                     TextField(tr("Header"), text: header(i, \.name)).labelsHidden().frame(width: 160)
                     TextField(tr("Value"), text: header(i, \.value)).labelsHidden()
                     Button(tr("Delete"), systemImage: "trash") { request.wrappedValue.headers.remove(at: i) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                        .target().help(tr("Delete"))
                 }
             }
             Button(tr("Add header")) { request.wrappedValue.headers.append(.init("", "")) }
@@ -382,7 +383,7 @@ private struct RequestFields: View {
                 Text(tr("My text")).tag("text")
             }
             if r.body != "default" {
-                CursorText(kind: .editor, text: request.template, cursor: $cursor).font(.system(size: 11, design: .monospaced)).frame(height: 130)
+                CursorText(kind: .editor, text: request.template, cursor: $cursor).font(.small.monospaced()).frame(height: 130)
                     .accessibilityLabel(tr("Body"))
                 Menu(tr("Insert placeholder")) {
                     ForEach(RequestTemplate.placeholders, id: \.self) { name in Button("{{\(name)}}") { insert("{{\(name)}}") } }
@@ -393,7 +394,7 @@ private struct RequestFields: View {
                 Text(tr("Sign the request"))
                 Text(tr("Standard Webhooks, with a secret that begins with whsec_."))
             }
-            Text(tr("Write {{secret.name}} for a value kept in the Keychain, {{config.name}} for another value to fill in.")).font(.caption).foregroundStyle(.secondary)
+            Text(tr("Write {{secret.name}} for a value kept in the Keychain, {{config.name}} for another value to fill in.")).font(.small).foregroundStyle(.secondary)
         }
     }
 

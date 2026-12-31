@@ -16,17 +16,17 @@ struct MinutesSettings: View {
             AutomaticSection(model: model)
             StyleSection(model: model)
             Section {
-                Button { withAnimation { advanced.toggle() } } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(tr("Advanced"))
-                            Text(tr("Every model, several AIs at once, services for speech, addresses")).font(.caption).foregroundStyle(.secondary)
-                        }
+                // Drawn like a disclosure group, which cannot hold the sections that open below.
+                Button { withMotion { advanced.toggle() } } label: {
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "chevron.right").font(.small.weight(.semibold)).rotationEffect(.degrees(advanced ? 90 : 0))
+                            .foregroundStyle(.secondary).accessibilityHidden(true)
+                        Text(tr("Advanced"))
                         Spacer()
-                        Image(systemName: "chevron.right").rotationEffect(.degrees(advanced ? 90 : 0)).foregroundStyle(.secondary).accessibilityHidden(true)
-                    }.contentShape(.rect)
+                    }.frame(minHeight: 24).contentShape(.rect)
                 }
                 .buttonStyle(.plain).accessibilityValue(advanced ? tr("Shown") : tr("Hidden"))
+                .help(tr("Every model, several AIs at once, services for speech, addresses"))
             }
             if advanced { AdvancedModels(model: model) }
         }
@@ -42,13 +42,13 @@ private struct ModelDownload: View {
     var body: some View {
         let setup = model.setup
         if setup.isComplete {
-            Verdict(isGood: true, text: tr("Everything is on this Mac.")).font(.callout)
+            Verdict(isGood: true, text: tr("Everything is on this Mac.")).font(.detail)
         } else {
             ModelParts(setup: setup)
             HStack {
                 Spacer()
                 if setup.isRunning { Button(tr("Cancel"), action: setup.cancel) } else {
-                    Button(tr("Download \(size(setup.bytesLeft))"), action: setup.start).buttonStyle(.borderedProminent).disabled(setup.tooLittleSpace != nil)
+                    Button(tr("Download \(size(setup.bytesLeft))"), action: setup.start).disabled(setup.tooLittleSpace != nil)
                 }
             }
         }
@@ -65,15 +65,14 @@ private struct WriterSection: View {
         Section {
             Picker(selection: Binding(get: { isOurs }, set: choose)) {
                 Text(tr("This Mac")).tag(true)
-                Text(tr("Another AI, online or on my own server")).tag(false)
+                Text(tr("Online AI or my own server")).tag(false)
             } label: {
                 Text(tr("Minutes written by"))
                 Text(isLocal ? tr("Nothing of the meeting leaves this Mac.") : tr("The transcript goes to \(model.settings.writer?.name ?? "") each time minutes are written."))
             }
-            .pickerStyle(.radioGroup)
             if !isOurs { OnlineWriter(model: model) }
             if model.settings.writers.count > 1 {
-                Text(tr("More than one AI is switched on under Advanced. Choosing here leaves only one.")).font(.callout).foregroundStyle(.secondary)
+                Text(tr("More than one AI is switched on under Advanced. Choosing here leaves only one.")).font(.small).foregroundStyle(.secondary)
             }
         }
     }
@@ -90,12 +89,12 @@ private struct AutomaticSection: View {
 
     var body: some View {
         Section {
+            let online = model.settings.writer.flatMap { $0.isLocal ? nil : $0 }
             Toggle(isOn: Binding(get: { model.settings.autoProcess != .never }, set: { model.settings.autoProcess = $0 ? .afterStop : .never })) {
                 Text(tr("Write the minutes after every meeting"))
-                if let online = model.settings.writer, !online.isLocal {
-                    Text(tr("Sends every transcript to \(online.name) without asking again. Waits while you are in a call."))
-                } else { Text(tr("By itself, and never while you are in another call.")) }
+                if let online { Text(tr("Sends every transcript to \(online.name) without asking again.")) }
             }
+            .help(tr("By itself, and never while you are in another call."))
             if model.settings.autoProcess != .never {
                 Picker(tr("Start"), selection: $model.settings.autoProcess) {
                     Text(tr("Right away")).tag(AppSettings.AutoProcess.afterStop)
@@ -117,14 +116,12 @@ private struct StyleSection: View {
                 Divider()
                 ForEach(AppSettings.spokenLanguages.sorted { L10n.name(of: $0) < L10n.name(of: $1) }, id: \.self) { Text(L10n.name(of: $0)).tag($0) }
             }
-            Picker(selection: $model.settings.minutesKind) {
+            Picker(tr("Kind of minutes"), selection: $model.settings.minutesKind) {
                 Text(tr("The AI chooses")).tag(MinutesKind?.none)
                 Divider()
                 ForEach(MinutesKind.allCases, id: \.self) { Text($0.name).tag(MinutesKind?.some($0)) }
-            } label: {
-                Text(tr("Kind of minutes"))
-                Text(tr("Shown above the minutes, where one click changes it for that meeting."))
             }
+            .help(tr("Shown above the minutes, where one click changes it for that meeting."))
             if model.settings.minutesKind == .own || !model.settings.minutesPrompt.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(tr("My own prompt"))
@@ -276,11 +273,11 @@ struct EndpointNote: View {
 
     var body: some View {
         if let endpoint {
-            Text(tr("Requests go to \(endpoint.absoluteString.removingPercentEncoding ?? endpoint.absoluteString)")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            Text(tr("Requests go to \(endpoint.absoluteString.removingPercentEncoding ?? endpoint.absoluteString)")).font(.small).foregroundStyle(.secondary).textSelection(.enabled)
         } else {
             let text = address.isEmpty ? tr("The type and the address are in the documentation of the service. Most speak the first type.")
                 : tr("Enter a whole address that begins with https://. Plain http:// is only for this Mac and your own network.")
-            Text(text).font(.caption).foregroundStyle(address.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.warning)).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(.small).foregroundStyle(address.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.warning)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

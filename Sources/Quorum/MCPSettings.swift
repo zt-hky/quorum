@@ -20,9 +20,10 @@ struct MCPSettings: View {
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("Let an AI app read my meetings (MCP)"))
-                    Text(tr("It can search and read your meetings and minutes, never the audio or voices. What it reads is sent to its service, so it leaves this Mac."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }.padding(.vertical, 2)
+                    Text(tr("What it reads goes to its service and leaves this Mac."))
+                        .font(.small).foregroundStyle(.secondary)
+                }
+                .help(tr("It can search and read your meetings and minutes, never the audio or voices. What it reads is sent to its service, so it leaves this Mac."))
             }
         }
     }

@@ -12,32 +12,31 @@ struct GeneralSettings: View {
                 ShortcutField(model: model)
             }
             Section(tr("When a call starts")) {
-                Toggle(isOn: $model.settings.detectCalls) { CardLabel() }
+                Toggle(isOn: $model.settings.detectCalls) {
+                    Text(tr("Show a card when I join a call"))
+                    Text(tr("Sees only that the microphone is in use, and hears nothing until you record."))
+                }
+                .help(tr("Works in the browser, Teams, Zoom, Slack, FaceTime, Zalo and others."))
                 CallRows(model: model)
+            }
+            Section(tr("Names")) {
                 ExtensionRows(model: model)
-                Toggle(isOn: $model.settings.readTabs) {
-                    Text(tr("Take names from browser tabs"))
-                    Text(tr("Safari, Chrome and browsers built on Chrome. macOS asks the first time."))
-                }
-                Toggle(isOn: Permissions.calendarSwitch(model)) {
-                    Text(tr("Take names from Calendar"))
-                    Text(tr("Names a recording after the event that is on."))
-                }
+                Toggle(tr("Take names from browser tabs"), isOn: $model.settings.readTabs)
+                    .help(tr("Safari, Chrome and browsers built on Chrome. macOS asks the first time."))
+                Toggle(tr("Take names from Calendar"), isOn: Permissions.calendarSwitch(model))
+                    .help(tr("Names a recording after the event that is on."))
             }
             Section(tr("While recording")) {
                 Toggle(isOn: $model.settings.liveTranscript) {
                     Text(tr("Live transcript"))
-                    Text(tr("Shows the words while they are said. A light model (\(size(model.models.wanted(.live).bytes))) listens along on this Mac and steps back when the Mac is busy, hot or saving its battery."))
+                    Text(tr("Uses a light model (\(size(model.models.wanted(.live).bytes))) on this Mac."))
                 }
+                .help(tr("It steps back when the Mac is busy, hot or saving its battery."))
+                PanelSettings(model: model)
             }
-            PanelSettings(model: model)
             Section {
-                LabeledContent {
-                    Button(tr("Set up again…"), action: model.openSetup)
-                } label: {
-                    Text(tr("Set-up"))
-                    Text(tr("Check the sound, the models and how calls are noticed."))
-                }
+                LabeledContent(tr("Set-up")) { Button(tr("Set up again…"), action: model.openSetup) }
+                    .help(tr("Check the sound, the models and how calls are noticed."))
             }
         }.formStyle(.grouped)
     }
@@ -54,10 +53,10 @@ struct CallRows: View {
         Toggle(isOn: Binding(get: { model.settings.recordsMeet(withExtension: model.meet.isConnected) },
                              set: { model.settings.setRule($0 ? .always : nil, for: Self.meet) })) {
             Text(tr("Record Google Meet by itself"))
-            Text(verbatim: tr("Recording starts five seconds after you join, and you can cancel.") + " "
-                + (hasExtension ? tr("Your browser extension tells Quorum when you join.")
-                    : tr("macOS asks once for each browser whether Quorum may read its tabs. The browser extension works too.")))
+            Text(tr("Starts five seconds after you join; you can cancel."))
         }
+        .help(hasExtension ? tr("Your browser extension tells Quorum when you join.")
+            : tr("macOS asks once for each browser whether Quorum may read its tabs. The browser extension works too."))
         DisclosureGroup(isExpanded: $isOpen) {
             ForEach(services, id: \.self) { service in
                 Picker(service, selection: rule(service)) {
@@ -69,6 +68,7 @@ struct CallRows: View {
             Text(tr("For a call in a browser, Quorum also needs to read its tabs, or the browser extension."))
                 .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         } label: {
+            // Two lines at most: the name and what is set.
             VStack(alignment: .leading, spacing: 2) {
                 Text(tr("Other apps and services"))
                 Text(summary).font(.small).foregroundStyle(.secondary)
@@ -95,23 +95,14 @@ struct CallRows: View {
     }
 }
 
-private struct CardLabel: View {
-    var body: some View {
-        Text(tr("Show a card when I join a call"))
-        Text(tr("In the browser, Teams, Zoom, Slack, FaceTime, Zalo… Quorum sees that the microphone is in use and hears nothing until you record."))
-    }
-}
-
 private struct LoginSwitch: View {
     let model: AppModel
     @State private var isOn = LoginItem.isOn
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            Text(tr("Open Quorum at login"))
-            Text(tr("So the card can appear whenever you join a call."))
-        }
-        .onChange(of: isOn) { isOn = LoginItem.set(isOn, model) }
+        Toggle(tr("Open Quorum at login"), isOn: $isOn)
+            .help(tr("So the card can appear whenever you join a call."))
+            .onChange(of: isOn) { isOn = LoginItem.set(isOn, model) }
     }
 }
 
@@ -120,7 +111,9 @@ struct CallSwitches: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Toggle(isOn: $model.settings.detectCalls) { CardLabel() }
+        // The text above the switches already says that nothing is heard.
+        Toggle(tr("Show a card when I join a call"), isOn: $model.settings.detectCalls)
+            .help(tr("Works in the browser, Teams, Zoom, Slack, FaceTime, Zalo and others."))
         LoginSwitch(model: model)
     }
 }
@@ -146,8 +139,9 @@ private struct ShortcutField: View {
             Text(tr("Shortcut to record and stop"))
             if let problem { Text(problem).foregroundStyle(Ink.warning) } else if HotKey.isTaken {
                 Text(tr("Another app has taken this shortcut. Choose a different one.")).foregroundStyle(Ink.warning)
-            } else { Text(tr("Works in every app.")) }
+            }
         }
+        .help(tr("Works in every app."))
         .onDisappear(perform: stop)
     }
 
@@ -200,15 +194,16 @@ struct ExtensionRows: View {
             if on { model.installExtension() }
         })) {
             Text(tr("Speaker names in web calls"))
-            Text(tr("A browser extension tells Quorum who is speaking in Google Meet, Microsoft Teams and Zoom. Works in Chrome, Dia, Arc, Edge and Brave."))
+            Text(tr("A browser extension tells who is speaking in Meet, Teams and Zoom."))
         }
+        .help(tr("Works in Chrome, Dia, Arc, Edge and Brave."))
         if model.settings.meetNames {
             if model.meet.isConnected { ExtensionStatus(meet: model.meet) } else {
                 LabeledContent {
                     Button(tr("Show folder")) { NSWorkspace.shared.activateFileViewerSelecting([model.extensionFolder]) }
                 } label: {
                     Text(tr("Add it to your browser"))
-                    Text(tr("Open chrome://extensions, turn on Developer mode, then drag the folder “Quorum for Google Meet” onto that page."))
+                    Text(tr("Open chrome://extensions, turn on Developer mode, drag the folder in."))
                 }
             }
         }
