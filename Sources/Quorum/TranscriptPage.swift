@@ -123,8 +123,9 @@ final class TranscriptPane: NSView {
 
     /// The text keeps a readable width in the middle; the rows reach a little further on both sides.
     var column: CGRect {
-        let width = min(680, max(laidSize.width - 80, 200))
-        return CGRect(x: ((laidSize.width - width) / 2).rounded(), y: 0, width: width, height: 0)
+        // As `page()` puts the other pages, so that nothing moves when going from one to another.
+        let width = min(Space.column, max(laidSize.width - 2 * Space.xxl, 200))
+        return CGRect(x: (laidSize.width - width) / 2, y: 0, width: width, height: 0)
     }
     var rowX: CGFloat { column.minX - Space.m }
     var rowWidth: CGFloat { column.width + 2 * Space.m }

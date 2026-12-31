@@ -1,28 +1,31 @@
 import QuorumCore
 import SwiftUI
 
-/// A meeting nothing was written of yet: one button, and in small words what it will use. Whoever wants another engine or
-/// several at once finds them behind "Change…".
+/// The beginning of a page nothing was written for yet: in a line what will be used, and one button. Whoever wants another engine
+/// or several at once finds them behind "Change…".
 struct StartBlock: View {
     let model: AppModel
     let meeting: Meeting
     /// Only the minutes are missing.
     var hasTranscript = false
+    /// The page of the transcript asks for that alone.
+    var transcriptOnly = false
     let choose: () -> Void
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         let engines = hasTranscript ? [] : model.readyEngines
-        let writers = model.readyWriters
+        let writers = transcriptOnly ? [] : model.readyWriters
         VStack(alignment: .leading, spacing: Space.m) {
             if !hasTranscript, engines.isEmpty {
-                // Nothing can be done before speech can be turned into text.
-                Text(tr("Quorum turns speech into text with a model on this Mac. It is downloaded once.")).foregroundStyle(Ink.quiet)
-                HStack(spacing: Space.m) {
-                    SetupReminder(model: model)
+                // Nothing can be done before speech can be turned into text. While the model comes, its progress says so.
+                if !model.setup.isRunning { Text(tr("Quorum turns speech into text with a model on this Mac. It is downloaded once.")).foregroundStyle(Ink.quiet) }
+                let layout = model.setup.isRunning ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s)) : AnyLayout(HStackLayout(spacing: Space.m))
+                layout {
+                    SetupReminder(model: model).buttonStyle(.borderedProminent)
                     Button(tr("Other ways…"), action: openSettingsPage).buttonStyle(TextButton())
                 }
-            } else if writers.isEmpty {
+            } else if !transcriptOnly, writers.isEmpty {
                 Text(tr("No AI is set up to write minutes yet.")).foregroundStyle(Ink.quiet)
                 HStack(spacing: Space.m) {
                     Button(action: openSettingsPage) { Text(tr("Set up the AI for minutes…")).padding(.horizontal, Space.s) }
@@ -30,20 +33,18 @@ struct StartBlock: View {
                     if !hasTranscript { Button(tr("Only transcribe")) { model.process(meeting.id, engines: engines, writers: []) }.buttonStyle(TextButton()) }
                 }
             } else {
-                Button { model.process(meeting.id, engines: engines, writers: writers.map(\.id)) } label: {
-                    Label(tr("Write minutes"), systemImage: "sparkles").padding(.horizontal, Space.xs)
-                }
-                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 let online = engines.filter(model.leaves(engine:)).map(model.engineName) + writers.filter { !$0.isLocal }.map(\.name)
-                HStack(spacing: 5) {
-                    Text(Self.with(engines.map(model.engineName) + writers.map(\.writerName), onMac: online.isEmpty))
-                    Text("·").accessibilityHidden(true)
-                    Button(tr("Change…"), action: choose).buttonStyle(TextButton())
-                }
-                .font(.detail).foregroundStyle(Ink.quiet)
+                Text(Self.with(engines.map(model.engineName) + writers.map(\.writerName), onMac: online.isEmpty)).foregroundStyle(Ink.quiet)
                 if !online.isEmpty {
                     Label(tr("This meeting is sent to \(online.formatted(.list(type: .and).locale(L10n.locale)))."), systemImage: "icloud.and.arrow.up")
                         .font(.detail).foregroundStyle(Ink.warning)
+                }
+                HStack(spacing: Space.m) {
+                    Button { model.process(meeting.id, engines: engines, writers: writers.map(\.id)) } label: {
+                        Label(transcriptOnly ? tr("Transcribe") : tr("Write minutes"), systemImage: transcriptOnly ? "waveform" : "sparkles").padding(.horizontal, Space.xs)
+                    }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    Button(tr("Change…"), action: choose).buttonStyle(TextButton())
                 }
             }
         }

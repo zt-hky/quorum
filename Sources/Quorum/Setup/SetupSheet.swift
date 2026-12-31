@@ -360,7 +360,7 @@ struct SetupReminder: View {
     var body: some View {
         let setup = model.setup
         if setup.isRunning {
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
                 ProgressView(value: Double(setup.parts.reduce(0) { $0 + $1.done }), total: Double(max(setup.parts.reduce(0) { $0 + $1.bytes }, 1))).frame(width: 220)
                 Text(setup.secondsLeft.map { tr("Downloading the models, about \(length(inWords: max($0, 60))) left") } ?? tr("Downloading the models")).font(.callout).foregroundStyle(.secondary)
             }

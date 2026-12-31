@@ -1,7 +1,7 @@
 import Foundation
 
-/// The one line under the title of a meeting: what happened, what is going on, what failed with the one button that fixes it,
-/// and where it went. Made from plain facts, so the wording is tested without the app.
+/// The status of a meeting under its title: what is going on, what failed with the one button that fixes it, what is still to
+/// do, and where it went. Made from plain facts, so the wording is tested without the app.
 public struct MeetingStatus: Equatable, Sendable {
     public enum Tone: Sendable { case idle, recording, working, done, problem }
 
@@ -53,11 +53,6 @@ public struct MeetingStatus: Equatable, Sendable {
         public var stage: String?
         public var fraction: Double?
         public var secondsLeft: Double?
-        /// Who made the transcript and the minutes in use, and whether that happened on this Mac; nil when unknown.
-        public var transcriptBy: String?
-        public var transcriptOnMac: Bool?
-        public var minutesBy: String?
-        public var minutesOnMac: Bool?
         /// Names of everything that can transcribe and write, as they stand before the colon of a problem.
         public var engines: [String] = []
         public var writers: [String] = []
@@ -71,7 +66,10 @@ public struct MeetingStatus: Equatable, Sendable {
     }
 
     public var tone: Tone
+    /// Empty when the minutes are there and there is nothing to add.
     public var text: String
+    /// The words only say what the button does next; a page that has the button itself leaves them out.
+    public var isOnlyOffer = false
     /// The reason of a failure as the service gave it, and smaller things worth knowing.
     public var detail: String?
     public var fraction: Double?
@@ -136,28 +134,19 @@ public struct MeetingStatus: Equatable, Sendable {
             return
         }
 
-        func by(_ name: String?, _ onMac: Bool?, _ plain: (String) -> String, _ here: (String) -> String, _ online: (String) -> String) -> String? {
-            guard let name else { return nil }
-            return switch onMac {
-            case true?: here(name)
-            case false?: online(name)
-            case nil: plain(name)
-            }
-        }
         if meeting.minutesID != nil {
             tone = .done
-            text = by(facts.minutesBy, facts.minutesOnMac, { tr("Minutes by \($0)") }, { tr("Minutes by \($0) on this Mac") }, { tr("Minutes by \($0), online") })
-                ?? tr("Minutes written")
+            text = ""
             action = retry
         } else if meeting.transcriptID != nil {
             tone = .done
-            text = by(facts.transcriptBy, facts.transcriptOnMac, { tr("Transcript by \($0)") }, { tr("Transcript by \($0) on this Mac") },
-                      { tr("Transcript by \($0), online") }) ?? tr("Transcribed")
-            text += " · " + tr("no minutes yet")
+            text = tr("No minutes yet")
+            isOnlyOffer = retry == nil
             action = retry ?? (facts.writerReady ? .writeMinutes : .setUpWriter)
         } else {
             tone = .idle
             text = tr("Recorded, not written up yet")
+            isOnlyOffer = true
             action = facts.speechReady ? .writeMinutes : .setUpSpeech
         }
         detail = lines(gaps + minor)

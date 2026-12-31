@@ -14,7 +14,8 @@ extension MinutesKind {
     }
 }
 
-/// The kind the minutes were written as. Another one is one click, and the minutes are written again.
+/// The kind the minutes were written as and the AI that wrote them, in one quiet line. Another kind is one click, and the minutes
+/// are written again.
 struct KindMenu: View {
     let model: AppModel
     let meeting: Meeting
@@ -27,11 +28,19 @@ struct KindMenu: View {
         return (ready.first { $0.id == run.providerID } ?? ready.first { model.settings.writers.contains($0.id) })?.id
     }
 
+    private var writtenBy: String {
+        switch model.settings.providers.first(where: { $0.id == run.providerID })?.isLocal {
+        case true?: tr("Written by \(run.name) on this Mac")
+        case false?: tr("Written by \(run.name), online")
+        case nil: tr("Written by \(run.name)")
+        }
+    }
+
     var body: some View {
         // Minutes of version 0.2 have no kind.
         let kind = run.minutes.kind
-        if let writer {
-            HStack(spacing: Space.s) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            if let writer {
                 Menu {
                     Section(tr("Write the minutes again as")) {
                         ForEach(MinutesKind.allCases.filter { $0 != .own || !model.settings.minutesPrompt.isEmpty }, id: \.self) { other in
@@ -45,16 +54,22 @@ struct KindMenu: View {
                         model.settingsPage = .minutes
                         openSettings()
                     }
-                } label: { Label(kind?.name ?? tr("Kind of minutes"), systemImage: (kind ?? .general).symbol) }
-                    .menuStyle(.button).buttonStyle(.borderless).fixedSize().padding(.leading, -4).disabled(model.jobs[meeting.id] != nil)
-                    .accessibilityLabel(tr("Kind of minutes")).accessibilityValue(kind?.name ?? "")
-                if kind != nil, meeting.kind == nil, model.settings.minutesKind == nil {
-                    Text(tr("chosen by the AI"))
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: (kind ?? .general).symbol)
+                        Text(kind?.name ?? tr("Kind of minutes"))
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                    }
+                    .foregroundStyle(.primary).frame(minHeight: 24).contentShape(.rect)
                 }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().disabled(model.jobs[meeting.id] != nil)
+                .accessibilityLabel(tr("Kind of minutes")).accessibilityValue(kind?.name ?? "")
+            } else if let kind {
+                Label(kind.name, systemImage: kind.symbol).labelGap(Space.xs)
             }
-            .font(.detail).foregroundStyle(Ink.quiet)
-        } else if let kind {
-            Label(kind.name, systemImage: kind.symbol).font(.detail).foregroundStyle(Ink.quiet)
+            if writer != nil || kind != nil { Text(verbatim: "·").accessibilityHidden(true) }
+            Text(writtenBy).lineLimit(1).truncationMode(.middle)
         }
+        .font(.detail).foregroundStyle(Ink.quiet)
     }
 }
