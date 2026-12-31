@@ -21,30 +21,43 @@ private struct ColumnHeader: View {
     let pick: () -> Void
 
     var body: some View {
-        let mark = ["A", "B", "C", "D", "E", "F", "G", "H"][min(letter, 7)]
-        HStack(spacing: 10) {
-            if hidden {
-                Text(mark).font(.title3.weight(.bold)).frame(width: 32, height: 32).background(.primary.opacity(0.08), in: .rect(cornerRadius: 9))
-                    .accessibilityHidden(true)
-            } else {
-                AITile(id: VersionID.maker(of: id))
+        VStack(alignment: .leading, spacing: 2) {
+            // In a narrow column the button goes below the name rather than cut it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) {
+                    title
+                    Spacer(minLength: Space.xs)
+                    choice
+                }
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    title
+                    choice
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(hidden ? tr("Version \(mark)") : name).font(.strong).lineLimit(1)
-                Text(hidden ? tr("Choose to see which AI") : detail).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet).lineLimit(2)
-            }
-            Spacer(minLength: 4)
-            if chosen, !hidden {
-                Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.primary).help(tr("This version is in use")).accessibilityLabel(tr("In use"))
-            } else {
-                Button(tr("Choose"), action: pick).help(tr("Use this version"))
-            }
+            if !hidden { Text(detail).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet).lineLimit(2) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var title: some View {
+        HStack(spacing: Space.s) {
+            if !hidden { AITile(id: VersionID.maker(of: id), size: 24) }
+            Text(hidden ? tr("Version \(["A", "B", "C", "D", "E", "F", "G", "H"][min(letter, 7)])") : name).font(.strong).lineLimit(1)
+        }
+        .frame(minHeight: 24)
+    }
+
+    @ViewBuilder private var choice: some View {
+        if chosen, !hidden {
+            Image(systemName: "checkmark.circle.fill").font(.section).foregroundStyle(.primary).target().help(tr("This version is in use"))
+                .accessibilityLabel(tr("In use"))
+        } else {
+            Button(tr("Choose"), action: pick).fixedSize().help(tr("Use this version"))
+        }
+    }
 }
 
-/// The row above the columns: what this is, and the way back to the document.
+/// The row above the columns: what this is, and the way back to the document. The hint is the first to go when the width runs out.
 private struct ComparisonBar<Controls: View>: View {
     let hint: String
     let hidden: Bool
@@ -53,14 +66,28 @@ private struct ComparisonBar<Controls: View>: View {
     @ViewBuilder let controls: Controls
 
     var body: some View {
-        HStack(spacing: Space.l) {
-            controls
-            Text(hint).foregroundStyle(Ink.quiet).lineLimit(2)
-            Spacer()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.l) {
+                controls.fixedSize()
+                Text(hint).foregroundStyle(Ink.quiet).lineLimit(1)
+                Spacer(minLength: 0)
+                buttons
+            }
+            HStack(spacing: Space.l) {
+                controls.fixedSize()
+                Spacer(minLength: 0)
+                buttons
+            }
+        }
+        .font(.detail).padding(.vertical, Space.m)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: Space.s) {
             if hidden { Button(tr("Show AI names"), action: reveal) }
             Button(tr("Done"), action: done).keyboardShortcut(.cancelAction)
         }
-        .font(.detail).padding(.horizontal, Space.xxl).padding(.vertical, Space.l)
+        .fixedSize()
     }
 }
 
@@ -77,48 +104,44 @@ struct TranscriptComparison: View {
 
     var body: some View {
         let columns = shuffled(transcripts, meeting), hidden = !meeting.transcriptPicked && !revealed
-        VStack(spacing: 0) {
-            ComparisonBar(hint: tr("Click a word to hear that moment again."), hidden: hidden, reveal: { revealed = true }, done: done) {
-                Toggle(tr("Only show differences"), isOn: $onlyDifferences).toggleStyle(.switch).controlSize(.small)
-            }
-            HStack(alignment: .top, spacing: Space.xl) {
-                Color.clear.frame(width: 96, height: 1)
-                ForEach(Array(columns.enumerated()), id: \.element.id) { i, t in
-                    ColumnHeader(letter: i, id: t.id, name: t.title, detail: detail(t), hidden: hidden, chosen: t.id == meeting.transcriptID) {
-                        model.pick(transcript: t.id, in: meeting.id)
+        GeometryReader { space in
+            // With less room, who spoke stands above the texts and not in a column beside them.
+            let wide = space.size.width >= 640, side = wide ? Space.xxl : Space.l, gap = wide ? Space.xl : Space.l
+            VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    ComparisonBar(hint: tr("Click a word to hear that moment again."), hidden: hidden, reveal: { revealed = true }, done: done) {
+                        Toggle(tr("Only show differences"), isOn: $onlyDifferences).toggleStyle(.switch).controlSize(.small)
                     }
-                }
-            }
-            .padding(.horizontal, Space.xxl).padding(.bottom, Space.m)
-            Divider()
-            if let rows {
-                let shown = onlyDifferences ? rows.filter(\.differs) : rows
-                if shown.isEmpty {
-                    ContentUnavailableView(tr("All versions are the same"), systemImage: "equal.circle")
-                } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(shown) { row in
-                                HStack(alignment: .top, spacing: Space.xl) {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text(meeting.name(of: row.speaker)).font(.detail.weight(.semibold)).foregroundStyle(Ink.of(row.speaker)).lineLimit(2)
-                                        TimeChip(time: row.t0, player: model.player)
-                                    }.frame(width: 96, alignment: .leading)
-                                    ForEach(row.cells.indices, id: \.self) { i in
-                                        // One thing to read for VoiceOver, not a link per word.
-                                        Text(Self.text(row.cells[i])).font(.reading).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
-                                            .accessibilityElement(children: .ignore)
-                                            .accessibilityLabel(row.cells[i].isEmpty ? tr("Nothing heard") : row.cells[i].map(\.text).joined(separator: " "))
-                                    }
-                                }
-                                .padding(.vertical, Space.l)
-                                Divider()
+                    HStack(alignment: .top, spacing: gap) {
+                        if wide { Color.clear.frame(width: 96, height: 1) }
+                        ForEach(Array(columns.enumerated()), id: \.element.id) { i, t in
+                            ColumnHeader(letter: i, id: t.id, name: t.title, detail: detail(t), hidden: hidden, chosen: t.id == meeting.transcriptID) {
+                                model.pick(transcript: t.id, in: meeting.id)
                             }
-                        }.padding(.horizontal, Space.xxl)
+                        }
                     }
+                    .padding(.bottom, Space.s)
                 }
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, side).frame(maxWidth: 1200)
+                Divider()
+                if let rows {
+                    let shown = onlyDifferences ? rows.filter(\.differs) : rows
+                    if shown.isEmpty {
+                        ContentUnavailableView(tr("All versions are the same"), systemImage: "equal.circle")
+                    } else {
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                ForEach(shown) { row in
+                                    line(row, wide: wide, gap: gap).padding(.vertical, Space.m)
+                                    Divider()
+                                }
+                            }
+                            .padding(.horizontal, side).frame(maxWidth: 1200).frame(maxWidth: .infinity)
+                        }
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .task(id: transcripts) {
@@ -128,6 +151,36 @@ struct TranscriptComparison: View {
             errors = await Task.detached {
                 Dictionary(uniqueKeysWithValues: all.filter { $0.id != reference.id }.compactMap { t in Align.wordErrorRate(t, reference: reference).map { (t.id, $0) } })
             }.value
+        }
+    }
+
+    @ViewBuilder private func line(_ row: Comparison.Row, wide: Bool, gap: CGFloat) -> some View {
+        let name = Text(meeting.name(of: row.speaker)).font(.detail.weight(.semibold)).foregroundStyle(Ink.of(row.speaker))
+        let time = TimeChip(time: row.t0, player: model.player)
+        let cells = HStack(alignment: .top, spacing: gap) {
+            ForEach(row.cells.indices, id: \.self) { i in
+                // One thing to read for VoiceOver, not a link per word.
+                Text(Self.text(row.cells[i])).font(.reading).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.cells[i].isEmpty ? tr("Nothing heard") : row.cells[i].map(\.text).joined(separator: " "))
+            }
+        }
+        if wide {
+            HStack(alignment: .top, spacing: gap) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    name.lineLimit(2)
+                    time
+                }.frame(width: 96, alignment: .leading)
+                cells
+            }
+        } else {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Space.s) {
+                    name.lineLimit(1)
+                    time
+                }
+                cells
+            }
         }
     }
 
@@ -171,26 +224,32 @@ struct MinutesComparison: View {
 
     var body: some View {
         let columns = shuffled(runs, meeting), hidden = !meeting.minutesPicked && !revealed
-        VStack(spacing: 0) {
-            ComparisonBar(hint: hidden ? tr("Read, then choose the best one. The AI names appear after you choose.") : "", hidden: hidden,
-                          reveal: { revealed = true }, done: done) {}
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(columns.enumerated()), id: \.element.id) { i, run in
-                        VStack(alignment: .leading, spacing: 0) {
-                            ColumnHeader(letter: i, id: run.id, name: run.title, detail: detail(run), hidden: hidden, chosen: run.id == meeting.minutesID) {
-                                model.update(meeting.id) {
-                                    $0.minutesID = run.id
-                                    $0.minutesPicked = true
+        GeometryReader { space in
+            let side = space.size.width >= 640 ? Space.xl : Space.l
+            VStack(spacing: 0) {
+                ComparisonBar(hint: hidden ? tr("Read, then choose the best one. The AI names appear after you choose.") : "", hidden: hidden,
+                              reveal: { revealed = true }, done: done) {}
+                    .padding(.horizontal, side)
+                Divider()
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(columns.enumerated()), id: \.element.id) { i, run in
+                            VStack(alignment: .leading, spacing: 0) {
+                                ColumnHeader(letter: i, id: run.id, name: run.title, detail: detail(run), hidden: hidden, chosen: run.id == meeting.minutesID) {
+                                    model.update(meeting.id) {
+                                        $0.minutesID = run.id
+                                        $0.minutesPicked = true
+                                    }
+                                }.padding(.vertical, Space.m)
+                                ScrollView {
+                                    MinutesView(player: model.player, minutes: .constant(run.minutes), editable: false).padding(.bottom, Space.xxl)
                                 }
-                            }.padding(.vertical, Space.m)
-                            ScrollView {
-                                MinutesView(player: model.player, minutes: .constant(run.minutes), editable: false).padding(.bottom, Space.xxl)
                             }
+                            .padding(.horizontal, side)
+                            // Two stand side by side in the narrowest window; more are reached by scrolling sideways.
+                            .containerRelativeFrame(.horizontal) { width, _ in max(width / CGFloat(min(columns.count, 3)), 240) }
+                            .overlay(alignment: .leading) { if i > 0 { Rectangle().fill(.separator).frame(width: 1) } }
                         }
-                        .padding(.horizontal, 20)
-                        .containerRelativeFrame(.horizontal) { width, _ in max(width / CGFloat(min(columns.count, 3)), 320) }
-                        .overlay(alignment: .leading) { if i > 0 { Rectangle().fill(.separator).frame(width: 1) } }
                     }
                 }
             }

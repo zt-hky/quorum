@@ -157,7 +157,7 @@
                                 280, 860, file("inspector-alone"))
                 }
                 model.settings.keywords = kept
-                await shoot(ScrollView { AIChooser(model: model, meeting: m, transcripts: transcripts, runs: model.library.minutes(m.id)).padding(28) }, 560, 600, file("chooser"))
+                await shoot(ChooserSheet(model: model, meeting: m, transcripts: transcripts, runs: model.library.minutes(m.id)), 480, 460, file("chooser"))
             }
 
             // Minutes with every kind of block, and the editor's menus over them.
@@ -194,6 +194,13 @@
             await page("new-transcript", blank, .init(page: .transcript))
             await page("new-notes", blank, .init(page: .notes))
             await page("new-inspector", blank, .init(inspector: true))
+            // Drawn alone as well, like the inspector of a meeting with documents.
+            if wants("new-inspector") {
+                let docs = MeetingDocs()
+                await docs.load(blank.id, from: model.library)
+                await shoot(MeetingInspector(model: model, meeting: blank, docs: docs, cast: nil, runAgain: {}, compare: {}).background(Color(nsColor: .windowBackgroundColor)),
+                            250, 300, file("new-inspector-alone"))
+            }
             if ownSettings {
                 // Recorded beside a download that is not done, which is the one kind of waiting a Mac can be put in for a picture.
                 model.settings.autoProcess = .afterStop

@@ -468,8 +468,8 @@
 "Ollama does not have this model yet. Download it in Settings → Minutes. %@" = "Ollama chưa có mô hình này. Tải trong Cài đặt → Biên bản. %@";
 "Ollama is not installed on this Mac. Get it in Settings → Minutes." = "Máy này chưa cài Ollama. Vào Cài đặt → Biên bản để tải.";
 "On the free tier Google may use the audio to improve its products" = "Với gói miễn phí, Google có thể dùng âm thanh để cải thiện sản phẩm";
-"on this Mac" = "trên máy này";
 "On this Mac" = "Trên máy này";
+"on this Mac" = "trên máy này";
 "One voice to name or confirm" = "Một giọng cần đặt tên hoặc xác nhận";
 "Online AI or my own server" = "AI qua mạng hoặc máy chủ riêng";
 "Online AIs, sign-ins and every output that could reach another machine are refused, whatever is switched on elsewhere. Downloading models still works." = "AI qua mạng, đăng nhập và mọi nơi gửi có thể ra máy khác đều bị chặn, dù đang bật ở chỗ khác. Vẫn tải được mô hình.";
@@ -531,8 +531,8 @@
 "Quality" = "Chất lượng";
 "Questions to review" = "Câu hỏi ôn tập";
 "Quick note" = "Ghi chú nhanh";
-"quiet" = "im lặng";
 "Quiet" = "Im lặng";
+"quiet" = "im lặng";
 "Quit Quorum" = "Thoát Quorum";
 "Quitting stops the recording. What is recorded so far is saved." = "Thoát sẽ dừng ghi. Phần đã ghi được lưu lại.";
 "Quorum asks before it records a call, and hears nothing until then." = "Quorum hỏi trước khi ghi cuộc gọi; chưa đồng ý thì không nghe gì.";
@@ -576,8 +576,8 @@
 "Recording starts five seconds after you join, and you can cancel." = "Quorum bắt đầu ghi âm 5 giây sau khi bạn vào họp, có thể hủy.";
 "Recording starts now" = "Sắp bắt đầu ghi";
 "Recording stopped" = "Đã dừng ghi";
-"recording" = "đang ghi";
 "Recording" = "Đang ghi";
+"recording" = "đang ghi";
 "Recording, %@" = "Đang ghi, %@";
 "Recording. Click to show the panel." = "Đang ghi. Bấm để hiện khung ghi.";
 "Recovered recording" = "Bản ghi âm được khôi phục";
@@ -833,6 +833,7 @@
 "Topics" = "Chủ đề";
 "Transcribe" = "Chép lời";
 "Transcribed" = "Đã chép lời";
+"Transcribe…" = "Chép lời…";
 "Transcript by %@ on this Mac" = "Bản chép lời do %@ chép, ngay trên máy này";
 "Transcript by %@" = "Bản chép lời do %@ chép";
 "Transcript by %@, online" = "Bản chép lời do %@ chép, qua mạng";
