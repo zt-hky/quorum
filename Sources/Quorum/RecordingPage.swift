@@ -17,22 +17,29 @@ struct RecordingPage: View {
             let hasWords = !model.liveTranscript.lines.isEmpty
             let wide = hasWords && area.size.width >= 720
             // Never another view around the notes for another arrangement: the cursor and what is typed stay where they are.
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             VStack(alignment: .leading, spacing: Space.l) {
                 head
                 if let warning = model.panel.warning { warningRow(warning) }
-                layout {
-                    LiveText(model: model, meeting: meeting).frame(maxWidth: .infinity, maxHeight: hasWords ? .infinity : nil, alignment: .topLeading)
-                    Divider().padding(wide ? .horizontal : .vertical, wide ? Space.xl : Space.m)
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        if hasWords { Text(tr("My notes")).font(.strong).frame(minHeight: 24).accessibilityAddTraits(.isHeader) }
-                        NotesEditor(draft: notes, fills: true, hint: tr("⌘↩ marks this moment"))
+                VStack(alignment: .leading, spacing: Space.m) {
+                    LiveRow(model: model)
+                    Divider()
+                    layout {
+                        if hasWords {
+                            LiveWords(lines: model.liveTranscript.lines, names: meeting.speakerNames).padding(.horizontal, -Space.m)
+                                .frame(maxWidth: Self.words, maxHeight: .infinity, alignment: .topLeading)
+                            Divider().padding(wide ? .horizontal : .vertical, wide ? Space.xl : Space.m)
+                        }
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            if hasWords { Text(tr("My notes")).font(.strong).frame(minHeight: 24).accessibilityAddTraits(.isHeader) }
+                            NotesEditor(draft: notes, fills: true, hint: tr("⌘↩ marks this moment"))
+                        }
+                        .frame(maxWidth: wide ? Self.notesWidth : Self.words, maxHeight: .infinity, alignment: .topLeading)
                     }
-                    .frame(maxWidth: wide ? Self.notesWidth : .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            // The same edges as the other pages of a meeting.
-            .frame(maxWidth: wide ? Self.words + 2 * Space.xl + Self.notesWidth : Self.words, maxHeight: .infinity, alignment: .topLeading)
+            // One width in every state, so that nothing above the words and notes moves when the first words arrive.
+            .frame(maxWidth: Self.words + 2 * Space.xl + Self.notesWidth, maxHeight: .infinity, alignment: .topLeading)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Space.xxl).padding(.top, Space.xl).padding(.bottom, Space.l)
         }
@@ -121,32 +128,27 @@ private struct LiveWave: View {
     }
 }
 
-/// The live transcript: one row that says where it stands and switches it, and below it the words as they are said. The transcript of
-/// the meeting is made after it ends.
-private struct LiveText: View {
+/// Where the live transcript stands, and its switch. The transcript of the meeting is made after it ends.
+private struct LiveRow: View {
     let model: AppModel
-    let meeting: Meeting
 
     var body: some View {
         let live = model.liveTranscript
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.s) {
-                Group {
-                    switch live.state {
-                    case .loading, .on: ThinkingMark(size: 13)
-                    case .paused: Image(systemName: "pause.circle").foregroundStyle(Ink.warning)
-                    case .off: Image(systemName: "captions.bubble").foregroundStyle(Ink.quiet)
-                    }
+        HStack(spacing: Space.s) {
+            Group {
+                switch live.state {
+                case .loading, .on: ThinkingMark(size: 13)
+                case .paused: Image(systemName: "pause.circle").foregroundStyle(Ink.warning)
+                case .off: Image(systemName: "captions.bubble").foregroundStyle(Ink.quiet)
                 }
-                .frame(width: 16).accessibilityHidden(true)
-                sentence(live).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: Space.m)
-                Toggle(tr("Live transcript"), isOn: Bindable(model).showsLive)
-                    .toggleStyle(.switch).controlSize(.mini).fixedSize().help(tr("Shows the words while they are said. The recording goes on either way."))
             }
-            .font(.detail).frame(minHeight: 24)
-            if !live.lines.isEmpty { LiveWords(lines: live.lines, names: meeting.speakerNames).padding(.horizontal, -Space.m) }
+            .frame(width: 16).accessibilityHidden(true)
+            sentence(live).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Space.m)
+            Toggle(tr("Live transcript"), isOn: Bindable(model).showsLive)
+                .toggleStyle(.switch).controlSize(.mini).fixedSize().help(tr("Shows the words while they are said. The recording goes on either way."))
         }
+        .font(.detail).frame(minHeight: 24)
     }
 
     private func sentence(_ live: LiveTranscript) -> Text {
