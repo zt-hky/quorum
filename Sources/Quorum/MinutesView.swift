@@ -88,7 +88,7 @@ private struct DocumentText: NSViewRepresentable {
 private struct SlashMenu: View {
     let editor: DocumentController
     let state: SlashMenuState
-    static let width: CGFloat = 240
+    static let width: CGFloat = 260
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -119,13 +119,12 @@ private struct SlashMenu: View {
     private func row(_ item: SlashMenuState.Item, isChosen: Bool) -> some View {
         Button { editor.choose(item) } label: {
             HStack(spacing: Space.s) {
-                Image(systemName: item.choice.symbol).frame(width: 20).foregroundStyle(Ink.quiet)
-                Text(item.choice.title)
+                BlockName(choice: item.choice)
                 Spacer(minLength: Space.s)
                 Text(verbatim: item.choice.markdown).font(.small.monospaced()).foregroundStyle(Ink.quiet)
             }
-            .padding(.horizontal, Space.s).frame(height: SlashMenuState.row)
-            .background(isChosen ? Ink.chosen : .clear, in: .rect(cornerRadius: 6))
+            .padding(.horizontal, 6).frame(height: SlashMenuState.row)
+            .background(isChosen ? Ink.chosen : .clear, in: .rect(cornerRadius: 8))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -146,55 +145,162 @@ private extension View {
     }
 }
 
+/// A kind of block as it will look: a small drawing of it, and its name written the way it writes.
+private struct BlockName: View {
+    let choice: BlockChoice
+
+    var body: some View {
+        HStack(spacing: 10) {
+            BlockPicture(choice: choice)
+                .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6))
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.12)) }
+            Text(choice.title).font(font).lineLimit(1)
+        }
+    }
+
+    private var font: Font {
+        switch choice {
+        case .title: .system(size: 17, weight: .bold)
+        case .heading: .system(size: 15, weight: .semibold)
+        case .subheading: .system(size: 13, weight: .semibold)
+        default: .system(size: 13)
+        }
+    }
+}
+
+/// The block in the small: letters for headings, lines for words, with the sign that stands before them.
+private struct BlockPicture: View {
+    let choice: BlockChoice
+    static let size = CGSize(width: 32, height: 24)
+
+    var body: some View {
+        picture.frame(width: Self.size.width, height: Self.size.height).foregroundStyle(.primary.opacity(0.75)).accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var picture: some View {
+        switch choice {
+        case .title: Text(verbatim: "Aa").font(.system(size: 16, weight: .bold)).foregroundStyle(Ink.mine)
+        case .heading: Text(verbatim: "Aa").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.mine)
+        case .subheading: Text(verbatim: "Aa").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.mine)
+        case .body: lines([18, 18, 11])
+        case .checklist: rows { i in
+                Image(systemName: i == 0 ? "checkmark.circle.fill" : "circle").font(.system(size: 7.5)).foregroundStyle(Ink.mine)
+            }
+        case .bulleted: rows { _ in Circle().fill(Ink.mine).frame(width: 3.5, height: 3.5) }
+        case .numbered: rows { i in Text(verbatim: "\(i + 1)").font(.system(size: 7.5, weight: .semibold)).foregroundStyle(Ink.mine) }
+        case .quote:
+            HStack(spacing: 4) {
+                Capsule().fill(Ink.mine).frame(width: 2, height: 14)
+                lines([14, 9])
+            }
+        case .divider:
+            VStack(spacing: 4) {
+                line(16).opacity(0.5)
+                Rectangle().fill(Ink.mine).frame(width: 22, height: 1.5)
+                line(16).opacity(0.5)
+            }
+        case .table: Image(systemName: "tablecells").font(.system(size: 14, weight: .light)).foregroundStyle(Ink.mine)
+        }
+    }
+
+    private func line(_ width: CGFloat) -> some View { Capsule().frame(width: width, height: 1.5).opacity(0.55) }
+
+    private func lines(_ widths: [CGFloat]) -> some View {
+        VStack(alignment: .leading, spacing: 3) { ForEach(widths.indices, id: \.self) { line(widths[$0]) } }
+    }
+
+    private func rows(@ViewBuilder _ sign: @escaping (Int) -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(0..<2) { i in
+                HStack(spacing: 3) {
+                    sign(i).frame(width: 7, height: 7)
+                    line(12)
+                }
+            }
+        }
+    }
+}
+
+/// What the line can be turned into, each as it will look.
+struct TurnIntoMenu: View {
+    let kind: Minutes.Block.Kind?
+    let turn: (Minutes.Block.Kind) -> Void
+    @State private var pointed: BlockChoice?
+
+    var body: some View {
+        VStack(spacing: 1) {
+            ForEach(BlockChoice.texts) { choice in
+                let isOn = choice.kind == kind
+                Button { turn(choice.kind) } label: {
+                    HStack(spacing: Space.s) {
+                        BlockName(choice: choice)
+                        Spacer(minLength: Space.s)
+                        if isOn { Image(systemName: "checkmark").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.mine) }
+                    }
+                    .padding(.horizontal, 6).frame(height: 34)
+                    .background(pointed == choice ? Ink.chosen : isOn ? Ink.hover : .clear, in: .rect(cornerRadius: 8))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .onHover { if $0 { pointed = choice } else if pointed == choice { pointed = nil } }
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(6).frame(width: 230)
+    }
+}
+
 /// The bar over selected words: what the line is, and the styles of the words.
 private struct SelectionBar: View {
     let editor: DocumentController
-    static let size = CGSize(width: 300, height: 30)
+    static let size = CGSize(width: 384, height: 38)
+    @State private var isTurning = false
 
     var body: some View {
         HStack(spacing: 2) {
             turnInto
-            Divider().frame(height: 16).padding(.horizontal, 2)
+            Divider().frame(height: 18).padding(.horizontal, 3)
             button(.bold, "bold", .bold)
             button(.italic, "italic", .italic)
             button(.underline, "underline", .underline)
             button(.strikethrough, "strikethrough", .strikethrough)
+            button(.highlight, "highlighter", .highlight)
             button(.code, "chevron.left.forwardslash.chevron.right", .code)
             button(.link, "link", nil)
-            button(.highlight, "highlighter", .highlight)
         }
-        .padding(.horizontal, Space.xs).frame(width: Self.size.width, height: Self.size.height)
+        .padding(.horizontal, 5).frame(width: Self.size.width, height: Self.size.height)
         .floating()
     }
 
-    private var turnInto: some View {
-        let kind = editor.activeKind
-        let title = BlockChoice.allCases.first { $0.kind == kind }?.title ?? ""
-        return Menu {
-            ForEach(BlockChoice.texts) { choice in
-                Toggle(isOn: Binding(get: { kind == choice.kind }, set: { _ in editor.turn(into: choice.kind) })) { Label(choice.title, systemImage: choice.symbol) }
-            }
-        } label: {
+    @ViewBuilder private var turnInto: some View {
+        let kind = editor.activeKind, choice = BlockChoice.allCases.first { $0.kind == kind }
+        Button { isTurning.toggle() } label: {
             HStack(spacing: Space.xs) {
-                Text(title).lineLimit(1)
+                if let choice { BlockPicture(choice: choice) }
+                Text(choice?.title ?? "").font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(Ink.quiet)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .medium)).foregroundStyle(Ink.quiet)
             }
-            .font(.detail).padding(.horizontal, 6).frame(width: 84, height: 24).contentShape(.rect)
+            .padding(.trailing, Space.s).frame(width: 138, height: 28)
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-        .frame(width: 84)
+        .buttonStyle(HoverButton())
+        .popover(isPresented: $isTurning, arrowEdge: .bottom) {
+            TurnIntoMenu(kind: kind) { new in
+                isTurning = false
+                editor.turn(into: new)
+            }
+        }
         .disabled(kind == .table)
-        .help(tr("Turn into")).accessibilityLabel(tr("Turn into"))
+        .help(tr("Turn into")).accessibilityLabel(tr("Turn into")).accessibilityValue(choice?.title ?? "")
     }
 
     private func button(_ command: EditorCommand, _ symbol: String, _ style: RichText.Style?) -> some View {
         let isOn = style.map(editor.activeStyle.contains) == true
         return Button { editor.perform(command) } label: {
-            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).frame(width: 26, height: 24)
-                .background(isOn ? Ink.chosen : .clear, in: .rect(cornerRadius: 6)).contentShape(.rect)
+            Image(systemName: symbol).font(.system(size: command == .code ? 13 : 15, weight: .regular)).foregroundStyle(isOn ? Ink.mine : .primary).frame(width: 30, height: 28)
+                .background(isOn ? Ink.chosen : .clear, in: .rect(cornerRadius: 7)).contentShape(.rect)
         }
-        .buttonStyle(.plain).help(command.name).accessibilityLabel(command.name).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(HoverButton()).help(command.name).accessibilityLabel(command.name).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -232,7 +338,8 @@ private struct HoverButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed ? Ink.chosen : isHovered ? Ink.hover : .clear, in: .rect(cornerRadius: 6))
+            .contentShape(.rect)
+            .background(configuration.isPressed ? Ink.chosen : isHovered ? Ink.hover : .clear, in: .rect(cornerRadius: 7))
             .onHover { isHovered = $0 }
     }
 }

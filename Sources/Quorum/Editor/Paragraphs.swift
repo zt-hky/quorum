@@ -155,11 +155,18 @@ func paragraphs(_ blocks: [Minutes.Block]) -> NSMutableAttributedString {
 /// The colours of Theme for drawing with AppKit.
 enum Pen {
     static let quiet = NSColor(Ink.quiet), warning = NSColor(Ink.warning), fill = NSColor(Ink.fill)
-    static let hairline = ink(0.09), wash = ink(0.04)
+    static let hairline = ink(0.09), wash = ink(0.04), code = ink(0.07)
     /// Behind what is chosen, behind selected words and behind what the pointer is on.
-    static let chosen = ink(0.08), selection = ink(0.14), hover = ink(0.045)
-    /// A link is words like the others, a little quieter, on a grey line.
-    static let link = ink(0.72), underline = ink(0.3)
+    static let chosen = accent(0.13), selection = accent(0.22), hover = ink(0.045)
+    static let link = NSColor(Ink.mine), underline = accent(0.4)
+
+    private static func accent(_ alpha: CGFloat) -> NSColor {
+        NSColor(name: nil) { look in
+            var tone = NSColor.black
+            look.performAsCurrentDrawingAppearance { tone = NSColor(Ink.mine).usingColorSpace(.sRGB) ?? tone }
+            return tone.withAlphaComponent(alpha)
+        }
+    }
 
     /// Black on light and white on dark, this strong; the alpha of a system colour would keep the look it was made in.
     private static func ink(_ alpha: CGFloat) -> NSColor {
@@ -280,7 +287,7 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
         out[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
         out[.strikethroughColor] = color
     }
-    if style.contains(.code) { out[.backgroundColor] = Pen.chosen }
+    if style.contains(.code) { out[.backgroundColor] = Pen.code }
     if style.contains(.highlight) { out[.backgroundColor] = NSColor.systemYellow.withAlphaComponent(0.35) }
     if let link {
         out[.linkTarget] = link

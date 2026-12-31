@@ -26,9 +26,9 @@ struct AITile: View {
     var size: CGFloat = 32
 
     var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(Ink.quiet)
+        Image(systemName: symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(Ink.mine)
             .frame(width: size, height: size)
-            .background(.primary.opacity(0.06), in: .rect(cornerRadius: size * 0.28))
+            .background(Ink.mine.opacity(0.1), in: .rect(cornerRadius: size * 0.28))
             .accessibilityHidden(true)
     }
 

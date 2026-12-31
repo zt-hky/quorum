@@ -175,6 +175,8 @@
                     await page(name, blocks, .init(editor: editor))
                     acting.cancel()
                 }
+                // It opens in a window of its own, so it is drawn alone.
+                if wants("blocks-selection") { await shoot(TurnIntoMenu(kind: .heading) { _ in }, 260, 320, file("blocks-turn")) }
                 model.selection = kept
             }
 

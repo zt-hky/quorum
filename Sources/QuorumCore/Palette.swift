@@ -14,10 +14,11 @@ public enum Palette {
     /// What the text of a page stands on.
     public static let paper = Tone(0xFFFFFF, 0x1E1E1E)
 
-    // Text. The window itself has no colour. The user is slate and the others get soft tones of their own, everywhere.
-    public static let mine = Tone(0x5F6673, 0xB4BAC6)
+    // Text. Teal is the user, and everything the user does here: what is chosen, ticked, linked and pressed. The others get warm or
+    // clear tones of their own, everywhere.
+    public static let mine = Tone(0x0B7A70, 0x5CCBBD)
     public static let theirs = Tone(0x9C5A14, 0xE8B27A)
-    public static let voices = [theirs, Tone(0x2E7D6B, 0x7CC9B5), Tone(0xA8487B, 0xE59BC2), Tone(0x5E7A1F, 0xB5CC7A)]
+    public static let voices = [theirs, Tone(0x2C6CA6, 0x8ABCEB), Tone(0xA8487B, 0xE59BC2), Tone(0x5E7A1F, 0xB5CC7A)]
     /// Recording, and nothing else: the button that starts one, the dot while it runs, the button that ends it, the place of the sound.
     public static let record = Tone(0xD9302A, 0xF0544D)
     public static let warning = Tone(0x9A5B00, 0xF0B45C)
@@ -27,7 +28,7 @@ public enum Palette {
 
     // Behind white text and symbols.
     /// Switches, ticks and the button that goes on.
-    public static let fill = Tone(0x5C5C63, 0x6A6A72)
+    public static let fill = Tone(0x0B7A70, 0x15807A)
     public static let recordFill = Tone(0xD9302A, 0xD93A33)
 
     /// Bars of the waveform, which may be brighter than text: 3:1 is enough for a drawing.

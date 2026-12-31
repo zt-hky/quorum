@@ -2,8 +2,8 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-/// The window is black, white and grey; colour belongs to who speaks, red to recording, and a light of several colours to an AI at work. Speakers keep their colour everywhere:
-/// slate is the user, and everybody else has a soft tone. The numbers live in `Palette`, where a test holds them to 4.5:1 on the page.
+/// Pages are white and words are black; colour says something. Teal is the user and what the user chooses, red is recording, amber warns, and a
+/// light of several colours is an AI at work. Speakers keep their colour everywhere. The numbers live in `Palette`, where a test holds them to 4.5:1 on the page.
 enum Ink {
     static let mine = dynamic(Palette.mine)
     /// The others as a drawing: bars and dots. Their names are written with `of(_:)`.
@@ -13,7 +13,7 @@ enum Ink {
     static let record = dynamic(Palette.record)
     static let recordFill = dynamic(Palette.recordFill)
     /// Behind what is chosen, and behind what the pointer is on.
-    static let chosen = Color.primary.opacity(0.08), hover = Color.primary.opacity(0.045)
+    static let chosen = mine.opacity(0.13), hover = Color.primary.opacity(0.045)
     static let warning = dynamic(Palette.warning)
     static let done = dynamic(Palette.done)
     /// For the smaller words of a page. Rows of the list keep the system's grey, which follows the selection.
@@ -125,7 +125,7 @@ struct TextButton: ButtonStyle {
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.fontWeight(.medium).foregroundStyle(.primary)
+        configuration.label.fontWeight(.medium).foregroundStyle(Ink.mine)
             .underline(hovering).opacity(configuration.isPressed ? 0.6 : 1).contentShape(.rect)
             .onHover { hovering = $0 }
     }

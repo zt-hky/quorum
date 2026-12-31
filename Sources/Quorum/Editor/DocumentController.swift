@@ -187,7 +187,7 @@ struct SlashMenuState: Equatable {
     /// The most the menu may be high without leaving what is visible.
     var room: CGFloat = 400
 
-    static let row: CGFloat = 26, header: CGFloat = 22, edge: CGFloat = 5
+    static let row: CGFloat = 32, header: CGFloat = 24, edge: CGFloat = 6
 
     var basic: [Item] { matching(BlockChoice.allCases).map { Item(choice: $0, turns: false) } }
     var turns: [Item] { hasText ? matching(BlockChoice.texts).map { Item(choice: $0, turns: true) } : [] }
