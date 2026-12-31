@@ -60,7 +60,7 @@ private struct ComparisonBar<Controls: View>: View {
             if hidden { Button(tr("Show AI names"), action: reveal) }
             Button(tr("Done"), action: done).keyboardShortcut(.cancelAction)
         }
-        .font(.detail).padding(.horizontal, Space.xxl).padding(.top, Space.s).padding(.bottom, Space.l)
+        .font(.detail).padding(.horizontal, Space.xxl).padding(.vertical, Space.l)
     }
 }
 

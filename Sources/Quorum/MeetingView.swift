@@ -124,7 +124,12 @@ struct MeetingView: View {
         if isRecording { content } else {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom, spacing: 0) { PlayerBar(model: model, meeting: meeting, transcript: transcript) }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    let page = Color(nsColor: .textBackgroundColor)
+                    // What scrolls under the player is gone before it could show again below it.
+                    PlayerBar(model: model, meeting: meeting, transcript: transcript)
+                        .background { LinearGradient(colors: [page.opacity(0), page], startPoint: .top, endPoint: .center) }
+                }
                 .paper().padding([.horizontal, .bottom], 10)
         }
     }
