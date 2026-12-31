@@ -24,7 +24,7 @@ panel() {
     [bg]crop=10:10:2000:1500,scale=1560:890:flags=neighbor[canvas];
     [0]crop=696:850:24:68[open];
     [b]crop=777:150:24:145[card];
-    [c]crop=564:104:858:310[pill];
+    [c]crop=625:104:858:310[pill];
     [d]crop=613:224:858:615[ended];
     [e]crop=777:120:24:905[ready];
     [canvas][open]overlay=24:20[x1];

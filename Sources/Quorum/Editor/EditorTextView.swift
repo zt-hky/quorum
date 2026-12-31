@@ -24,6 +24,8 @@ final class EditorTextView: NSTextView {
     private var animation: Task<Void, Never>?
     private var animatesUntil = Date.distantPast
     private var lastWidth: CGFloat = 0
+    /// Only while somebody writes: red lines under names and mixed languages are in the way of reading. Switched off in the Edit menu, it stays off.
+    private static var checksSpelling = true
 
     static let top: CGFloat = 12
     /// Both targets of the gutter, side by side.
@@ -54,7 +56,7 @@ final class EditorTextView: NSTextView {
         view.usesRuler = false
         view.usesFindBar = true
         view.isIncrementalSearchingEnabled = true
-        view.isContinuousSpellCheckingEnabled = editable
+        view.isContinuousSpellCheckingEnabled = false
         // Three hyphens make a divider.
         view.isAutomaticDashSubstitutionEnabled = false
         view.linkTextAttributes = [.foregroundColor: Pen.link, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Pen.underline,
@@ -872,14 +874,21 @@ final class EditorTextView: NSTextView {
 
     override func becomeFirstResponder() -> Bool {
         let did = super.becomeFirstResponder()
-        if did { controller?.focused(true) }
+        if did {
+            isContinuousSpellCheckingEnabled = isEditable && Self.checksSpelling
+            controller?.focused(true)
+        }
         needsDisplay = true
         return did
     }
 
     override func resignFirstResponder() -> Bool {
         let did = super.resignFirstResponder()
-        if did { controller?.focused(false) }
+        if did {
+            if isEditable { Self.checksSpelling = isContinuousSpellCheckingEnabled }
+            isContinuousSpellCheckingEnabled = false
+            controller?.focused(false)
+        }
         needsDisplay = true
         return did
     }

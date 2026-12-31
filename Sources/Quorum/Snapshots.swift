@@ -106,7 +106,10 @@
                 var preview = preview
                 if environment["QUORUM_INSPECTOR"] != nil { preview.inspector = true }
                 let detail = MeetingView(model: model, meeting: meeting, preview: preview).id(name)
+                let kept = model.selection
+                model.selection = meeting.id
                 await shoot(MainView(model: model, preview: AnyView(detail), search: search), fixed == nil ? width : main.width, fixed == nil ? height : main.height, file(name))
+                model.selection = kept
             }
             func wants(_ name: String) -> Bool { only?.contains(name) ?? true }
 
@@ -114,6 +117,7 @@
                 await shoot(MainView(model: empty, preview: AnyView(EmptyLibrary(model: empty))), main.width, main.height, file("library-empty"))
                 model.keepLedger()
             }
+            model.selection = nil
             if wants("home") { await shoot(MainView(model: model, preview: AnyView(Home(model: model))), main.width, main.height, file("home")) }
             await shootHomeStates(model, file, wants, main)
             // Not one of the meetings an earlier run of this left in the library for its pictures.

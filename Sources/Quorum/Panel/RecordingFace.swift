@@ -243,7 +243,7 @@ struct LivePart: View {
                     if transcript.isAtWork { ThinkingMark(size: 11) }
                     Spacer(minLength: 0)
                 }
-            }.toggleStyle(.switch).controlSize(.mini)
+            }.toggleStyle(.switch).controlSize(.mini).tint(Ink.fill)
             if case .paused(let why) = transcript.state {
                 Label(why, systemImage: "pause.circle.fill").font(.system(size: 11.5)).foregroundStyle(Ink.warning).fixedSize(horizontal: false, vertical: true)
             }
