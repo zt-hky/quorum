@@ -168,7 +168,8 @@
             var blank = Meeting(id: "snap-new", title: tr("\("Google Meet") call"), startedAt: .now.addingTimeInterval(-3000), app: "Google Meet")
             blank.state = .recorded
             blank.duration = 2520
-            blank.notes = "[12:11] hỏi lại giá bán\n" + Moments.line(at: 1290, "chốt ngày go-live")
+            let vi = L10n.language == "vi"
+            blank.notes = "[12:11] \(vi ? "hỏi lại giá bán" : "ask about the price again")\n" + Moments.line(at: 1290, vi ? "chốt ngày go-live" : "the go-live day is set")
             model.settings = saved
             await page("new-setup", blank)
             if ownSettings {
@@ -195,7 +196,7 @@
 
             if ownSettings, let transcript = transcripts.first {
                 // Recording, with words as they are said.
-                var live = Meeting(id: "snap-live", title: "Chốt kế hoạch go-live", startedAt: .now, app: "Google Meet")
+                var live = Meeting(id: "snap-live", title: vi ? "Chốt kế hoạch go-live" : "Go-live plan", startedAt: .now, app: "Google Meet")
                 live.notes = blank.notes
                 live.speakerNames = ["s2": "Lan", "s3": "Minh"]
                 if model.meeting(live.id) == nil { model.add(live) }
