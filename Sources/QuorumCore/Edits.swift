@@ -115,6 +115,21 @@ public enum Moments {
         "[\(clock(seconds))] \(star)" + (text.isEmpty ? "" : " \(text)")
     }
 
+    /// The time a line of the notes begins with, and the words after it.
+    public struct Stamp: Equatable, Sendable {
+        public var clock: String, isStarred: Bool, words: String
+        /// What stands before the words in the file.
+        public var prefix: String { "[\(clock)] " + (isStarred ? "\(star) " : "") }
+    }
+
+    public static func stamp(of line: String) -> Stamp? {
+        guard line.hasPrefix("["), let close = line.firstIndex(of: "]"), seconds(ofClock: String(line[...close])) != nil else { return nil }
+        var rest = line[line.index(after: close)...].drop { $0 == " " }
+        let isStarred = rest.hasPrefix(star)
+        if isStarred { rest = rest.dropFirst(star.count).drop { $0 == " " } }
+        return Stamp(clock: String(line[line.index(after: line.startIndex)..<close]), isStarred: isStarred, words: String(rest))
+    }
+
     /// Notes with one more line.
     public static func adding(_ line: String, to notes: String) -> String {
         notes.isEmpty || notes.hasSuffix("\n") ? notes + line : notes + "\n" + line
@@ -122,10 +137,8 @@ public enum Moments {
 
     public static func marks(in notes: String) -> [(t: Double, text: String)] {
         notes.split(whereSeparator: \.isNewline).compactMap { line in
-            guard line.hasPrefix("["), let close = line.firstIndex(of: "]"), let t = seconds(ofClock: String(line[...close])) else { return nil }
-            let rest = line[line.index(after: close)...].trimmingCharacters(in: .whitespaces)
-            guard rest.hasPrefix(star) else { return nil }
-            return (t, rest.dropFirst(star.count).trimmingCharacters(in: .whitespaces))
+            guard let stamp = stamp(of: String(line)), stamp.isStarred, let t = seconds(ofClock: stamp.clock) else { return nil }
+            return (t, stamp.words.trimmingCharacters(in: .whitespaces))
         }
     }
 }

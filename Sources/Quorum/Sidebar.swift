@@ -172,7 +172,7 @@ struct RecordButton: View {
                 .buttonStyle(.plain).help(tr("Follow live"))
                 Button { model.stopRecording() } label: {
                     Image(systemName: "stop.fill").font(.small).foregroundStyle(Ink.record)
-                        .frame(width: 24, height: 24).background(Ink.chosen, in: .circle).contentShape(.circle)
+                        .frame(width: 24, height: 24).background(.primary.opacity(0.07), in: .circle).contentShape(.circle)
                 }
                 .buttonStyle(.plain).help(stop).accessibilityLabel(tr("Stop recording"))
             }

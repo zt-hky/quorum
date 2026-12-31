@@ -356,7 +356,7 @@ final class EditorTextView: NSTextView {
         case .owner(let name):
             if isHovered, isEditable { pill(rect, Pen.hover) }
             // In the colour they speak in, where they are one of the speakers.
-            let speaker = controller.attendees.first { $0.name == name }?.speaker
+            let speaker = controller?.attendees.first { $0.name == name }?.speaker
             label(name ?? tr("Owner"), name == nil ? .placeholderTextColor : speaker.map { NSColor(Ink.of($0)) } ?? Pen.quiet, in: rect)
         case .due(let due, let overdue):
             if isHovered, isEditable { pill(rect, Pen.hover) }

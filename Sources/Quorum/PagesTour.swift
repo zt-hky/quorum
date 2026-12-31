@@ -91,6 +91,7 @@
                     let hidden = (bar?.items ?? []).filter { !shown.contains(ObjectIdentifier($0)) }.map(\.itemIdentifier.rawValue)
                     check("at \(Int(width)) no button in the overflow \(hidden)", hidden.allSatisfy { $0.contains("Space") || $0.contains("Separator") })
                     let page: TranscriptPane? = find(in: frame)
+                    Snapshots.picture(of: window, report.deletingLastPathComponent().appending(path: "pages-\(Int(width)).png"))
                     check("at \(Int(width)) the page is \(Int(page?.bounds.width ?? 0)) points wide", (page?.bounds.width ?? 0) > 500)
                     check("at \(Int(width)) the buttons are the same", (bar?.items.map(ObjectIdentifier.init) ?? []) == buttons)
                     Snapshots.picture(of: window, report.deletingLastPathComponent().appending(path: "pages-\(Int(width)).png"))

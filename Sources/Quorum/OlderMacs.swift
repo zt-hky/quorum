@@ -124,29 +124,3 @@ struct CursorText: View {
         }
     }
 }
-
-/// An editor whose cursor goes to the end of the text whenever `jumps` changes.
-struct JumpingEditor: View {
-    @Binding var text: String
-    let jumps: Int
-
-    var body: some View {
-        if #available(macOS 15, *) { Jumping(text: $text, jumps: jumps) } else {
-            TextEditor(text: $text).onChange(of: jumps) {
-                // By then the editor has the keyboard.
-                Task { @MainActor in NSApp.sendAction(#selector(NSResponder.moveToEndOfDocument(_:)), to: nil, from: nil) }
-            }
-        }
-    }
-
-    @available(macOS 15, *)
-    private struct Jumping: View {
-        @Binding var text: String
-        let jumps: Int
-        @State private var selection: TextSelection?
-
-        var body: some View {
-            TextEditor(text: $text, selection: $selection).onChange(of: jumps) { selection = TextSelection(insertionPoint: text.endIndex) }
-        }
-    }
-}

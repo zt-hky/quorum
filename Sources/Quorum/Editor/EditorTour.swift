@@ -69,6 +69,40 @@
                 if !ok { failures += 1 }
                 log.append("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(more())")")
             }
+            /// The notes of a meeting: their tags stand for text of the file, which must come back as it was.
+            func notes() async {
+                let draft = NotesDraft(), file = "[12:11] ask about the price\nplain\n[1:02:05] ★ the day is set"
+                draft.take(file)
+                window.contentViewController = NSHostingController(rootView: NotesEditor(draft: draft).frame(width: 500, height: 300))
+                await pause(300)
+                func find(_ view: NSView?) -> NotesTextView? { view as? NotesTextView ?? view?.subviews.lazy.compactMap { find($0) }.first }
+                guard let text = find(window.contentView) else { return expect("the notes are there", false) }
+                window.makeFirstResponder(text)
+                expect("a time is one character of the notes", text.string == "\u{FFFC}ask about the price\nplain\n\u{FFFC}the day is set", text.string)
+                expect("showing notes changes nothing", draft.text == file, draft.text)
+                text.moveToEndOfDocument(nil)
+                text.insertText("!", replacementRange: text.selectedRange())
+                await pause()
+                expect("typing keeps the times", draft.text == file + "!", draft.text)
+                draft.mark(at: 754)
+                await pause(200)
+                expect("a mark ends the notes, with the cursor behind it", draft.text == file + "!\n[12:34] ★ " && text.selectedRange().location == text.string.utf16.count, draft.text)
+                text.insertText("why", replacementRange: text.selectedRange())
+                await pause()
+                expect("words go behind the mark", draft.text.hasSuffix("\n[12:34] ★ why"), draft.text)
+                text.setSelectedRange(NSRange(location: 1, length: 0))
+                text.deleteBackward(nil)
+                await pause()
+                expect("Backspace takes the time away", draft.text.hasPrefix("ask about the price\nplain"), draft.text)
+                text.undoManager?.undo()
+                await pause()
+                expect("undo brings it back", draft.text.hasPrefix("[12:11] ask about the price"), draft.text)
+                text.selectAll(nil)
+                let copied = NSPasteboard(name: .init("vn.io.kyng.quorum.tour.notes"))
+                _ = text.writeSelection(to: copied, types: [.string])
+                expect("copied notes have their times written out", copied.string(forType: .string) == draft.text, copied.string(forType: .string) ?? "")
+                copied.releaseGlobally()
+            }
             func press(_ code: UInt16, _ characters: String, _ modifiers: NSEvent.ModifierFlags = []) async {
                 let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
                                              windowNumber: window.windowNumber, context: nil, characters: characters,
@@ -510,6 +544,8 @@
                     view.undoManager?.undo()
                     await pause(100)
                 }
+
+                await notes()
 
                 log.append(failures == 0 ? "all ok" : "\(failures) failed")
                 try? log.joined(separator: "\n").write(to: report, atomically: true, encoding: .utf8)

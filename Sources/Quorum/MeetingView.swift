@@ -226,7 +226,7 @@ struct MeetingView: View {
             ZStack {
                 if isOpen(.minutes) { scrolling(.minutes) { minutesPage }.seen(page == .minutes) }
                 if isOpen(.transcript) { transcriptPage.seen(page == .transcript) }
-                if isOpen(.notes) { scrolling(.notes) { NotesEditor(draft: notes) }.seen(page == .notes) }
+                if isOpen(.notes) { scrolling(.notes) { NotesEditor(draft: notes) { model.player.play(from: $0) } }.seen(page == .notes) }
             }
         }
     }

@@ -141,6 +141,11 @@ private func transcript(_ turns: [Turn]) -> Transcript {
         let marks = Moments.marks(in: notes + "\n[00:10] no star\n★ no time")
         #expect(marks.map(\.t) == [754, 3725] && marks.map(\.text) == ["", "chốt ngày"])
 
+        #expect(Moments.stamp(of: "[12:34] ★ chốt ngày") == .init(clock: "12:34", isStarred: true, words: "chốt ngày"))
+        #expect(Moments.stamp(of: "[1:02:05] hỏi lại") == .init(clock: "1:02:05", isStarred: false, words: "hỏi lại"))
+        #expect(Moments.stamp(of: "[todo] hỏi lại") == nil && Moments.stamp(of: "12:34 hỏi lại") == nil)
+        for line in ["[12:34] ★ chốt ngày", "[1:02:05] hỏi lại", "[12:34] ★ "] { #expect(Moments.stamp(of: line).map { $0.prefix + $0.words } == line) }
+
         var meeting = Meeting(id: "m", title: "", startedAt: .now, app: nil)
         meeting.notes = notes
         #expect(MinutesWriter.user(lines: [], meeting: meeting).contains("★ marks a moment the user found important"))

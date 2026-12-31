@@ -63,13 +63,13 @@ struct NotesEditor: View {
     var fills = false
     /// Said below the placeholder, where the page has more to tell.
     var hint: String?
-    @FocusState private var focused: Bool
+    /// Plays from a time that was clicked, once there is a recording to play.
+    var play: ((Double) -> Void)?
+    @State private var height: CGFloat = 0
 
     var body: some View {
-        JumpingEditor(text: $draft.text, jumps: draft.jumps)
-            .font(.reading).lineSpacing(4).scrollContentBackground(.hidden).scrollDisabled(!fills)
-            .focused($focused)
-            .frame(minHeight: 180, maxHeight: fills ? .infinity : nil, alignment: .topLeading).fixedSize(horizontal: false, vertical: !fills).padding(.leading, -5)
+        NotesText(text: $draft.text, jumps: draft.jumps, scrolls: fills, play: play, height: $height)
+            .frame(height: fills ? nil : max(height, 180)).frame(maxHeight: fills ? .infinity : nil)
             .overlay(alignment: .topLeading) {
                 if draft.text.isEmpty {
                     VStack(alignment: .leading, spacing: Space.s) {
@@ -79,8 +79,6 @@ struct NotesEditor: View {
                     .foregroundStyle(.tertiary).allowsHitTesting(false)
                 }
             }
-            .accessibilityLabel(tr("Notes"))
-            .onChange(of: draft.jumps) { focused = true }
             .onDisappear { draft.flush() }
     }
 }
