@@ -148,7 +148,7 @@ Meetings are plain files in `~/Library/Application Support/Quorum/meetings/<id>/
 
 ## Code
 
-Without a Mac at hand, push a branch and open a pull request: CI builds and tests the app on macOS and attaches pictures of its screens, drawn from the made-up meetings in `Tests/Demo`.
+Without a Mac at hand, push a branch and open a pull request: CI builds and tests the app on macOS and attaches pictures of its screens, drawn from the sample meetings in `Tests/Demo`.
 
 To add a language, copy `Resources/Localization/vi.lproj` and translate the right-hand side. A test checks that no text of the app is missing.
 
@@ -156,4 +156,4 @@ To add a language, copy `Resources/Localization/vi.lproj` and translate the righ
 
 ## License
 
-[MIT](LICENSE), except `Vendor/FluidAudio` (Apache 2.0) and the models and sound clip under `Resources` (CC BY 4.0), each with its own license file.
+[MIT](LICENSE), except `Vendor/FluidAudio` (Apache 2.0) and the models and sound clip under `Resources` (CC BY 4.0), each with its own license file. The kick-off in `Tests/Demo` is taken from meeting ES2002a of the [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) (CC BY 4.0), shortened and lightly trimmed; its minutes were written for the pictures.

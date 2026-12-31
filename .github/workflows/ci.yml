@@ -23,7 +23,7 @@ jobs:
         run: scripts/test.sh
       - name: Build
         run: scripts/build-app.sh --debug
-      # The app draws its own screens from the made-up meetings in Tests/Demo.
+      # The app draws its own screens from the sample meetings in Tests/Demo.
       - name: Screens
         run: |
           for language in en vi; do

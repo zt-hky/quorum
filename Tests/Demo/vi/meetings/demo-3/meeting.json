@@ -1,15 +1,16 @@
 {
   "id": "demo-3",
-  "title": "Chốt lịch cutover Airflow",
+  "title": "Khởi động dự án: điều khiển từ xa mới",
   "titleEdited": false,
   "startedAt": "2026-12-30T03:00:00Z",
-  "duration": 61.58403939203986,
+  "duration": 1272,
   "app": "Google Meet",
-  "state":"processed",
+  "state": "processed",
   "notes": "",
   "speakerNames": {
-    "s1": "Lan",
-    "s2": "Minh"
+    "s1": "David",
+    "s2": "Craig",
+    "s3": "Andrew"
   },
   "recognised": [
     "s2"

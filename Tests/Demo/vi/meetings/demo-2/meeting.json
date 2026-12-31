@@ -1,15 +1,16 @@
 {
   "id": "demo-2",
-  "title": "Sync tuần nhóm Data",
+  "title": "Go-live app đặt hàng mới",
   "titleEdited": false,
   "startedAt": "2026-12-29T07:30:00Z",
-  "duration": 61.58403939203986,
-  "app": "Google Meet",
+  "duration": 1080,
+  "app": "Microsoft Teams",
   "state": "recorded",
   "notes": "",
   "speakerNames": {
-    "s1": "Lan",
-    "s2": "Minh"
+    "s1": "Hà",
+    "s2": "Linh",
+    "s3": "Quân"
   },
   "recognised": [
     "s2"

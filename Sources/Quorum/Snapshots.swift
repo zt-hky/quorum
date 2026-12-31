@@ -98,13 +98,13 @@
             await page("transcript", m, .init(page: .transcript))
             await page("notes", m, .init(page: .notes))
             await page("inspector", m, .init(inspector: true), width: 1320)
-            await page("find", m, .init(page: .transcript, find: L10n.language == "vi" ? "thu nam" : "thursday"))
-            await page("search", m, search: L10n.language == "vi" ? "chot cutover" : "billing")
+            await page("find", m, .init(page: .transcript, find: "remote"))
+            await page("search", m, search: L10n.language == "vi" ? "cua hang" : "stores")
             await page("compare", m, .init(page: .transcript, comparing: true))
             if wants("sidebar") { await shootSidebar(model, file("sidebar")) }
             if let transcript = transcripts.first, wants("parts") {
                 let cast = Cast(model: model, meeting: m, transcript: transcript, sampler: VoiceSampler(), seen: ["Hoa", "Nguyễn Tuấn"], merge: { _, _ in })
-                let lesson = (turn: transcript.turns[0].id, words: [Keyword("Snowflake", heard: ["sờ nâu phờ lếch"])])
+                let lesson = (turn: transcript.turns[0].id, words: [Keyword("go-live", heard: ["gâu lai"])])
                 await shoot(ScrollView { TranscriptView(cast: cast, transcript: transcript, save: { _ in }, lesson: lesson).padding(30) }, 800, 420, file("lesson"))
                 await shoot(SpeakerCard(cast: cast, speaker: "s2") {}, 300, 300, file("speaker"))
                 // Drawn alone as well: on a locked screen the column beside the page comes out empty.
@@ -116,7 +116,7 @@
                 let docs = MeetingDocs()
                 await docs.load(m.id, from: model.library)
                 let kept = model.settings.keywords
-                model.settings.keywords = [Keyword("cutover"), Keyword("dbt"), Keyword("BigQuery"), Keyword("Airflow")]
+                model.settings.keywords = [Keyword("go-live"), Keyword("rollback"), Keyword("staging"), Keyword("load test")]
                 await suggesting(model, in: open.id) {
                     await shoot(MeetingInspector(model: model, meeting: open, docs: docs, cast: asked, runAgain: {}, compare: {}).background(Color(nsColor: .windowBackgroundColor)),
                                 280, 860, file("inspector-alone"))
@@ -129,7 +129,7 @@
             var blank = Meeting(id: "snap-new", title: tr("\("Google Meet") call"), startedAt: .now.addingTimeInterval(-3000), app: "Google Meet")
             blank.state = .recorded
             blank.duration = 2520
-            blank.notes = "[12:11] hỏi lại vụ billing\n" + Moments.line(at: 1290, "chốt ngày cutover")
+            blank.notes = "[12:11] hỏi lại giá bán\n" + Moments.line(at: 1290, "chốt ngày go-live")
             model.settings = saved
             await page("new-setup", blank)
             if ownSettings {
@@ -156,7 +156,7 @@
 
             if ownSettings, let transcript = transcripts.first {
                 // Recording, with words as they are said.
-                var live = Meeting(id: "snap-live", title: "Review tiến độ Airflow", startedAt: .now, app: "Google Meet")
+                var live = Meeting(id: "snap-live", title: "Chốt kế hoạch go-live", startedAt: .now, app: "Google Meet")
                 live.notes = blank.notes
                 live.speakerNames = ["s2": "Lan", "s3": "Minh"]
                 if model.meeting(live.id) == nil { model.add(live) }
@@ -219,7 +219,7 @@
 
         /// The rows of the list drawn plainly: on a locked screen the real list comes out empty.
         private static func shootSidebar(_ model: AppModel, _ file: URL) async {
-            var failed = Meeting(id: "snap-row-failed", title: "Phỏng vấn ứng viên kỹ sư dữ liệu cấp cao cho nhóm nền tảng, vòng hai", startedAt: .now.addingTimeInterval(-7200), app: nil)
+            var failed = Meeting(id: "snap-row-failed", title: "Phỏng vấn ứng viên trưởng nhóm bán hàng khu vực miền Nam, vòng hai", startedAt: .now.addingTimeInterval(-7200), app: nil)
             failed.state = .recorded
             failed.duration = 3960
             failed.problems = ["x"]
@@ -228,7 +228,7 @@
             fresh.title = "Stand-up"
             fresh.problems = []
             fresh.duration = 540
-            let word = L10n.language == "vi" ? "chot cutover" : "billing"
+            let word = L10n.language == "vi" ? "cua hang" : "stores"
             let found = await model.spoken.search(word, in: model.meetings, of: model.library)
             let rows = VStack(alignment: .leading, spacing: 0) {
                 ForEach(model.meetings + [failed, fresh]) { meeting in
