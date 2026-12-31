@@ -2,7 +2,7 @@
 
 A native macOS app that records meetings, transcribes them and writes the minutes, on the Mac itself. No bot joins the call.
 
-[Website](https://quorum.agentbox.io.vn) | [Download](https://github.com/zt-hky/quorum/releases/latest/download/Quorum.dmg)
+[Website](https://quorum.agentbox.io.vn) | [Install](#install)
 
 ![The minutes of a meeting in Quorum: summary, decisions, tasks and open questions, each with its time](docs/minutes.png)
 
@@ -32,7 +32,13 @@ The ledger below the switch (`ledger.json`) lists the last 500 times something l
 
 Needs an Apple Silicon Mac with macOS 14.4 (Sonoma) or later. It is one download for all of them; before macOS 26 the app looks plainer, without the glass.
 
-Download [Quorum.dmg](https://github.com/zt-hky/quorum/releases/latest/download/Quorum.dmg), open it and drag Quorum to Applications. The app has no Apple Developer signature, so macOS blocks the first start: open System Settings → Privacy & Security, scroll down and click **Open Anyway**.
+Paste this line into Terminal; the same line updates Quorum later:
+
+```bash
+curl -fsSL https://quorum.agentbox.io.vn/install.sh | bash
+```
+
+[The script](https://quorum.agentbox.io.vn/install.sh) downloads the newest release, compares its checksum and puts the app into Applications. The app has no Apple Developer signature, so macOS blocks a copy that came through the browser. If you take [Quorum.dmg](https://github.com/zt-hky/quorum/releases/latest/download/Quorum.dmg) all the same, drag Quorum to Applications, try to open it once, then click **Open Anyway** in System Settings → Privacy & Security.
 
 Three steps follow; each can be skipped, and Settings → General opens them again.
 
