@@ -9,7 +9,8 @@
     /// meeting with the engines and writers of the settings and quits; `QUORUM_JOIN=<id>,<id>` merges those meetings and quits;
     /// `QUORUM_SNAPSHOT_ONLY=panel` draws the floating panel alone and
     /// `QUORUM_SNAPSHOT_ONLY=setup` the set-up and the settings, and `QUORUM_PANEL=<file>` walks the real panel through its states (see
-    /// `PanelTour`); `QUORUM_VOICES=<folder>` writes the voiceprint of every WAV there.
+    /// `PanelTour`); `QUORUM_VOICES=<folder>` writes the voiceprint of every WAV there. `QUORUM_LYRICS=<file>` times and checks the transcript page
+    /// (see `LyricsTour`).
     @MainActor
     enum Snapshots {
         static func runIfAsked(_ model: AppModel) -> Bool {
@@ -45,6 +46,10 @@
             }
             if let path = ProcessInfo.processInfo.environment["QUORUM_PANEL"] {
                 PanelTour.run(model, report: URL(filePath: path))
+                return true
+            }
+            if let path = ProcessInfo.processInfo.environment["QUORUM_LYRICS"], ProcessInfo.processInfo.environment["QUORUM_ROOT"] != nil {
+                LyricsTour.run(model, report: URL(filePath: path))
                 return true
             }
             guard let path = ProcessInfo.processInfo.environment["QUORUM_SNAPSHOT"] else { return false }
@@ -111,11 +116,12 @@
             await page("find", m, .init(page: .transcript, find: L10n.language == "vi" ? "sân khấu" : "remote"))
             await page("search", m, search: L10n.language == "vi" ? "cua hang" : "stores")
             await page("compare", m, .init(page: .transcript, comparing: true))
+            await LyricsTour.pictures(model, file, only)
             if wants("sidebar") { await shootSidebar(model, file("sidebar")) }
             if let transcript = transcripts.first, wants("parts") {
                 let cast = Cast(model: model, meeting: m, transcript: transcript, sampler: VoiceSampler(), seen: ["Hoa", "Nguyễn Tuấn"], merge: { _, _ in })
                 let lesson = (turn: transcript.turns[0].id, words: [Keyword("go-live", heard: ["gâu lai"])])
-                await shoot(ScrollView { TranscriptView(cast: cast, transcript: transcript, save: { _ in }, lesson: lesson).padding(30) }, 800, 420, file("lesson"))
+                await shoot(TranscriptView(cast: cast, transcript: transcript, save: { _ in }, lesson: lesson), 800, 420, file("lesson"))
                 await shoot(SpeakerCard(cast: cast, speaker: "s2") {}, 300, 300, file("speaker"))
                 // Drawn alone as well: on a locked screen the column beside the page comes out empty.
                 var open = m

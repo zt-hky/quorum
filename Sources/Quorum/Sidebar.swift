@@ -185,12 +185,13 @@ struct EmptyLibrary: View {
             Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record."))
         } actions: {
             VStack(spacing: Space.m) {
-                Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill").padding(.horizontal, Space.s) }
-                    .buttonStyle(.borderedProminent).tint(Ink.recordFill).controlSize(.large)
+                Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill") }.buttonStyle(PillButton(role: .record))
                 Button(tr("Import audio or video…")) { model.chooseImport() }.buttonStyle(.link)
                 SetupReminder(model: model).padding(.top, Space.s)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .firstPage()
     }
 }
 

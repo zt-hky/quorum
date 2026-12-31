@@ -1,9 +1,10 @@
 import QuorumCore
 import SwiftUI
 
-/// The transcript as a conversation. A turn is corrected where it stands, given to another speaker, cut in two or joined with
-/// the one above; the places found by ⌘F are marked in it.
-struct TranscriptView: View {
+/// The transcript as a conversation that follows the sound, like the words of a song. A turn is corrected where it stands, given to
+/// another speaker, cut in two or joined with the one above; the places found by ⌘F are marked in it. It scrolls by itself: the
+/// rows are drawn by `TurnsView`, as a long meeting is far too much for one SwiftUI view per line.
+struct TranscriptView<Header: View>: View {
     let cast: Cast
     let transcript: Transcript
     var found: [Found] = []
@@ -13,54 +14,35 @@ struct TranscriptView: View {
     let save: (Transcript) -> Void
     /// What the last correction taught, offered below the line it was made in.
     @State var lesson: (turn: Int, words: [Keyword])?
-    @State private var editing: Int?
+    /// What stands above the first line and scrolls away with it.
+    @ViewBuilder var header: () -> Header
 
     private var model: AppModel { cast.model }
 
     var body: some View {
-        let marks = Dictionary(grouping: found, by: \.turn), open = cast.open.count
-        LazyVStack(alignment: .leading, spacing: Space.s) {
+        GeometryReader { area in
+            TranscriptPage(content: TranscriptContent(
+                cast: cast, transcript: transcript, found: found, current: current, inset: area.safeAreaInsets.top, bottom: area.safeAreaInsets.bottom,
+                header: AnyView(top),
+                lesson: lesson.map { ($0.turn, AnyView(offer($0.words))) }, save: save, edit: edit, split: split))
+                // Under the buttons of the window and the player, where the words fade out.
+                .ignoresSafeArea(.container, edges: [.top, .bottom])
+        }
+    }
+
+    private var top: some View {
+        let open = cast.open.count
+        return VStack(alignment: .leading, spacing: Space.xl) {
+            header()
             if open > 0 {
                 // A name the app guessed, or none at all: said once, above the first line, where it is seen without opening anything.
                 Button(action: askWho) {
                     Label(open == 1 ? tr("One voice to name or confirm") : tr("\(open) voices to name or confirm"), systemImage: "person.fill.questionmark")
                         .labelGap(6).chip()
                 }
-                .buttonStyle(.plain).foregroundStyle(Ink.quiet).padding(.horizontal, Space.m).padding(.bottom, Space.xs)
-            }
-            ForEach(transcript.turns) { turn in
-                TurnRow(cast: cast, turn: turn, marks: marks[turn.id]?.map(\.range) ?? [], current: current?.turn == turn.id ? current?.range : nil,
-                        isEditing: Binding(get: { editing == turn.id }, set: { editing = $0 ? turn.id : nil }),
-                        commit: { edit(turn.id, $0) }, split: { split(turn.id, $0, $1) }) {
-                    menu(turn)
-                } below: {
-                    if let lesson, lesson.turn == turn.id { offer(lesson.words) }
-                }
-                .id(turn.id)
+                .buttonStyle(.plain).foregroundStyle(Ink.quiet).padding(.bottom, -Space.m)
             }
         }
-        .padding(.horizontal, -Space.m)
-    }
-
-    @ViewBuilder private func menu(_ turn: Turn) -> some View {
-        Button(tr("Play from \(clock(turn.t0))"), systemImage: "play") { model.player.play(from: turn.t0) }
-        Divider()
-        Menu(tr("Said by somebody else")) {
-            ForEach(transcript.speakers.filter { $0 != turn.speaker }, id: \.self) { speaker in
-                Button(cast.meeting.name(of: speaker)) { change { $0.assign(turn.id, to: speaker) } }
-            }
-            Divider()
-            Button(tr("A new speaker")) { change { $0.assign(turn.id, to: $0.newSpeaker(besides: cast.meeting.speakerNames.keys)) } }
-        }
-        Button(tr("Split in two…"), systemImage: "scissors") { editing = turn.id }
-        Button(tr("Join with the turn above"), systemImage: "arrow.up.to.line") { change { $0.joinWithPrevious(turn.id) } }
-            .disabled(turn.id == transcript.turns.first?.id)
-    }
-
-    private func change(_ work: (inout Transcript) -> Void) {
-        var copy = transcript
-        work(&copy)
-        if copy != transcript { save(copy) }
     }
 
     private func offer(_ words: [Keyword]) -> some View {
@@ -72,18 +54,17 @@ struct TranscriptView: View {
                     Button(tr("Always")) {
                         model.settings.keywords.remember(word)
                         save(transcript.applying(KeywordFixer(model.settings.keywords)))
-                        withMotion { lesson = nil }
+                        lesson = nil
                     }
                     Button(tr("No")) {
                         model.dismiss(word.text)
-                        withMotion { lesson = nil }
+                        lesson = nil
                     }.buttonStyle(.borderless).foregroundStyle(Ink.quiet)
                 }
             }
         }
         .font(.detail).controlSize(.small)
         .padding(.horizontal, Space.m).padding(.vertical, Space.s).background(Ink.mine.opacity(0.08), in: .rect(cornerRadius: Radius.chip))
-        .transition(.opacity)
     }
 
     private func edit(_ id: Int, _ text: String) {
@@ -94,7 +75,9 @@ struct TranscriptView: View {
         let learned = KeywordFixer.learn(from: copy.turns[i].text, to: text).filter { word in
             known.fix(Turns.words(of: word.heard[0], t0: 0, t1: 1)).map(\.text).joined(separator: " ") != word.text
         }
-        withMotion { lesson = learned.isEmpty ? nil : (id, learned) }
+        // Putting back what a keyword was written over teaches only that it was wrong there.
+        let offered = learned.filter { !model.suggestions.takesBack($0) }
+        lesson = offered.isEmpty ? nil : (id, offered)
         // For later, when this offer is passed over.
         model.notice { $0.correct(learned, in: cast.meeting.id, languages: model.settings.languages) }
         copy.turns[i].setText(text)
@@ -112,87 +95,46 @@ struct TranscriptView: View {
     }
 }
 
-private struct TurnRow<Items: View, Below: View>: View {
-    let cast: Cast
-    let turn: Turn
-    let marks: [Range<Int>]
-    let current: Range<Int>?
-    @Binding var isEditing: Bool
-    let commit: (String) -> Void
-    let split: (String, Int) -> Void
-    @ViewBuilder let items: Items
-    @ViewBuilder let below: Below
-    @State private var hovering = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 13) {
-            Avatar(name: cast.meeting.name(of: turn.speaker), color: Ink.of(turn.speaker), size: 32)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: Space.s) {
-                    SpeakerName(cast: cast, speaker: turn.speaker)
-                    TimeChip(time: turn.t0, player: cast.model.player, lit: hovering)
-                    Spacer(minLength: 0)
-                    MoreMenu(shown: hovering) { items }
-                }
-                TurnText(turn: turn, marks: marks, current: current, isEditing: $isEditing, commit: commit, split: split).font(.reading).lineSpacing(5)
-                below
-            }
-        }
-        .padding(Space.m)
-        .background { NowPlaying(player: cast.model.player, range: turn.t0...max(turn.t0, turn.t1), color: Ink.of(turn.speaker)) }
-        .contentShape(.rect)
-        .onHover { hovering = $0 }
-        .contextMenu { items }
+extension TranscriptView where Header == EmptyView {
+    init(cast: Cast, transcript: Transcript, save: @escaping (Transcript) -> Void, lesson: (turn: Int, words: [Keyword])? = nil) {
+        self.init(cast: cast, transcript: transcript, save: save, lesson: lesson) { EmptyView() }
     }
 }
 
-/// The words of one turn. Plain text until it is clicked or, with the keyboard, pressed; then a field with the cursor, which
-/// also says where to cut.
-private struct TurnText: View {
+/// The words of one turn as a field with the cursor, which also says where to cut.
+struct TurnEditor: View {
     let turn: Turn
-    let marks: [Range<Int>]
-    let current: Range<Int>?
-    @Binding var isEditing: Bool
     let commit: (String) -> Void
     let split: (String, Int) -> Void
+    let close: () -> Void
     @State private var draft = ""
     @State private var cursor: Range<String.Index>?
-    @State private var hovering = false
+    /// The field loses the keyboard again while it is taken away.
+    @State private var isDone = false
     @FocusState private var focused: Bool
 
     var body: some View {
-        if isEditing {
-            VStack(alignment: .leading, spacing: 6) {
-                CursorText(kind: .field, text: $draft, cursor: $cursor)
-                    .textFieldStyle(.plain).focused($focused)
-                    .onAppear {
-                        draft = turn.text
-                        focused = true
-                    }
-                    .onSubmit(finish)
-                    .onExitCommand { isEditing = false }
-                HStack(spacing: Space.s) {
-                    Button(tr("Split here")) {
-                        if let cut { split(draft, cut) }
-                        isEditing = false
-                    }
-                    .disabled(cut == nil)
-                    Button(tr("Done"), action: finish)
-                    Text(tr("To split, put the cursor where the next speaker begins.")).foregroundStyle(Ink.quiet)
+        VStack(alignment: .leading, spacing: 6) {
+            CursorText(kind: .field, text: $draft, cursor: $cursor)
+                .textFieldStyle(.plain).focused($focused).font(.spoken).lineSpacing(TranscriptPane.lineSpacing)
+                .onAppear {
+                    draft = turn.text
+                    focused = true
                 }
-                .font(.detail).controlSize(.small)
+                .onSubmit(finish)
+                .onExitCommand { end() }
+            HStack(spacing: Space.s) {
+                Button(tr("Split here")) {
+                    if let cut { split(draft, cut) }
+                    end()
+                }
+                .disabled(cut == nil)
+                Button(tr("Done"), action: finish)
+                Text(tr("To split, put the cursor where the next speaker begins.")).foregroundStyle(Ink.quiet).lineLimit(2)
             }
-            .onChange(of: focused) { if !focused, isEditing { finish() } }
-        } else {
-            Button { isEditing = true } label: {
-                Text(Self.marked(turn.text, marks, current))
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .background { RoundedRectangle(cornerRadius: 6).fill(.primary.opacity(hovering ? 0.05 : 0)).padding(.horizontal, -6).padding(.vertical, -3) }
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain).onHover { hovering = $0 }
-            .accessibilityHint(tr("Click to edit"))
+            .font(.detail).controlSize(.small)
         }
+        .onChange(of: focused) { if !focused { finish() } }
     }
 
     /// Where the cursor is, as an offset of characters, when a cut there leaves words on both sides.
@@ -206,30 +148,15 @@ private struct TurnText: View {
     }
 
     private func finish() {
+        guard !isDone else { return }
         if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { commit(draft) }
-        isEditing = false
+        end()
     }
 
-    /// Found places get a background and the one the search is at an underline as well, so it is not told by colour alone.
-    private static func marked(_ text: String, _ marks: [Range<Int>], _ current: Range<Int>?) -> AttributedString {
-        var out = AttributedString(text)
-        for mark in marks where mark.upperBound <= text.count {
-            let from = out.index(out.startIndex, offsetByCharacters: mark.lowerBound), to = out.index(out.startIndex, offsetByCharacters: mark.upperBound)
-            out[from..<to].backgroundColor = Ink.theirs.opacity(mark == current ? 0.5 : 0.2)
-            if mark == current { out[from..<to].underlineStyle = .single }
-        }
-        return out
-    }
-}
-
-/// Apart from the row, so playing redraws highlights and not the text of the whole transcript.
-private struct NowPlaying: View {
-    let player: Player
-    let range: ClosedRange<Double>
-    let color: Color
-    var body: some View {
-        let on = player.time > 0 && range.contains(player.time)
-        RoundedRectangle(cornerRadius: Radius.card).fill(color.opacity(on ? 0.1 : 0)).animation(Motion.isReduced ? nil : .easeOut(duration: 0.2), value: on)
+    private func end() {
+        guard !isDone else { return }
+        isDone = true
+        close()
     }
 }
 

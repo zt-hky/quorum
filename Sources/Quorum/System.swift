@@ -267,6 +267,12 @@ final class Player {
     private(set) var meetingID: String?
     private(set) var time = 0.0
     private(set) var isPlaying = false
+    /// Counts the jumps, so that whatever follows the sound can tell one from the ticks of playing.
+    private(set) var seeks = 0
+    /// The waveform is being dragged: what follows the sound then keeps up at once.
+    @ObservationIgnored var isScrubbing = false
+    /// The stretch of the meeting the transcript page shows, for the timeline to mark.
+    var shown: ClosedRange<Double>?
     var rate: Float = 1 { didSet { players.forEach { $0.rate = rate } } }
     private var players: [AVAudioPlayer] = []
     private var timer: Timer?
@@ -325,6 +331,7 @@ final class Player {
         pause()
         time = min(max(t, 0), players.first?.duration ?? 0)
         players.forEach { $0.currentTime = time }
+        seeks += 1
         if wasPlaying { play() }
     }
 }

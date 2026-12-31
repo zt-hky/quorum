@@ -81,10 +81,11 @@ extension Library {
         let name = UUID().uuidString, folder = joining.appending(path: name)
         let staging = try Library(root: folder)
         do {
-            let lockFile = folder.appending(path: "lock")
-            FileManager.default.createFile(atPath: lockFile.path, contents: nil)
-            let lock = try FileHandle(forWritingTo: lockFile)
-            flock(lock.fileDescriptor, LOCK_EX | LOCK_NB)
+            // Not handed down to a program started meanwhile, which would keep it locked after this app has ended.
+            let file = open(folder.appending(path: "lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+            guard file >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            let lock = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+            flock(file, LOCK_EX | LOCK_NB)
 
             let base = parts[0].meeting.id
             try FileManager.default.createDirectory(at: staging.folder(base), withIntermediateDirectories: true)

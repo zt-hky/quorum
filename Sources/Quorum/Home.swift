@@ -72,14 +72,8 @@ struct Home: View {
             .frame(maxWidth: 980, alignment: .leading).frame(maxWidth: .infinity)
             .padding(.horizontal, Space.xxl).padding(.top, Space.l).padding(.bottom, Space.xxl)
         }
-        // Away from the top edge, where macOS would draw a line under a bar that is empty here.
-        .padding(.top, 1)
-        .mask(VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Space.m)
-            Color.black
-        })
-        .background { Backdrop() }
-        .navigationTitle(tr("Home")).withoutBarTitle()
+        .fadingTop()
+        .firstPage()
         .task(id: Changes(meetings: model.meetings.map { "\($0.id) \($0.minutesID ?? "")" }, busy: model.jobs.count)) { await tasks.load(model.meetings, from: model.library) }
     }
 
@@ -259,5 +253,18 @@ private struct RecordCard: View {
             }
             .clipShape(.rect(cornerRadius: Radius.paper))
         }
+    }
+}
+
+extension View {
+    /// What the window shows while no meeting is open.
+    func firstPage() -> some View {
+        background { Backdrop() }
+            .navigationTitle(tr("Home")).withoutBarTitle()
+            .toolbar {
+                // Without it macOS puts the button at the left.
+                if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) } else { ToolbarItem(placement: .primaryAction) { Spacer() } }
+                ToolbarItem(placement: .primaryAction) { SettingsLink { Label(tr("Settings…"), systemImage: "gearshape") }.help(tr("Settings…")) }
+            }
     }
 }

@@ -5,8 +5,6 @@ import SwiftUI
 struct Waveform: View, Equatable {
     var mic: [UInt8]
     var system: [UInt8]
-    /// Played part, 0...1; nil draws everything at full strength.
-    var progress: Double?
     var bar: CGFloat = 2
     var gap: CGFloat = 1.5
 
@@ -16,18 +14,17 @@ struct Waveform: View, Equatable {
             let above = Self.fit(mic, count), below = Self.fit(system, count)
             for i in 0..<count {
                 let x = CGFloat(i) * (bar + gap), up = max(above[i] * middle, bar / 2), down = max(below[i] * middle, bar / 2)
-                let opacity = progress.map { Double(i) / Double(count) < $0 ? 1 : 0.3 } ?? 1
                 // One capsule per moment, split at the middle line into the two voices.
                 let capsule = Path(roundedRect: CGRect(x: x, y: middle - up, width: bar, height: up + down), cornerRadius: bar / 2)
                 let quiet = above[i] < 0.03 && below[i] < 0.03
                 if quiet {
-                    context.fill(capsule, with: .color(.primary.opacity(0.18 * opacity + 0.04)))
+                    context.fill(capsule, with: .color(.primary.opacity(0.22)))
                 } else {
                     var top = context, bottom = context
                     top.clip(to: Path(CGRect(x: x, y: 0, width: bar, height: middle)))
-                    top.fill(capsule, with: .color((above[i] < 0.03 ? Ink.theirs : Ink.mine).opacity(opacity)))
+                    top.fill(capsule, with: .color(above[i] < 0.03 ? Ink.theirs : Ink.mine))
                     bottom.clip(to: Path(CGRect(x: x, y: middle, width: bar, height: middle)))
-                    bottom.fill(capsule, with: .color((below[i] < 0.03 ? Ink.mine : Ink.theirs).opacity(opacity)))
+                    bottom.fill(capsule, with: .color(below[i] < 0.03 ? Ink.mine : Ink.theirs))
                 }
             }
         }

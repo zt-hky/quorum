@@ -121,7 +121,7 @@ struct MeetingView: View {
         if isRecording { content } else {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom, spacing: 0) { PlayerBar(model: model, meeting: meeting) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { PlayerBar(model: model, meeting: meeting, transcript: transcript) }
                 .paper().padding([.horizontal, .bottom], 10)
         }
     }
@@ -181,28 +181,26 @@ struct MeetingView: View {
             } else {
                 TranscriptComparison(model: model, meeting: meeting, transcripts: docs.transcripts) { withMotion { comparing = false } }
             }
-        } else {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.xl) {
-                        header
-                        if docs.loaded { document }
-                    }
-                    .page().padding(.horizontal, 40).padding(.top, Space.m).padding(.bottom, 36)
-                }
-                .fadingTop()
+        } else if page == .transcript, docs.loaded, hasDocuments, let transcript, let cast {
+            // It scrolls by itself, the header along with it.
+            TranscriptView(cast: cast, transcript: transcript, found: found, current: current, askWho: { inspecting = true }, save: { save($0) }) { header }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if finding { FindBar(query: $query, count: found.count, current: place, step: step) { finding = false } }
                 }
-                .onChange(of: current) {
-                    if let current { withAnimation(Motion.spring) { proxy.scrollTo(current.turn, anchor: .center) } }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    header
+                    if docs.loaded { document }
                 }
+                .page().padding(.horizontal, 40).padding(.top, Space.xl).padding(.bottom, 36)
             }
+            .fadingTop()
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.m) {
             EditableText(text: Binding(get: { meeting.title }, set: { title in
                 model.update(meeting.id) {
                     $0.title = title.isEmpty ? $0.title : title
@@ -210,19 +208,36 @@ struct MeetingView: View {
                 }
             }), placeholder: tr("Meeting name"))
             .font(.pageTitle).accessibilityAddTraits(.isHeader)
-            Text(facts).font(.detail).foregroundStyle(Ink.quiet).textSelection(.enabled)
+            facts
             StatusLine(status: model.status(of: meeting, transcript: transcript, run: run, since: stepBegan), showsAction: hasDocuments || job != nil || !meeting.problems.isEmpty, act: act)
-                .padding(.top, Space.xs)
-            Divider().padding(.top, Space.s)
         }
     }
 
-    /// When, how long, where and how many.
-    private var facts: String {
-        var parts = [meeting.startedAt.long, length(inWords: meeting.duration)]
-        if let app = meeting.app { parts.append(app) }
-        if let count = transcript?.speakers.count, count > 1 { parts.append(tr("\(count) people")) }
-        return parts.joined(separator: " · ")
+    /// When, how long, where and who, each in a capsule of its own.
+    private var facts: some View {
+        Flow(spacing: 6) {
+            fact(meeting.startedAt.long, "calendar")
+            fact(length(inWords: meeting.duration), "clock")
+            if let app = meeting.app { fact(app, "video") }
+            if let speakers = transcript?.speakers, speakers.count > 1 {
+                HStack(spacing: 6) {
+                    HStack(spacing: -5) {
+                        ForEach(speakers.prefix(4), id: \.self) { speaker in
+                            Avatar(name: meeting.name(of: speaker), color: Ink.of(speaker), size: 18)
+                                .overlay(Circle().strokeBorder(Color(nsColor: .textBackgroundColor), lineWidth: 1.5))
+                        }
+                    }
+                    Text(tr("\(speakers.count) people"))
+                }
+                .padding(.leading, -5).chip()
+                .accessibilityElement(children: .ignore).accessibilityLabel(tr("\(speakers.count) people"))
+            }
+        }
+        .foregroundStyle(Ink.quiet)
+    }
+
+    private func fact(_ text: String, _ symbol: String) -> some View {
+        Label(text, systemImage: symbol).labelGap(5).chip()
     }
 
     @ViewBuilder private var document: some View {
@@ -250,10 +265,8 @@ struct MeetingView: View {
                 } else {
                     StartBlock(model: model, meeting: meeting, hasTranscript: true) { choosing = true }
                 }
-            case .transcript:
-                if let transcript, let cast {
-                    TranscriptView(cast: cast, transcript: transcript, found: found, current: current, askWho: { inspecting = true }) { save($0) }
-                }
+            // The transcript is a page of its own, see `content`.
+            case .transcript: EmptyView()
             case .notes: NotesEditor(draft: notes)
             }
         }

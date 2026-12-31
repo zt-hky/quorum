@@ -72,6 +72,11 @@
 "Where you named this voice in a meeting, the new name goes too." = "Cuộc họp nào bạn đã tự đặt tên cho giọng này cũng đổi theo tên mới.";
 "Whisper and online AI get them before they transcribe. Cohere on this Mac takes no words, so Quorum puts them right afterwards." = "Whisper và AI trực tuyến nhận danh sách này trước khi chép lời. Cohere trên máy Mac không nhận trước được, nên Quorum sửa lại sau khi chép.";
 "Your browser extension tells Quorum when you join." = "Tiện ích trình duyệt sẽ báo cho Quorum khi bạn vào họp.";
+"Back 10 seconds" = "Tua lại 10 giây";
+"Back to now" = "Về đoạn đang phát";
+"Copy text" = "Sao chép văn bản";
+"Edit" = "Sửa";
+"Forward 10 seconds" = "Tua tới 10 giây";
 "a deleted meeting" = "cuộc họp đã xóa";
 "A link wants to record" = "Một liên kết muốn ghi âm";
 "A link wants to send “%@” to %@. You did not switch that on in Settings." = "Một liên kết muốn gửi “%@” đến %@. Bạn chưa bật việc này trong Cài đặt.";
