@@ -4,13 +4,14 @@
     import SwiftUI
 
     /// Debug builds only. With `QUORUM_SNAPSHOT=<folder>` the app draws its main screens to PNG files and quits (`QUORUM_ONLY=minutes,find`
-    /// draws only those of the main window, `QUORUM_LOOK=light` or `dark` only that appearance), and with
+    /// draws only those of the main window, `QUORUM_LOOK=light` or `dark` only that appearance, `QUORUM_SIZE=820x520` all of them in a window of that size, `QUORUM_INSPECTOR=1` all with
+    /// the inspector open), and with
     /// `QUORUM_DOWNLOAD=<model id>` it starts that download as if the button was clicked. `QUORUM_PROCESS=<meeting id>` processes that
     /// meeting with the engines and writers of the settings and quits; `QUORUM_JOIN=<id>,<id>` merges those meetings and quits;
     /// `QUORUM_SNAPSHOT_ONLY=panel` draws the floating panel alone and
     /// `QUORUM_SNAPSHOT_ONLY=setup` the set-up and the settings, and `QUORUM_PANEL=<file>` walks the real panel through its states (see
     /// `PanelTour`); `QUORUM_VOICES=<folder>` writes the voiceprint of every WAV there. `QUORUM_LYRICS=<file>` times and checks the transcript page
-    /// (see `LyricsTour`), `QUORUM_PAGES=<file>` goes through the pages of a meeting (see `PagesTour`), `QUORUM_EDITOR=<file>` types into the real editor of the minutes and checks what it made (see `EditorTour`).
+    /// (see `LyricsTour`), `QUORUM_PAGES=<file>` goes through the pages of a meeting and `QUORUM_COST=<file>` measures what showing a recording costs (see `PagesTour`), `QUORUM_EDITOR=<file>` types into the real editor of the minutes and checks what it made (see `EditorTour`).
     @MainActor
     enum Snapshots {
         static func runIfAsked(_ model: AppModel) -> Bool {
@@ -56,6 +57,10 @@
                 LyricsTour.run(model, report: URL(filePath: path))
                 return true
             }
+            if let path = ProcessInfo.processInfo.environment["QUORUM_COST"], ProcessInfo.processInfo.environment["QUORUM_ROOT"] != nil {
+                PagesTour.recordingCost(model, report: URL(filePath: path))
+                return true
+            }
             if let path = ProcessInfo.processInfo.environment["QUORUM_PAGES"], ProcessInfo.processInfo.environment["QUORUM_ROOT"] != nil {
                 PagesTour.run(model, report: URL(filePath: path))
                 return true
@@ -92,19 +97,24 @@
 
         /// The main window in every state a meeting can be in. `QUORUM_ONLY=name,name` draws just those.
         private static func shootMain(_ model: AppModel, _ file: (String) -> URL, _ only: [String]?) async {
+            let environment = ProcessInfo.processInfo.environment
+            let fixed = environment["QUORUM_SIZE"]?.split(separator: "x").compactMap { Double($0) }
+            let main = fixed.map { CGSize(width: $0[0], height: $0[1]) } ?? CGSize(width: 1180, height: 780)
             func page(_ name: String, _ meeting: Meeting, _ preview: MeetingView.Preview = .init(), search: String = "", width: CGFloat = 1180,
                   height: CGFloat = 780) async {
                 guard only?.contains(name) ?? true else { return }
+                var preview = preview
+                if environment["QUORUM_INSPECTOR"] != nil { preview.inspector = true }
                 let detail = MeetingView(model: model, meeting: meeting, preview: preview).id(name)
-                await shoot(MainView(model: model, preview: AnyView(detail), search: search), width, height, file(name))
+                await shoot(MainView(model: model, preview: AnyView(detail), search: search), fixed == nil ? width : main.width, fixed == nil ? height : main.height, file(name))
             }
             func wants(_ name: String) -> Bool { only?.contains(name) ?? true }
 
             if wants("library-empty"), let empty = try? AppModel(library: Library(root: FileManager.default.temporaryDirectory.appending(path: "quorum-empty-\(UUID().uuidString)"))) {
-                await shoot(MainView(model: empty, preview: AnyView(EmptyLibrary(model: empty))), 1180, 780, file("library-empty"))
+                await shoot(MainView(model: empty, preview: AnyView(EmptyLibrary(model: empty))), main.width, main.height, file("library-empty"))
                 model.keepLedger()
             }
-            if wants("home") { await shoot(MainView(model: model, preview: AnyView(Home(model: model))), 1180, 780, file("home")) }
+            if wants("home") { await shoot(MainView(model: model, preview: AnyView(Home(model: model))), main.width, main.height, file("home")) }
             // Not one of the meetings an earlier run of this left in the library for its pictures.
             guard let m = model.meetings.first(where: { !$0.id.hasPrefix("snap-") }) else { return }
             model.selection = m.id

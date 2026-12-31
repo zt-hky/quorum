@@ -88,6 +88,46 @@
             }
         }
 
+        /// The share of one core that the page, the floating panel and the menu bar take while a recording runs, without any sound or model.
+        static func recordingCost(_ model: AppModel, report: URL) {
+            Task {
+                NSApp.windows.forEach { $0.orderOut(nil) }
+                model.showsSetup = false
+                let meeting = Meeting(id: "snap-cost", title: "Cost", startedAt: .now, app: "Google Meet")
+                model.add(meeting)
+                model.pretend(recording: meeting.id)
+                model.selection = meeting.id
+                model.panel.send(.started)
+                let window = NSWindow(contentRect: .init(x: 80, y: 80, width: 1180, height: 780), styleMask: [.titled, .fullSizeContentView, .resizable], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                let host = NSHostingController(rootView: MainView(model: model).frame(minWidth: 820, minHeight: 520))
+                host.sceneBridgingOptions = [.toolbars, .title]
+                window.contentViewController = host
+                window.setContentSize(.init(width: 1180, height: 780))
+                Snapshots.show(window)
+                var pushes = 0
+                let ticker = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+                    MainActor.assumeIsolated {
+                        pushes += 1
+                        let level = 0.02 + 0.4 * abs(sin(Float(pushes) * 1.7)), mine = pushes / 25 % 2 == 0
+                        model.live.push(.init(mic: mine ? level : 0.0004, system: mine ? 0.0004 : level), elapsed: Double(pushes) / 10)
+                    }
+                }
+                func used() -> Double {
+                    var usage = rusage()
+                    getrusage(RUSAGE_SELF, &usage)
+                    return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+                }
+                try? await Task.sleep(for: .seconds(4))
+                let before = used()
+                try? await Task.sleep(for: .seconds(20))
+                let share = (used() - before) / 20
+                ticker.invalidate()
+                try? "\(share < 0.15 ? "ok  " : "FAIL") a recording on screen takes \(percent(share)) of a core".write(to: report, atomically: true, encoding: .utf8)
+                exit(share < 0.15 ? 0 : 1)
+            }
+        }
+
         private static func percent(_ part: Double) -> String { String(format: "%.3f%%", part * 100) }
 
         private static func find<T: NSView>(in view: NSView) -> T? {

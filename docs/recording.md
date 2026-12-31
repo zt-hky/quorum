@@ -19,7 +19,7 @@ Quorum notices a call by the apps that use the microphone; it hears nothing unti
 
 A small pill shows the time and both sides. Click it for notes and the live transcript, drag it anywhere, or tuck it into the edge of the screen.
 
-The menu bar always shows that a recording runs: its sign becomes a capsule with the time and the moving sound. Click it for the sound of both sides (you above the line, the others below), the words as they are said, a quick note and the stop button.
+The menu bar always shows that a recording runs: its sign becomes a red capsule with the time. Click it for the sound of both sides (you above the line, the others below), the words as they are said, a quick note and the stop button.
 
  The floating panel asks macOS to stay out of shared screens, although since macOS 15 ScreenCaptureKit ignores that.
 

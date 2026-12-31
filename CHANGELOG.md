@@ -23,6 +23,7 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 - The app could quit when the inspector was opened in a narrow window.
 - The app could quit during a long live transcript, after somebody spoke for long without a pause. Versions 0.3.1 and 0.3.2 have this fault.
 - The transcript was drawn twice when the inspector opened or closed.
+- Showing a running recording kept half a core busy: the sign in the menu bar was drawn several times a second. It is a red capsule with the time now.
 - Titles of browser tabs were never read, and tabs of Safari not at all.
 
 ## 0.3.2 (2026-12-31)

@@ -122,8 +122,8 @@
         var body: some View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(spacing: 28) {
-                    let signs = [MenuGlyph.idle, MenuGlyph.call, MenuGlyph.working(0.42), MenuGlyph.recording("12:34", model.live.beat, isWarning: false),
-                                 MenuGlyph.recording("1:12:34", nil, isWarning: true)]
+                    let signs = [MenuGlyph.idle, MenuGlyph.call, MenuGlyph.working(0.42), MenuGlyph.recording("12:34", isWarning: false),
+                                 MenuGlyph.recording("1:12:34", isWarning: true)]
                     ForEach(signs.indices, id: \.self) { Image(nsImage: signs[$0]) }
                     ForEach([0, 1, 3], id: \.self) { Image(nsImage: signs[$0]).scaleEffect(3).padding(.horizontal, 40) }
                 }

@@ -12,19 +12,21 @@ struct Waveform: View, Equatable {
         Canvas { context, size in
             let count = max(Int(size.width / (bar + gap)), 1), middle = size.height / 2
             let above = Self.fit(mic, count), below = Self.fit(system, count)
+            // Looked up once, not for each bar.
+            let mine = context.resolve(.color(Ink.mine)), theirs = context.resolve(.color(Ink.theirs)), still = context.resolve(.color(.primary.opacity(0.22)))
             for i in 0..<count {
                 let x = CGFloat(i) * (bar + gap), up = max(above[i] * middle, bar / 2), down = max(below[i] * middle, bar / 2)
                 // One capsule per moment, split at the middle line into the two voices.
                 let capsule = Path(roundedRect: CGRect(x: x, y: middle - up, width: bar, height: up + down), cornerRadius: bar / 2)
                 let quiet = above[i] < 0.03 && below[i] < 0.03
                 if quiet {
-                    context.fill(capsule, with: .color(.primary.opacity(0.22)))
+                    context.fill(capsule, with: still)
                 } else {
                     var top = context, bottom = context
                     top.clip(to: Path(CGRect(x: x, y: 0, width: bar, height: middle)))
-                    top.fill(capsule, with: .color(above[i] < 0.03 ? Ink.theirs : Ink.mine))
+                    top.fill(capsule, with: above[i] < 0.03 ? theirs : mine)
                     bottom.clip(to: Path(CGRect(x: x, y: middle, width: bar, height: middle)))
-                    bottom.fill(capsule, with: .color(below[i] < 0.03 ? Ink.mine : Ink.theirs))
+                    bottom.fill(capsule, with: below[i] < 0.03 ? mine : theirs)
                 }
             }
         }
@@ -57,8 +59,7 @@ struct LiveWaveform: View {
 struct LiveClock: View {
     let live: LiveLevels
     var body: some View {
-        Text(clock(live.elapsed)).monospacedDigit().contentTransition(Motion.isReduced ? .identity : .numericText())
-            .animation(Motion.spring, value: Int(live.elapsed))
+        Text(clock(Double(live.seconds))).monospacedDigit()
     }
 }
 
@@ -78,13 +79,61 @@ struct RecordMark: View {
     }
 }
 
+/// Breathes while a recording runs. Core Animation moves it: a pulse of SwiftUI lays out the whole window for each frame, all through a call.
 struct RecordDot: View {
     var size: CGFloat = 10
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        Image(systemName: "circle.fill").font(.system(size: size)).foregroundStyle(Ink.record)
-            .symbolEffect(.pulse, options: .repeating, isActive: !still).accessibilityLabel(tr("Recording"))
+        Breath(isStill: still).frame(width: size * 1.2, height: size * 1.2)
+            .accessibilityElement().accessibilityLabel(tr("Recording"))
+    }
+
+    private struct Breath: NSViewRepresentable {
+        let isStill: Bool
+
+        func makeNSView(context _: Context) -> DotView { DotView() }
+        func updateNSView(_ view: DotView, context _: Context) { view.isStill = isStill }
+    }
+
+    private final class DotView: NSView {
+        var isStill = false { didSet { if isStill != oldValue { breathe() } } }
+
+        override var wantsUpdateLayer: Bool { true }
+        override func hitTest(_: NSPoint) -> NSView? { nil }
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+        }
+
+        required init?(coder _: NSCoder) { fatalError() }
+
+        override func updateLayer() { layer?.backgroundColor = NSColor(Ink.record).cgColor }
+
+        override func layout() {
+            super.layout()
+            layer?.cornerRadius = bounds.height / 2
+        }
+
+        /// A layer loses its animations when it leaves the window.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil { breathe() }
+        }
+
+        private func breathe() {
+            layer?.removeAnimation(forKey: "breath")
+            guard !isStill else { return }
+            let breath = CABasicAnimation(keyPath: "opacity")
+            breath.fromValue = 1
+            breath.toValue = 0.4
+            breath.duration = 1
+            breath.autoreverses = true
+            breath.repeatCount = .infinity
+            breath.timingFunction = .init(name: .easeInEaseOut)
+            layer?.add(breath, forKey: "breath")
+        }
     }
 }
 

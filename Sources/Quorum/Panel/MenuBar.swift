@@ -2,8 +2,8 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-/// Always says whether a recording runs, also when the panel is hidden: then it is a capsule with the time, in which the bars of
-/// the app's sign move with both sides of the call. It has the colour of the menu bar: macOS shows its own dot for the microphone.
+/// Always says whether a recording runs, also when the panel is hidden: then it is a red capsule with the time. It changes once a
+/// second and does not move with the sound: macOS draws it anew for every screen and space, which cost a third of a core.
 struct MenuBarLabel: View {
     let model: AppModel
 
@@ -11,7 +11,7 @@ struct MenuBarLabel: View {
         let _ = model.settings.appLanguage
         if model.panel.state.isRecording {
             let time = clock(Double(model.live.seconds)), warning = model.panel.warning
-            Image(nsImage: MenuGlyph.recording(time, Motion.isReduced ? nil : model.live.beat, isWarning: warning != nil))
+            Image(nsImage: MenuGlyph.recording(time, isWarning: warning != nil))
                 .accessibilityLabel(tr("Quorum is recording") + ", \(time)" + (warning.map { ". " + $0.text } ?? ""))
         } else if let job = model.currentJob {
             HStack {
@@ -31,13 +31,14 @@ struct MenuBarLabel: View {
 enum MenuGlyph {
     private static let bar: CGFloat = 2, gap: CGFloat = 1.5, columns = 5, height: CGFloat = 18
     private static var width: CGFloat { CGFloat(columns) * (bar + gap) - gap }
-    private static let shape = LiveLevels.Beat(mine: [2, 5, 7, 3, 5], theirs: [1, 3, 4, 7, 2])
+    /// The heights of the bars above and below the line, the tallest being 7.
+    private static let shape: [(up: CGFloat, down: CGFloat)] = [(2, 1), (5, 3), (7, 4), (3, 7), (5, 2)]
 
-    static let idle = template(width) { draw(shape, at: 0) }
+    static let idle = template(width) { drawBars() }
 
     /// With a dot: there is a call that could be recorded.
     static let call = template(width + 4) {
-        draw(shape, at: 0)
+        drawBars()
         let dot = NSRect(x: width - 2, y: height - 8, width: 6, height: 6)
         NSGraphicsContext.current?.compositingOperation = .clear
         NSBezierPath(ovalIn: dot.insetBy(dx: -1.5, dy: -1.5)).fill()
@@ -49,28 +50,25 @@ enum MenuGlyph {
     static func working(_ fraction: Double?) -> NSImage {
         template(width) {
             NSColor.black.withAlphaComponent(0.35).setFill()
-            draw(shape, at: 0)
+            drawBars()
             NSColor.black.setFill()
             NSBezierPath(rect: NSRect(x: 0, y: 0, width: width * (fraction ?? 0.5), height: height)).addClip()
-            draw(shape, at: 0)
+            drawBars()
         }
     }
 
-    /// The capsule is what tells it from the sign at rest.
-    static func recording(_ time: String, _ beat: LiveLevels.Beat?, isWarning: Bool) -> NSImage {
-        let text = NSAttributedString(string: time, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.black])
-        let size = text.size(), total = 8 + width + 5 + ceil(size.width) + 8
-        return template(total) {
-            NSColor.black.withAlphaComponent(0.16).setFill()
-            NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: total, height: height), xRadius: height / 2, yRadius: height / 2).fill()
-            NSColor.black.setFill()
-            if isWarning, let mark = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold)) {
-                mark.draw(in: NSRect(x: 8 + (width - mark.size.width) / 2, y: (height - mark.size.height) / 2, width: mark.size.width, height: mark.size.height))
-            } else {
-                draw(beat ?? shape, at: 8, height: 13)
-            }
-            text.draw(at: NSPoint(x: 8 + width + 5, y: (height - size.height) / 2))
+    /// Red, with a dot, as recorders have it. A triangle instead of the dot: something is wrong with the recording.
+    static func recording(_ time: String, isWarning: Bool) -> NSImage {
+        let text = NSAttributedString(string: time, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .semibold), .foregroundColor: NSColor.white])
+        let mark = NSImage(systemSymbolName: isWarning ? "exclamationmark.triangle.fill" : "circle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: isWarning ? 10 : 6.5, weight: .semibold).applying(.init(paletteColors: [.white])))
+        let tall: CGFloat = 16, size = text.size(), dot = mark?.size ?? .zero, total = ceil(6 + dot.width + 4 + size.width + 7)
+        return NSImage(size: NSSize(width: total, height: tall), flipped: false) { all in
+            NSColor(Ink.recordFill).setFill()
+            NSBezierPath(roundedRect: all, xRadius: tall / 2, yRadius: tall / 2).fill()
+            mark?.draw(in: NSRect(x: 6, y: (tall - dot.height) / 2, width: dot.width, height: dot.height))
+            text.draw(at: NSPoint(x: 6 + dot.width + 4, y: (tall - size.height) / 2))
+            return true
         }
     }
 
@@ -84,15 +82,12 @@ enum MenuGlyph {
         return image
     }
 
-    /// Never shorter than a dot, so that silence is a line of dots and not nothing.
-    private static func draw(_ beat: LiveLevels.Beat, at x: CGFloat, height tall: CGFloat = 16) {
-        let middle = height / 2, longest = tall / 2 - 0.5
-        for i in 0..<columns {
-            let left = x + CGFloat(i) * (bar + gap)
-            func length(_ level: UInt8) -> CGFloat { max(CGFloat(level) / CGFloat(LiveLevels.Beat.loudest) * longest, bar) }
-            let up = length(beat.mine[i]), down = length(beat.theirs[i])
-            NSBezierPath(roundedRect: NSRect(x: left, y: middle + 0.5, width: bar, height: up), xRadius: bar / 2, yRadius: bar / 2).fill()
-            NSBezierPath(roundedRect: NSRect(x: left, y: middle - 0.5 - down, width: bar, height: down), xRadius: bar / 2, yRadius: bar / 2).fill()
+    private static func drawBars() {
+        let middle = height / 2, step: CGFloat = 7.5 / 7
+        for (i, (up, down)) in shape.enumerated() {
+            let left = CGFloat(i) * (bar + gap)
+            NSBezierPath(roundedRect: NSRect(x: left, y: middle + 0.5, width: bar, height: max(up * step, bar)), xRadius: bar / 2, yRadius: bar / 2).fill()
+            NSBezierPath(roundedRect: NSRect(x: left, y: middle - 0.5 - max(down * step, bar), width: bar, height: max(down * step, bar)), xRadius: bar / 2, yRadius: bar / 2).fill()
         }
     }
 }

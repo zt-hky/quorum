@@ -11,13 +11,6 @@ final class LiveLevels {
     private(set) var elapsed = 0.0
     /// Whole seconds, for what shows the time only.
     private(set) var seconds = 0
-    /// The last moments of both sides in a few steps, a few times a second: enough for the menu bar, which is costly to draw.
-    struct Beat: Equatable {
-        static let loudest: UInt8 = 7
-        var mine: [UInt8], theirs: [UInt8]
-    }
-    private(set) var beat = Beat(mine: Array(repeating: 0, count: 5), theirs: Array(repeating: 0, count: 5))
-    @ObservationIgnored private var pushes = 0
 
     func push(_ levels: Recorder.Levels, elapsed: Double) {
         mic.removeFirst()
@@ -26,14 +19,6 @@ final class LiveLevels {
         system.append(levels.system.squareRoot())
         self.elapsed = elapsed
         if seconds != Int(elapsed) { seconds = Int(elapsed) }
-        pushes += 1
-        if pushes % 3 == 0 {
-            func steps(_ levels: [Float]) -> [UInt8] {
-                (0..<5).map { i in UInt8(min((levels.suffix(15).dropFirst(i * 3).prefix(3).max() ?? 0) * 1.4, 1) * Float(Beat.loudest)) }
-            }
-            let new = Beat(mine: steps(mic), theirs: steps(system))
-            if new != beat { beat = new }
-        }
     }
 
     func reset() {

@@ -94,14 +94,16 @@ private struct LiveWave: View {
     var body: some View {
         Canvas { context, size in
             let bar = 3.5, step = 7.0, count = min(Int(size.width / step), live.mic.count), middle = size.height / 2
-            let left = size.width - Double(count) * step
+            let left = size.width - Double(count) * step, levels = (mine: live.mic.suffix(count).map(Double.init), theirs: live.system.suffix(count).map(Double.init))
+            // Looked up once, not for each bar.
+            let still = context.resolve(.color(.primary.opacity(0.16))), colors = [Speaker.me, Speaker.remote(1)].map { context.resolve(.color(Ink.bars(of: $0))) }
             for i in 0..<count {
-                let mine = Double(min(live.mic[live.mic.count - count + i], 1)), theirs = Double(min(live.system[live.system.count - count + i], 1))
                 // What is older fades.
                 let age = 0.35 + 0.65 * Double(i) / Double(max(count, 1)), x = left + Double(i) * step
-                for (level, isUp, speaker) in [(mine, true, Speaker.me), (theirs, false, Speaker.remote(1))] {
+                for (level, isUp) in [(min(levels.mine[i], 1), true), (min(levels.theirs[i], 1), false)] {
                     let height = max(level * (middle - 2), bar), box = CGRect(x: x, y: isUp ? middle - 1 - height : middle + 1, width: bar, height: height)
-                    context.fill(Path(roundedRect: box, cornerRadius: bar / 2), with: level < 0.03 ? .color(.primary.opacity(0.16)) : .color(Ink.bars(of: speaker).opacity(age)))
+                    context.opacity = level < 0.03 ? 1 : age
+                    context.fill(Path(roundedRect: box, cornerRadius: bar / 2), with: level < 0.03 ? still : colors[isUp ? 0 : 1])
                 }
             }
         }
@@ -116,7 +118,7 @@ private struct SidesHeard: View {
 
     var body: some View {
         let live = model.live
-        let mine = side(tr("You"), live.mic, Ink.mine, heard.mine), theirs = side(tr("Others"), live.system, Ink.theirs, heard.theirs)
+        let mine = side(tr("You"), Ink.mine, heard.mine), theirs = side(tr("Others"), Ink.theirs, heard.theirs)
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.xl) {
                 mine
@@ -126,7 +128,7 @@ private struct SidesHeard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .font(.detail)
-        .onChange(of: live.elapsed, initial: true) {
+        .onChange(of: live.seconds, initial: true) {
             if !heard.mine, live.mic.contains(where: { $0 > 0.05 }) { heard.mine = true }
             if !heard.theirs, live.system.contains(where: { $0 > 0.05 }) { heard.theirs = true }
         }
@@ -142,7 +144,7 @@ private struct SidesHeard: View {
         }
     }
 
-    private func side(_ name: String, _ levels: [Float], _ color: Color, _ isHeard: Bool) -> some View {
+    private func side(_ name: String, _ color: Color, _ isHeard: Bool) -> some View {
         HStack(spacing: Space.s) {
             Text(name).fontWeight(.medium)
             Circle().fill(isHeard ? color : .primary.opacity(0.2)).frame(width: 8, height: 8).accessibilityHidden(true)
