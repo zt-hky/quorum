@@ -10,13 +10,16 @@ public struct LiveLine: Identifiable, Hashable, Sendable {
     public var text: String
     /// The rest of `text` after this many characters may still change.
     public var settled: Int
+    /// The rest of `text` after this many characters is the phrase said last in the meeting; nothing of the other lines is.
+    public var fresh: Int
 
-    public init(id: Int, speaker: String, t0: Double, text: String, settled: Int) {
+    public init(id: Int, speaker: String, t0: Double, text: String, settled: Int, fresh: Int = .max) {
         self.id = id
         self.speaker = speaker
         self.t0 = t0
         self.text = text
         self.settled = settled
+        self.fresh = fresh
     }
 }
 
@@ -277,7 +280,10 @@ public struct LiveBoard: Sendable {
 
     public init() {}
 
-    public var lines: [LiveLine] { past + groups().map(line) }
+    public var lines: [LiveLine] {
+        let newest = entries.filter { !$0.words.isEmpty }.max { $0.t1 < $1.t1 }?.id
+        return past + groups().map { line($0, newest: newest) }
+    }
 
     /// Text of a phrase of one side: again and again while it grows, then once with `ended`.
     public mutating func put(_ text: String, mine: Bool, speaker: String, t0: Double, t1: Double, ended: Bool) {
@@ -335,16 +341,17 @@ public struct LiveBoard: Sendable {
         return out
     }
 
-    private func line(_ group: [Entry]) -> LiveLine {
-        let last = group[group.count - 1], before = group.dropLast().flatMap(\.words)
+    private func line(_ group: [Entry], newest: Int?) -> LiveLine {
+        let last = group[group.count - 1], before = group.dropLast().flatMap(\.words), old = before.joined(separator: " ").count
         return LiveLine(id: group[0].id, speaker: last.speaker, t0: group[0].t0, text: (before + last.words).joined(separator: " "),
-                        settled: (before + last.words.prefix(last.firm)).joined(separator: " ").count)
+                        settled: (before + last.words.prefix(last.firm)).joined(separator: " ").count,
+                        fresh: last.id == newest ? old + (old > 0 ? 1 : 0) : .max)
     }
 
     private mutating func retire(before t: Double) {
         let old = groups().prefix { $0.allSatisfy { $0.ended && $0.t1 < t } }
         guard let last = old.last?.last else { return }
-        past = (past + old.map(line)).suffix(Self.most)
+        past = (past + old.map { line($0, newest: nil) }).suffix(Self.most)
         entries.removeSubrange(...entries.firstIndex { $0.id == last.id }!)
     }
 }

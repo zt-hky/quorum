@@ -163,21 +163,17 @@ struct EmptyLibrary: View {
     let model: AppModel
 
     var body: some View {
-        if model.meetings.isEmpty {
-            ContentUnavailableView {
-                Label(tr("No meetings yet"), systemImage: "waveform")
-            } description: {
-                Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record."))
-            } actions: {
-                VStack(spacing: Space.m) {
-                    Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill").padding(.horizontal, Space.s) }
-                        .buttonStyle(.borderedProminent).tint(Ink.recordFill).controlSize(.large)
-                    Button(tr("Import audio or video…")) { model.chooseImport() }.buttonStyle(.link)
-                    SetupReminder(model: model).padding(.top, Space.s)
-                }
+        ContentUnavailableView {
+            Label(tr("No meetings yet"), systemImage: "waveform")
+        } description: {
+            Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record."))
+        } actions: {
+            VStack(spacing: Space.m) {
+                Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill").padding(.horizontal, Space.s) }
+                    .buttonStyle(.borderedProminent).tint(Ink.recordFill).controlSize(.large)
+                Button(tr("Import audio or video…")) { model.chooseImport() }.buttonStyle(.link)
+                SetupReminder(model: model).padding(.top, Space.s)
             }
-        } else {
-            ContentUnavailableView(tr("Choose a meeting"), systemImage: "sidebar.left")
         }
     }
 }

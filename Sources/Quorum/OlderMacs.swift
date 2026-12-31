@@ -53,12 +53,6 @@ extension View {
             }
         }
     }
-
-    /// A list that grows at its end and stays there unless the user scrolled up; a few lines begin at the top. macOS 14 puts them at the
-    /// bottom.
-    @ViewBuilder func staysAtEnd() -> some View {
-        if #available(macOS 15, *) { defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment) } else { defaultScrollAnchor(.bottom) }
-    }
 }
 
 private struct SpacedLabel: LabelStyle {

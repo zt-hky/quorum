@@ -17,11 +17,20 @@ enum Ink {
     /// For the smaller words of a page. Rows of the list keep the system's grey, which follows the selection.
     static let quiet = dynamic(Palette.quiet)
     private static let voices = Palette.voices.map(dynamic)
+    /// The dark bar of the player. What stands on it is white, or a speaker's colour from `onBar(_:)`.
+    static let bar = dynamic(Palette.bar)
+    static let glowMine = dynamic(Palette.glowMine), glowTheirs = dynamic(Palette.glowTheirs)
 
     /// The colour a speaker's name is written in.
     static func of(_ speaker: String) -> Color {
         guard speaker != Speaker.me else { return mine }
         return voices[(max(Int(speaker.dropFirst()) ?? 1, 1) - 1) % voices.count]
+    }
+
+    /// A speaker's colour on the bar, which is dark in both appearances.
+    static func onBar(_ speaker: String) -> Color {
+        let tone = speaker == Speaker.me ? Palette.mine : Palette.voices[(max(Int(speaker.dropFirst()) ?? 1, 1) - 1) % Palette.voices.count]
+        return dynamic(.init(tone.dark, tone.dark))
     }
 
     private static func dynamic(_ tone: Palette.Tone) -> Color {
@@ -41,6 +50,8 @@ extension Font {
     static let section = Font.title2.weight(.semibold)
     /// Minutes, transcript and notes.
     static let reading = Font.title3
+    /// What was said, large enough to follow from a distance while it is played.
+    static let spoken = Font.title2
     /// Names of things in lists and on buttons.
     static let strong = Font.headline
     static let detail = Font.callout
@@ -54,7 +65,7 @@ enum Space {
 }
 
 enum Radius {
-    static let chip: CGFloat = 10, card: CGFloat = 14, floating: CGFloat = 26
+    static let chip: CGFloat = 10, card: CGFloat = 14, bar: CGFloat = 18, paper: CGFloat = 20, floating: CGFloat = 26
 }
 
 enum Motion {
@@ -92,6 +103,23 @@ struct PillButton: ButtonStyle {
         case .record: AnyShapeStyle(Ink.recordFill)
         case .quiet: AnyShapeStyle(.primary.opacity(0.09))
         }
+    }
+}
+
+/// What the window stands on: a breath of the two colours of a call, the user's from above and the others' from the far corner.
+struct Backdrop: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        GeometryReader { area in
+            let reach = max(area.size.width, area.size.height), strength = scheme == .dark ? 0.75 : 0.8
+            ZStack {
+                Color(nsColor: .windowBackgroundColor)
+                RadialGradient(colors: [Ink.glowMine.opacity(strength), .clear], center: .topLeading, startRadius: 0, endRadius: reach * 0.75)
+                RadialGradient(colors: [Ink.glowTheirs.opacity(strength), .clear], center: .bottomTrailing, startRadius: 0, endRadius: reach * 0.7)
+            }
+        }
+        .ignoresSafeArea().accessibilityHidden(true)
     }
 }
 
@@ -137,6 +165,14 @@ struct Flow: Layout {
 extension View {
     /// Column width of a readable document.
     func page() -> some View { frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity) }
+
+    /// A sheet that lies on the backdrop, with everything to read on it.
+    func paper() -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.paper, style: .continuous)
+        return background(Color(nsColor: .textBackgroundColor), in: shape).clipShape(shape)
+            .overlay { shape.strokeBorder(.primary.opacity(0.07)) }
+            .shadow(color: .black.opacity(0.07), radius: 14, y: 4)
+    }
 
     /// Small things to click are at least 24 points each way.
     func target() -> some View { frame(minWidth: 24, minHeight: 24).contentShape(.rect) }

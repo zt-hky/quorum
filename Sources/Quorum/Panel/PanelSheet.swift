@@ -17,6 +17,7 @@
                 ("panel-plain", AnyView(Sheet(columns: calm).background(Color(nsColor: .textBackgroundColor))), size),
                 ("panel-open-busy", AnyView(Sheet(columns: open).background(Busy())), tall),
                 ("panel-open-plain", AnyView(Sheet(columns: open).background(Color(nsColor: .textBackgroundColor))), tall),
+                ("menubar", AnyView(MenuBarSheet(model: model, tiles: menus(model)).background(Color(nsColor: .underPageBackgroundColor))), CGSize(width: 1500, height: 720)),
                 ("panel-access", AnyView(Sheet(columns: columns(accessible(model))).background(Busy())), size),
             ]
         }
@@ -85,6 +86,14 @@
             return tiles
         }
 
+        /// The menu bar while nothing goes on, in a call, and beside a recording.
+        private static func menus(_ model: AppModel) -> [Tile] {
+            let text = LiveTranscript()
+            (text.state, text.lines) = (.on, lines)
+            return [Tile(model: model, panel: PanelModel()), Tile(model: model, panel: panel([(0, .call(call, nil))])),
+                    Tile(model: model, panel: panel([(0, .started), (0, .hide(.menuBar))]), preview: .init(transcript: text, title: call.title))]
+        }
+
         private static func accessible(_ model: AppModel) -> [Tile] {
             let all = before(model) + after(model) + opened(model).prefix(1)
             return [0, 4, 5, 8, 10, 12, 16].map { i in
@@ -101,8 +110,33 @@
             .init(id: 1, speaker: "s1", t0: 711, text: "Hai nơi là do máy in cũ, nơi còn lại thì thanh toán bị timeout.", settled: 200),
             .init(id: 2, speaker: Speaker.me, t0: 722, text: "Em xử lý phần máy in xong trong chiều nay, còn timeout em cần thêm log.", settled: 200),
             .init(id: 3, speaker: "s1", t0: 734, text: "OK, deadline là thứ Sáu nhé. If the budget is approved we can open the next ten stores next month.", settled: 200),
-            .init(id: 4, speaker: Speaker.me, t0: 748, text: "Vâng, vậy em sẽ gửi lại estimate cho chị Lan trước", settled: 27),
+            .init(id: 4, speaker: Speaker.me, t0: 748, text: "Vâng, vậy em sẽ gửi lại estimate cho chị Lan trước", settled: 27, fresh: 0),
         ]
+    }
+
+    /// The signs as the menu bar shows them, and what opens below.
+    private struct MenuBarSheet: View {
+        let model: AppModel
+        let tiles: [PanelSheet.Tile]
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 28) {
+                    let signs = [MenuGlyph.idle, MenuGlyph.call, MenuGlyph.working(0.42), MenuGlyph.recording("12:34", model.live.beat, isWarning: false),
+                                 MenuGlyph.recording("1:12:34", nil, isWarning: true)]
+                    ForEach(signs.indices, id: \.self) { Image(nsImage: signs[$0]) }
+                    ForEach([0, 1, 3], id: \.self) { Image(nsImage: signs[$0]).scaleEffect(3).padding(.horizontal, 40) }
+                }
+                .frame(height: 60).padding(.horizontal, 20)
+                HStack(alignment: .top, spacing: 20) {
+                    ForEach(tiles.indices, id: \.self) { i in
+                        MenuBarPanel(model: tiles[i].model, panel: tiles[i].panel, preview: tiles[i].preview)
+                            .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: 14)).shadow(radius: 8)
+                    }
+                }.padding(.horizontal, 20)
+                Spacer(minLength: 0)
+            }.padding(.top, 40).frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private struct Sheet: View {

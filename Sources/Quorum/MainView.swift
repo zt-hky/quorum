@@ -17,8 +17,10 @@ struct MainView: View {
                 preview
             } else if let meeting = model.meeting(model.selection) {
                 MeetingView(model: model, meeting: meeting).id(meeting.id)
+            } else if model.meetings.isEmpty {
+                EmptyLibrary(model: model).background { Backdrop() }
             } else {
-                EmptyLibrary(model: model)
+                Home(model: model)
             }
         }
         .id(model.settings.appLanguage)

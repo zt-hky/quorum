@@ -137,6 +137,19 @@ struct LiveBoardTests {
         #expect(board.lines.map(\.settled) == [8, 8, 0] && Set(board.lines.map(\.id)).count == 3)
     }
 
+    @Test func thePhraseSaidLastIsKnown() {
+        var board = LiveBoard()
+        board.put("Chào anh", mine: false, speaker: "s1", t0: 0, t1: 1, ended: true)
+        #expect(board.lines.map(\.fresh) == [0])
+        // It goes on in the same line: only the new part is fresh.
+        board.put("em gửi báo cáo", mine: false, speaker: "s1", t0: 2, t1: 3, ended: false)
+        #expect(board.lines.map(\.fresh) == [9] && board.lines[0].text.dropFirst(9) == "em gửi báo cáo")
+        board.put("Chào Lan", mine: true, speaker: Speaker.me, t0: 3.2, t1: 4, ended: true)
+        #expect(board.lines.map(\.fresh) == [.max, 0])
+        for n in 0..<40 { board.put("câu số \(n)", mine: n % 2 == 0, speaker: n % 2 == 0 ? Speaker.me : "s1", t0: Double(n * 5 + 10), t1: Double(n * 5 + 12), ended: true) }
+        #expect(board.lines.filter { $0.fresh < $0.text.count }.count == 1 && board.lines.last?.fresh == 0)
+    }
+
     @Test func phrasesOfOnePersonShareALine() {
         var board = LiveBoard()
         board.put("Một hai.", mine: true, speaker: Speaker.me, t0: 0, t1: 1, ended: true)

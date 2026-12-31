@@ -81,6 +81,7 @@
                 await shoot(MainView(model: empty, preview: AnyView(EmptyLibrary(model: empty))), 1180, 780, file("library-empty"))
                 model.keepLedger()
             }
+            if wants("home") { await shoot(MainView(model: model, preview: AnyView(Home(model: model))), 1180, 780, file("home")) }
             // Not one of the meetings an earlier run of this left in the library for its pictures.
             guard let m = model.meetings.first(where: { !$0.id.hasPrefix("snap-") }) else { return }
             model.selection = m.id
@@ -168,7 +169,8 @@
                 let said = transcript.turns.prefix(5)
                 model.liveTranscript.lines = said.enumerated().map { n, turn in
                     .init(id: n, speaker: turn.speaker == Speaker.me ? Speaker.me : n % 2 == 0 ? "s2" : "s3", t0: 700 + turn.t0, text: turn.text,
-                          settled: n == said.count - 1 ? turn.text.count / 2 : turn.text.count)
+                          settled: n == said.count - 1 ? turn.text.count / 2 : turn.text.count,
+                          fresh: n == said.count - 1 ? turn.text.count / 4 : .max)
                 }
                 model.liveTranscript.state = .on
                 model.settings.liveTranscript = true

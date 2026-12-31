@@ -31,6 +31,11 @@ public enum Palette {
     /// Bars of the waveform, which may be brighter than text: 3:1 is enough for a drawing.
     public static let theirBars = Tone(0xE07A1F, 0xFFAE5C)
 
+    /// The player floats over the page as a dark bar, by day and by night; on it the colours of the dark appearance are used.
+    public static let bar = Tone(0x1D1B29, 0x2B2939)
+    /// The two colours of a call as light in a corner of the window, never behind text without a page under it.
+    public static let glowMine = Tone(0xC9C3FF, 0x3B3277), glowTheirs = Tone(0xFFDDB0, 0x5A3A14)
+
     /// Contrast of two colours as WCAG 2 counts it, from 1 to 21.
     public static func contrast(_ a: Int, _ b: Int) -> Double {
         func light(_ hex: Int) -> Double {

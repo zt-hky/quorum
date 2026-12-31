@@ -102,10 +102,8 @@ struct MeetingView: View {
 
     /// The page with its columns and buttons; `body` adds what it does. In one piece it is too much for the compiler.
     private var framed: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(nsColor: .textBackgroundColor))
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !isRecording { PlayerBar(model: model, meeting: meeting) } }
+        sheet
+            .background { Backdrop() }
             .inspector(isPresented: Binding(get: { (inspecting || preview.inspector) && !isRecording }, set: { inspecting = $0 })) {
                 MeetingInspector(model: model, meeting: meeting, docs: docs, cast: cast, runAgain: { choosing = true }) {
                     finding = false
@@ -116,6 +114,16 @@ struct MeetingView: View {
             .navigationTitle(meeting.title)
             .withoutBarTitle()
             .toolbar { tools }
+    }
+
+    /// A recording is laid out on sheets of its own.
+    @ViewBuilder private var sheet: some View {
+        if isRecording { content } else {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom, spacing: 0) { PlayerBar(model: model, meeting: meeting) }
+                .paper().padding([.horizontal, .bottom], 10)
+        }
     }
 
     var body: some View {

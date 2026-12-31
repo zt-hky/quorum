@@ -40,10 +40,11 @@ struct QuorumApp: App {
         }
 
         MenuBarExtra {
-            MenuBarItems(model: delegate.model)
+            MenuBarPanel(model: delegate.model, panel: delegate.model.panel)
         } label: {
             MenuBarLabel(model: delegate.model)
         }
+        .menuBarExtraStyle(.window)
 
         Settings { SettingsView(model: delegate.model) }
     }

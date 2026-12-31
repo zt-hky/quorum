@@ -6,6 +6,7 @@
 "%@ is taken by macOS or another app." = "%@ đã được macOS hoặc ứng dụng khác dùng.";
 "%@ is transcribing" = "%@ đang chép lời";
 "%@ is writing the minutes" = "%@ đang viết biên bản";
+"%@ meetings in seven days, %@" = "%@ cuộc họp trong 7 ngày qua, %@";
 "%@ min" = "%@ phút";
 "%@ min for an hour of speech, measured on this Mac" = "%@ phút cho một giờ nói, đo trên máy này";
 "%@ of %@" = "%@/%@";
@@ -219,6 +220,7 @@
 "Fix…" = "Sửa…";
 "Floating panel" = "Khung ghi nổi";
 "Folder" = "Thư mục";
+"Follow live" = "Theo dõi trực tiếp";
 "For the live transcript. Runs on the Neural Engine, so the graphics chip stays free and the battery lasts longer." = "Dùng cho phụ đề trực tiếp. Chạy trên Neural Engine nên chip đồ họa được rảnh và đỡ tốn pin.";
 "Forget" = "Quên";
 "Forget the voice of “%@”?" = "Quên giọng của “%@”?";
@@ -231,6 +233,9 @@
 "Get a key from %@" = "Lấy khóa từ %@";
 "Gets JSON on stdin. File paths are in QUORUM_JSON, QUORUM_MARKDOWN, QUORUM_AUDIO_MIC and QUORUM_AUDIO_SYSTEM, the step in QUORUM_EVENT." = "Nhận JSON qua stdin. Đường dẫn tệp nằm trong QUORUM_JSON, QUORUM_MARKDOWN, QUORUM_AUDIO_MIC và QUORUM_AUDIO_SYSTEM, tên sự kiện trong QUORUM_EVENT.";
 "Getting ready…" = "Đang chuẩn bị…";
+"Good afternoon" = "Chào buổi chiều";
+"Good evening" = "Chào buổi tối";
+"Good morning" = "Chào buổi sáng";
 "Google did not accept the audio file." = "Google không nhận tệp âm thanh.";
 "Google did not accept the upload." = "Google từ chối yêu cầu tải tệp lên.";
 "Header" = "Header";
@@ -247,6 +252,7 @@
 "Hide to the menu bar" = "Ẩn lên thanh menu";
 "Hide, keep recording" = "Ẩn đi, vẫn ghi tiếp";
 "History" = "Lịch sử gửi";
+"Home" = "Trang chủ";
 "I would rather use an online AI with my own key" = "Tôi muốn dùng AI qua mạng bằng khóa của mình";
 "Import" = "Nhập";
 "Import audio or video…" = "Nhập tệp âm thanh hoặc video…";
@@ -270,6 +276,7 @@
 "Kind of minutes" = "Loại biên bản";
 "Language of Quorum" = "Ngôn ngữ của Quorum";
 "Languages in your meetings" = "Ngôn ngữ trong cuộc họp";
+"Last meetings" = "Cuộc họp gần đây";
 "Last on %@" = "Lần gần nhất: %@";
 "Last sent %@" = "Gửi lần cuối %@";
 "Latest" = "Mới nhất";
@@ -385,6 +392,7 @@
 "Nothing of the meeting leaves this Mac." = "Không có gì của cuộc họp rời khỏi máy này.";
 "Nothing of your meetings leaves this Mac." = "Không có gì trong các cuộc họp rời khỏi máy này.";
 "Nothing so far" = "Chưa có gì";
+"Nothing to do from your last meetings." = "Không còn việc nào từ các cuộc họp gần đây.";
 "Nothing written yet." = "Chưa có bản chép lời hay biên bản nào.";
 "Notion cannot see this page. Open it, go to ••• → Connections and add your connection." = "Notion không thấy trang này. Mở trang, vào ••• → Connections và thêm kết nối của bạn.";
 "Notion database" = "Database Notion";
@@ -416,6 +424,7 @@
 "Open Quorum at login" = "Mở Quorum khi đăng nhập";
 "Open Sound settings" = "Mở cài đặt Âm thanh";
 "Open System Settings" = "Mở Cài đặt hệ thống";
+"Open the meeting" = "Mở cuộc họp";
 "OpenAI compatible (Audio Transcriptions)" = "Tương thích OpenAI (Audio Transcriptions)";
 "OpenAI compatible (Chat Completions)" = "Tương thích OpenAI (Chat Completions)";
 "OpenAI compatible (Responses)" = "Tương thích OpenAI (Responses)";
@@ -475,6 +484,7 @@
 "Quorum was closed while it recorded. The recording is kept up to %@." = "Quorum bị đóng khi đang ghi. Bản ghi âm được giữ đến %@.";
 "Read the transcript meanwhile" = "Đọc bản chép lời trong lúc chờ";
 "Read, then choose the best one. The AI names appear after you choose." = "Đọc rồi chọn bản tốt nhất. Tên AI hiện ra sau khi bạn chọn.";
+"Ready when you are" = "Sẵn sàng ghi";
 "Recognise people by their voice" = "Nhận ra người nói qua giọng";
 "Recognised by voice" = "Nhận ra qua giọng nói";
 "Recognised by voice. Click if this is somebody else." = "Nhận ra qua giọng nói. Bấm để sửa nếu là người khác.";
@@ -565,6 +575,7 @@
 "Show a card when I join a call" = "Hiện thẻ khi tôi vào họp";
 "Show AI names" = "Hiện tên AI";
 "Show all %@" = "Hiện cả %@ dòng";
+"Show fewer" = "Thu gọn";
 "Show folder" = "Hiện thư mục";
 "Show in Finder" = "Hiện trong Finder";
 "Show inspector" = "Hiện khung thông tin";
@@ -608,6 +619,7 @@
 "Start using Quorum" = "Bắt đầu dùng Quorum";
 "Status" = "Trạng thái";
 "Step %@ of %@" = "Bước %@ / %@";
+"Still open" = "Việc còn lại";
 "Still recording" = "Vẫn đang ghi";
 "Stop" = "Dừng";
 "Stop and listen to it" = "Dừng và nghe lại";

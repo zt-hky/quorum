@@ -19,7 +19,7 @@ struct RecordingFace: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Lanes(model: model, panel: panel)
                     NoteField(model: model, panel: panel)
-                    LiveText(panel: panel, transcript: transcript, names: model.meeting(model.recordingID)?.speakerNames ?? [:], isOn: $isLive)
+                    LivePart(transcript: transcript, names: model.meeting(model.recordingID)?.speakerNames ?? [:], isOn: $isLive, height: panel.transcriptHeight)
                 }
                 .padding(.horizontal, 14)
                 .transition(.opacity)
@@ -117,7 +117,7 @@ struct PanelMenu: View {
 // MARK: - Sound
 
 /// Each side on a line of its own, with what is wrong in words when it is silent.
-private struct Lanes: View {
+struct Lanes: View {
     let model: AppModel
     let panel: PanelModel
 
@@ -159,7 +159,7 @@ private struct Lane: View {
                         context.fill(Path(roundedRect: CGRect(x: CGFloat(i) * step, y: (size.height - h) / 2, width: 2.5, height: h), cornerRadius: 1.25),
                                      with: .color(level < 0.03 ? .primary.opacity(0.2) : color))
                     }
-                }
+                }.frame(height: 20)
             }
         }
         .frame(minHeight: 20)
@@ -209,7 +209,7 @@ struct EdgeTab: View {
 
 // MARK: - Notes and words
 
-private struct NoteField: View {
+struct NoteField: View {
     let model: AppModel
     @Bindable var panel: PanelModel
     @State private var saved = 0
@@ -239,12 +239,12 @@ private struct NoteField: View {
     }
 }
 
-/// What is being said, while it is said. It follows the end until the user scrolls up.
-private struct LiveText: View {
-    let panel: PanelModel
+/// What is being said, while it is said, with the switch for it.
+struct LivePart: View {
     let transcript: LiveTranscript
     let names: [String: String]
     @Binding var isOn: Bool
+    let height: Double
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -259,7 +259,9 @@ private struct LiveText: View {
                 if case .paused(let why) = transcript.state {
                     Label(why, systemImage: "pause.circle.fill").font(.system(size: 11.5)).foregroundStyle(Ink.warning).fixedSize(horizontal: false, vertical: true)
                 }
-                if transcript.lines.isEmpty { hint.frame(maxWidth: .infinity).frame(height: panel.transcriptHeight) } else { text }
+                if transcript.lines.isEmpty { hint.frame(maxWidth: .infinity).frame(height: height) } else {
+                    LiveWords(lines: transcript.lines, names: names, size: .card).frame(height: height)
+                }
             }
         }
     }
@@ -267,72 +269,6 @@ private struct LiveText: View {
     @ViewBuilder private var hint: some View {
         Text(transcript.state == .loading ? tr("Getting ready…") : tr("Words appear here when somebody speaks."))
             .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-    }
-
-    private var text: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 7) {
-                ForEach(Array(transcript.lines.enumerated()), id: \.element.id) { i, line in
-                    VStack(alignment: .leading, spacing: 1) {
-                        if i == 0 || transcript.lines[i - 1].speaker != line.speaker {
-                            HStack(spacing: 5) {
-                                Text(LiveTranscript.name(of: line.speaker, in: names)).fontWeight(.semibold).foregroundStyle(Ink.of(line.speaker))
-                                Text(clock(line.t0)).monospacedDigit().foregroundStyle(.secondary)
-                            }.font(.system(size: 10.5))
-                        }
-                        Text(Self.styled(line)).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
-                    }.accessibilityElement(children: .combine)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 2)
-        }
-        .defaultScrollAnchor(.bottom)
-        .modifier(FollowsWords(lines: transcript.lines))
-        .frame(height: panel.transcriptHeight)
-    }
-
-    /// The part that may still change is lighter.
-    private static func styled(_ line: LiveTranscript.Line) -> AttributedString {
-        var solid = AttributedString(line.text.prefix(line.settled)), open = AttributedString(line.text.dropFirst(line.settled))
-        solid.foregroundColor = .primary
-        open.foregroundColor = .secondary
-        return solid + open
-    }
-}
-
-/// Keeps the newest words in view until the user scrolls up, and then offers the way back. macOS 14 does not tell who scrolled; there the
-/// text only stays at its end by itself.
-private struct FollowsWords: ViewModifier {
-    let lines: [LiveTranscript.Line]
-
-    func body(content: Content) -> some View {
-        if #available(macOS 15, *) { content.modifier(Following(lines: lines)) } else { content }
-    }
-
-    @available(macOS 15, *)
-    private struct Following: ViewModifier {
-        let lines: [LiveTranscript.Line]
-        @State private var position = ScrollPosition(edge: .bottom)
-        @State private var follows = true
-
-        func body(content: Content) -> some View {
-            content
-                .scrollPosition($position)
-                .onScrollPhaseChange { _, phase, context in
-                    // Only the user's own scrolling decides; new words move the end as well.
-                    let g = context.geometry
-                    if phase == .idle || phase == .interacting { follows = g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 24 }
-                }
-                .onChange(of: lines) { if follows { position.scrollTo(edge: .bottom) } }
-                .overlay(alignment: .bottomTrailing) {
-                    if !follows {
-                        Button {
-                            follows = true
-                            position.scrollTo(edge: .bottom)
-                        } label: { Label(tr("Latest"), systemImage: "arrow.down").font(.system(size: 11, weight: .semibold)) }
-                            .buttonStyle(PillButton(role: .primary)).padding(4)
-                    }
-                }
-        }
     }
 }
 
