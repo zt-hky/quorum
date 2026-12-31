@@ -30,7 +30,7 @@ jobs:
             cp -R "Tests/Demo/$language" "$RUNNER_TEMP/demo-$language"
             open -g -n -W dist/Quorum.app \
               --env QUORUM_ROOT="$RUNNER_TEMP/demo-$language" --env QUORUM_SNAPSHOT="$RUNNER_TEMP/screens/$language" \
-              --args -AppleLanguages "($language)"
+              --env TZ=Asia/Ho_Chi_Minh --args -AppleLanguages "($language)" -AppleShowScrollBars WhenScrolling
           done
           test -s "$RUNNER_TEMP/screens/en/minutes.png" && test -s "$RUNNER_TEMP/screens/vi/minutes.png"
       - uses: actions/upload-artifact@v7

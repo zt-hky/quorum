@@ -5,7 +5,7 @@
   "startedAt": "2026-12-30T03:00:00Z",
   "duration": 66.67710977055535,
   "app": "Google Meet",
-  "state": "recorded",
+  "state":"processed",
   "notes": "",
   "speakerNames": {
     "s1": "Lan",
