@@ -46,7 +46,7 @@
             await page(.minutes, "settings-minutes-own")
             await shoot(sheet(.models, SoundCheck(), online: true), 600, 640, file("setup-2-own"))
             model.settings = fresh
-            model.settings.keywords = [Keyword("dbt"), Keyword("BigQuery")]
+            model.settings.keywords = [Keyword("go-live"), Keyword("rollback")]
             await suggesting(model) { await page(.people, "settings-people") }
             await shoot(Form { AdvancedModels(model: model) }.formStyle(.grouped), 660, 1000, file("settings-advanced"))
         }
@@ -56,7 +56,7 @@
             let kept = model.suggestions
             model.suggestions = Suggestions()
             model.suggestions.meet(["Hoa Lê", "Nguyễn Tuấn"], in: meeting)
-            model.suggestions.correct([Keyword("Snowflake", heard: ["sờ nâu phờ lếch"])], in: meeting, languages: ["vi", "en"])
+            model.suggestions.correct([Keyword("staging", heard: ["sờ tây ging"])], in: meeting, languages: ["vi", "en"])
             for id in [meeting, "other"] { model.suggestions.read([Keyword("Metabase"), Keyword("VNPay")], in: Transcript(engineID: "", engineName: "", seconds: 0, turns: []), of: id, languages: ["vi", "en"]) }
             await draw()
             model.suggestions = kept

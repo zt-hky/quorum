@@ -29,7 +29,7 @@
             var preview = PanelPreview()
         }
 
-        private static let call = Call(bundleID: "com.google.Chrome", service: "Google Meet", title: say("Weekly review: Airflow progress and the budget of the next quarter", "Họp tuần: tiến độ Airflow và ngân sách dự kiến cho quý tới"))
+        private static let call = Call(bundleID: "com.google.Chrome", service: "Google Meet", title: say("Weekly review: go-live of the ordering app and the budget of the next quarter", "Họp tuần: go-live app đặt hàng và ngân sách dự kiến cho quý tới"))
 
         /// Texts of the examples; the app itself has no use for their translation.
         private static func say(_ english: String, _ vietnamese: String) -> String { L10n.locale.language.languageCode == .vietnamese ? vietnamese : english }
@@ -81,7 +81,7 @@
             let tiles = [tile(.on, lines), tile(.off), tile(.off, then: [(1, .askStop)]), tile(.off), tile(.off), tile(.loading), tile(.paused(say("Paused while the Mac is hot. The recording goes on.", "Tạm dừng vì máy đang nóng. Vẫn ghi âm bình thường.")), Array(lines.prefix(3)))]
             tiles[3].panel.recorderWarning = .init(place: .theirs, text: tr("Nothing heard from the others yet"))
             mute(tiles[4].panel)
-            tiles[4].panel.note = "Lan gửi lại số liệu quý 3 trước thứ Sáu, nhớ hỏi anh Tuấn về phần Snowflake"
+            tiles[4].panel.note = "Lan gửi lại số liệu quý 3 trước thứ Sáu, nhớ hỏi anh Tuấn về phần thanh toán"
             return tiles
         }
 
@@ -97,10 +97,10 @@
         private static func mute(_ panel: PanelModel) { for i in 0...160 { panel.hear(.init(mic: 0, system: 0.2), at: Double(i) / 10) } }
 
         private static let lines: [LiveTranscript.Line] = [
-            .init(id: 0, speaker: "s1", t0: 702, text: "Hôm nay mình review tiến độ Airflow, có ba DAG đang fail từ tối qua.", settled: 200),
-            .init(id: 1, speaker: "s1", t0: 711, text: "Hai cái là do schema bên Snowflake đổi, cái còn lại thì timeout.", settled: 200),
-            .init(id: 2, speaker: Speaker.me, t0: 722, text: "Em xử lý phần schema xong trong chiều nay, còn timeout em cần thêm log.", settled: 200),
-            .init(id: 3, speaker: "s1", t0: 734, text: "OK, deadline là thứ Sáu nhé. If the budget is approved we can move to the bigger warehouse next month.", settled: 200),
+            .init(id: 0, speaker: "s1", t0: 702, text: "Hôm nay mình review app đặt hàng, có ba cửa hàng báo lỗi từ tối qua.", settled: 200),
+            .init(id: 1, speaker: "s1", t0: 711, text: "Hai nơi là do máy in cũ, nơi còn lại thì thanh toán bị timeout.", settled: 200),
+            .init(id: 2, speaker: Speaker.me, t0: 722, text: "Em xử lý phần máy in xong trong chiều nay, còn timeout em cần thêm log.", settled: 200),
+            .init(id: 3, speaker: "s1", t0: 734, text: "OK, deadline là thứ Sáu nhé. If the budget is approved we can open the next ten stores next month.", settled: 200),
             .init(id: 4, speaker: Speaker.me, t0: 748, text: "Vâng, vậy em sẽ gửi lại estimate cho chị Lan trước", settled: 27),
         ]
     }

@@ -1,15 +1,16 @@
 {
   "id": "demo-2",
-  "title": "Weekly data sync",
+  "title": "Go-live of the ordering app",
   "titleEdited": false,
   "startedAt": "2026-12-29T07:30:00Z",
-  "duration": 66.67710977055535,
-  "app": "Google Meet",
+  "duration": 1080,
+  "app": "Microsoft Teams",
   "state": "recorded",
   "notes": "",
   "speakerNames": {
-    "s1": "Lan",
-    "s2": "Minh"
+    "s1": "Ha",
+    "s2": "Linh",
+    "s3": "Quan"
   },
   "recognised": [
     "s2"
