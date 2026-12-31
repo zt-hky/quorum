@@ -72,7 +72,12 @@ struct Home: View {
             .frame(maxWidth: 980, alignment: .leading).frame(maxWidth: .infinity)
             .padding(.horizontal, Space.xxl).padding(.top, Space.l).padding(.bottom, Space.xxl)
         }
-        .bareTop()
+        // Away from the top edge, where macOS would draw a line under a bar that is empty here.
+        .padding(.top, 1)
+        .mask(VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Space.m)
+            Color.black
+        })
         .background { Backdrop() }
         .navigationTitle(tr("Home")).withoutBarTitle()
         .task(id: Changes(meetings: model.meetings.map { "\($0.id) \($0.minutesID ?? "")" }, busy: model.jobs.count)) { await tasks.load(model.meetings, from: model.library) }

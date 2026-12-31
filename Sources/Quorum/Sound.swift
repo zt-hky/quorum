@@ -57,26 +57,6 @@ struct LiveWaveform: View {
     }
 }
 
-/// One side of the recording as it sounds now, for the place where each side is named in words.
-struct LevelBars: View {
-    let levels: [Float]
-    let color: Color
-    var bar: CGFloat = 3
-    var gap: CGFloat = 2
-
-    var body: some View {
-        Canvas { context, size in
-            for (i, level) in levels.enumerated() {
-                let height = max(CGFloat(min(level, 1)) * size.height, bar)
-                let rect = CGRect(x: CGFloat(i) * (bar + gap), y: (size.height - height) / 2, width: bar, height: height)
-                context.fill(Path(roundedRect: rect, cornerRadius: bar / 2), with: .color(level < 0.05 ? .primary.opacity(0.2) : color))
-            }
-        }
-        .frame(width: CGFloat(levels.count) * (bar + gap), height: 22)
-        .accessibilityHidden(true)
-    }
-}
-
 struct LiveClock: View {
     let live: LiveLevels
     var body: some View {

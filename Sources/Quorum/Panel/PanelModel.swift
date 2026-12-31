@@ -12,8 +12,6 @@ final class PanelModel {
     var isTucking = false
     /// What is typed so far; hiding the panel must not lose it.
     var note = ""
-    /// The menu bar asked for the note field.
-    var wantsNote = false
     private(set) var micIsDead = false
     /// What the recorder has to say.
     var recorderWarning: RecordingWarning?
@@ -109,13 +107,6 @@ final class PanelModel {
 
     /// A click on something that can also be dragged.
     func click(_ event: PanelState.Event) { if !isDragging { send(event) } }
-
-    func writeNote() {
-        wantsNote = true
-        send(.show)
-        send(.open)
-        takeKeyboard()
-    }
 
     /// Escape: one step back, never the end of a recording.
     func stepBack() {

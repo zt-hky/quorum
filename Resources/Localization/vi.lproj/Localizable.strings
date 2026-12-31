@@ -65,7 +65,6 @@
 "Add" = "Thêm";
 "Add a keyword" = "Thêm từ khóa";
 "Add a line" = "Thêm dòng";
-"Add a note…" = "Thêm ghi chú…";
 "Add AI" = "Thêm AI";
 "Add an audio file…" = "Thêm tệp âm thanh…";
 "Add an output…" = "Thêm nơi gửi…";
@@ -133,7 +132,6 @@
 "Check the sound, the models and how calls are noticed." = "Thử âm thanh, tải mô hình và chọn cách nhận biết cuộc gọi.";
 "Choose" = "Chọn";
 "Choose a date" = "Chọn ngày";
-"Choose a meeting" = "Chọn một cuộc họp";
 "Choose a Notion page or database in Settings → Share." = "Chọn một trang hoặc database Notion trong Cài đặt → Chia sẻ.";
 "Choose AIs to transcribe and write minutes" = "Chọn AI để chép lời và viết biên bản";
 "Choose an owner" = "Chọn người làm";
@@ -184,7 +182,6 @@
 "Disconnect" = "Ngắt kết nối";
 "Disk almost full" = "Ổ đĩa sắp đầy";
 "Dismiss %@" = "Bỏ qua %@";
-"Do not record this call" = "Không ghi cuộc họp này";
 "Don't send" = "Không gửi";
 "Done" = "Xong";
 "Done before, runs again" = "Đã có, sẽ chạy lại";
@@ -262,7 +259,6 @@
 "Import" = "Nhập";
 "Import audio or video…" = "Nhập tệp âm thanh hoặc video…";
 "Importing “%@”" = "Đang nhập “%@”";
-"In a call on %@" = "Đang họp trên %@";
 "In the browser, Teams, Zoom, Slack, FaceTime, Zalo… Quorum sees that the microphone is in use and hears nothing until you record." = "Trong trình duyệt, Teams, Zoom, Slack, FaceTime, Zalo… Quorum chỉ thấy micrô đang được dùng, không nghe gì trước khi bạn bấm ghi.";
 "In this order, %@ in total. The originals move to the Trash." = "Gộp theo thứ tự này, tổng cộng %@. Các bản gốc sẽ được chuyển vào Thùng rác.";
 "In use" = "Đang dùng";

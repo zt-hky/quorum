@@ -129,9 +129,10 @@
                 panel.send(.show)
                 await check("show panel", window.isVisible)
 
-                panel.writeNote()
+                panel.send(.open)
+                panel.takeKeyboard()
                 // The lock screen keeps the keyboard from every app.
-                await check("note from the menu\(isLocked ? ", keyboard not checked: locked" : ": takes the keyboard")", (isLocked || window.isKeyWindow) && panel.state.form == .open)
+                await check("open for a note\(isLocked ? ", keyboard not checked: locked" : ": takes the keyboard")", (isLocked || window.isKeyWindow) && panel.state.form == .open)
                 window.cancelOperation(nil)
                 await check("escape: gives it back", !window.isKeyWindow && panel.state.form == .small)
                 NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)

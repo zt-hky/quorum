@@ -223,11 +223,6 @@ struct NoteField: View {
         }
         .padding(.horizontal, 12).frame(height: 34)
         .background(.primary.opacity(0.07), in: .capsule)
-        .onChange(of: panel.wantsNote, initial: true) {
-            guard panel.wantsNote else { return }
-            panel.wantsNote = false
-            typing = true
-        }
     }
 
     private func save() {
