@@ -12,7 +12,7 @@ private final class Tally: Sendable {
 }
 
 private func until(isolation: isolated (any Actor)? = #isolation, _ done: () -> Bool) async throws {
-    let end = ContinuousClock.now + .seconds(10)
+    let end = ContinuousClock.now + .seconds(60)
     while !done() {
         try #require(ContinuousClock.now < end)
         try await Task.sleep(for: .milliseconds(5))

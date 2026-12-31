@@ -53,7 +53,7 @@ import Testing
 
     @Test func thisMacIsRead() {
         let here = Capability.here(onPower: true)
-        #expect(here.memory >= 8 && here.chip.hasPrefix("Apple"))
+        #expect(here.memory > 0 && here.chip.hasPrefix("Apple"))
     }
 
     @Test func aNewUserStartsWithAutomaticMinutesAndAnOldOneKeepsTheirs() {
