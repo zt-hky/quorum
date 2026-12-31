@@ -112,7 +112,7 @@ public struct Library: Sendable {
         for copy in [outboxFile(id), Self.mailFolder(id)] { try? FileManager.default.removeItem(at: copy) }
     }
 
-    private func outboxFile(_ id: String) -> URL { outbox.appending(path: "\(id).json") }
+    func outboxFile(_ id: String) -> URL { outbox.appending(path: "\(id).json") }
 
     private func file(_ id: String, _ kind: String, _ name: String) -> URL {
         let safe = String(name.map { $0.isLetter || $0.isNumber || "-_.@".contains($0) ? $0 : "_" })

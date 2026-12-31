@@ -283,6 +283,13 @@ final class Player {
         }
     }
 
+    /// The sound of the meeting changed on disk, as after a join: `open` alone would keep playing the old files.
+    func reload(_ meeting: Meeting, library: Library) {
+        guard meetingID == meeting.id else { return }
+        close()
+        open(meeting, library: library)
+    }
+
     func close() {
         pause()
         players = []

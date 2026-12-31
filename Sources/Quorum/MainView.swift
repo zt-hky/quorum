@@ -26,7 +26,13 @@ struct MainView: View {
         .id(model.settings.appLanguage)
         .tint(Ink.fill)
         .dropDestination(for: URL.self) { urls, _ in model.importFiles(urls) }
-        .overlay(alignment: .top) { ImportProgress(model: model) }
+        .overlay(alignment: .top) {
+            VStack(spacing: 0) {
+                ImportProgress(model: model)
+                JoinProgress(model: model)
+            }
+        }
+        .sheet(item: preview == nil ? $model.joinSheet : .constant(nil)) { JoinSheetView(model: model, sheet: $0) }
         .sheet(isPresented: preview == nil ? $model.showsSetup : .constant(false)) { SetupSheet(model: model) }
         .clearToolbar()
         .alert("Quorum", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {

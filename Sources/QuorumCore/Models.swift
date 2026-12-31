@@ -230,10 +230,12 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
     public var hadCall: Bool?
     /// The speakers heard on the microphone track; empty in meetings of older versions.
     public var onMic: Set<String> = []
+    /// The meeting this recording is to be added to; set until the two are joined.
+    public var continues: String?
 
     private enum CodingKeys: CodingKey {
         case id, title, titleEdited, startedAt, duration, app, state, notes, speakerNames, recognised, transcriptID, minutesID, transcriptPicked,
-             minutesPicked, problems, sent, stopped, kind, gaps, suggested, refused, merged, hadCall, onMic, told
+             minutesPicked, problems, sent, stopped, kind, gaps, suggested, refused, merged, hadCall, onMic, told, continues
     }
 
     public init(from decoder: Decoder) throws {
@@ -266,6 +268,7 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         hadCall = value(.hadCall, nil)
         onMic = value(.onMic, [])
         told = value(.told, [])
+        continues = value(.continues, nil)
     }
 
     public init(id: String, title: String, startedAt: Date, app: String?) {

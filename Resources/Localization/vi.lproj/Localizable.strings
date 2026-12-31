@@ -67,6 +67,7 @@
 "Add a line" = "Thêm dòng";
 "Add a note…" = "Thêm ghi chú…";
 "Add AI" = "Thêm AI";
+"Add an audio file…" = "Thêm tệp âm thanh…";
 "Add an output…" = "Thêm nơi gửi…";
 "Add another service" = "Thêm dịch vụ khác";
 "Add header" = "Thêm header";
@@ -74,6 +75,7 @@
 "Add online AI…" = "Thêm AI qua mạng…";
 "Add output" = "Thêm nơi gửi";
 "Add suggested words by itself" = "Tự thêm từ được gợi ý";
+"Add to recording" = "Thêm vào bản ghi";
 "Add to the minutes" = "Thêm vào biên bản";
 "Add ⌃ or ⌘, so that the shortcut does not get in the way of typing." = "Thêm ⌃ hoặc ⌘ để phím tắt không vướng khi gõ chữ.";
 "Address" = "Địa chỉ";
@@ -135,6 +137,7 @@
 "Choose a Notion page or database in Settings → Share." = "Chọn một trang hoặc database Notion trong Cài đặt → Chia sẻ.";
 "Choose AIs to transcribe and write minutes" = "Chọn AI để chép lời và viết biên bản";
 "Choose an owner" = "Chọn người làm";
+"Choose at least two recordings to join." = "Hãy chọn ít nhất hai bản ghi để gộp.";
 "Choose to see which AI" = "Chọn để xem tên AI";
 "Choose two or more to compare them." = "Chọn hai AI trở lên để so sánh.";
 "Choose…" = "Chọn…";
@@ -156,6 +159,8 @@
 "Connected. Minutes become rows in “%@”." = "Đã kết nối. Mỗi biên bản sẽ là một dòng trong “%@”.";
 "Content" = "Nội dung biên bản";
 "Continue" = "Tiếp tục";
+"Continue recording" = "Ghi tiếp";
+"Continues “%@”" = "Ghi tiếp “%@”";
 "Copied" = "Đã sao chép";
 "Copied. Put your secrets in place of the names in angle brackets." = "Đã sao chép. Hãy điền mã bí mật vào chỗ các tên trong dấu ngoặc nhọn.";
 "Copy a line asking for consent" = "Sao chép câu xin phép ghi âm";
@@ -259,6 +264,7 @@
 "Importing “%@”" = "Đang nhập “%@”";
 "In a call on %@" = "Đang họp trên %@";
 "In the browser, Teams, Zoom, Slack, FaceTime, Zalo… Quorum sees that the microphone is in use and hears nothing until you record." = "Trong trình duyệt, Teams, Zoom, Slack, FaceTime, Zalo… Quorum chỉ thấy micrô đang được dùng, không nghe gì trước khi bạn bấm ghi.";
+"In this order, %@ in total. The originals move to the Trash." = "Gộp theo thứ tự này, tổng cộng %@. Các bản gốc sẽ được chuyển vào Thùng rác.";
 "In use" = "Đang dùng";
 "Include the transcript" = "Kèm bản chép lời";
 "Insert placeholder" = "Chèn biến";
@@ -268,9 +274,14 @@
 "Is this %@?" = "Đây là %@ phải không?";
 "It can search and read your meetings and minutes, never the audio or voices. What it reads is sent to its service, so it leaves this Mac." = "Ứng dụng tìm và đọc được cuộc họp, biên bản, nhưng không lấy được âm thanh hay giọng nói. Những gì nó đọc được gửi đến dịch vụ của nó, tức là ra khỏi máy này.";
 "It was heard as “%@”." = "AI đã nghe thành “%@”.";
+"Join" = "Gộp";
 "Join a call and a small card offers to record it. For a meeting in a room, press Record." = "Khi bạn vào họp, một thẻ nhỏ hiện ra để bạn bấm ghi. Họp trực tiếp trong phòng thì bấm Ghi cuộc họp.";
+"Join the new part to “%@”?" = "Gộp phần mới vào “%@”?";
 "Join with the turn above" = "Gộp với lượt nói phía trên";
+"Joining %@ recordings" = "Đang gộp %@ bản ghi";
+"Joining recordings" = "Đang gộp bản ghi";
 "Keep recording" = "Ghi tiếp";
+"Keep separate" = "Để riêng";
 "Keychain did not save the entry (code %@)." = "Không lưu được vào Chuỗi khóa (mã %@).";
 "Keywords" = "Từ khóa";
 "Kind of minutes" = "Loại biên bản";
@@ -308,6 +319,11 @@
 "Meeting %@" = "Cuộc họp %@";
 "Meeting name" = "Tên cuộc họp";
 "Meetings: %@ · Speech: %@" = "Cuộc họp: %@ · Thời gian nói: %@";
+"Merge" = "Gộp";
+"Merge %@ recordings?" = "Gộp %@ bản ghi?";
+"Merge %@ recordings…" = "Gộp %@ bản ghi…";
+"Merge with “%@”" = "Gộp với “%@”";
+"Merge with…" = "Gộp với…";
 "Method" = "Phương thức";
 "Minutes" = "Biên bản";
 "Minutes and transcript" = "Biên bản và bản chép lời";
@@ -491,6 +507,7 @@
 "Record" = "Ghi";
 "Record again" = "Ghi lại";
 "Record meeting" = "Ghi cuộc họp";
+"Record more, add an audio file, or merge with other recordings" = "Ghi tiếp, thêm tệp âm thanh hoặc gộp với bản ghi khác";
 "Record now and always" = "Ghi ngay và luôn ghi";
 "Record this call" = "Ghi cuộc họp này";
 "Record this call (%@)" = "Ghi cuộc họp này (%@)";
@@ -670,6 +687,8 @@
 "The file could not be saved: %@" = "Không lưu được tệp: %@";
 "The format of the system audio could not be read." = "Không đọc được định dạng âm thanh hệ thống.";
 "The full version, for Macs with 24 GB or more. No more accurate than Balanced in our tests." = "Bản đầy đủ, dành cho máy có từ 24 GB bộ nhớ. Qua thử nghiệm, bản này không chính xác hơn bản Cân bằng.";
+"The joined recording could not be checked. The recordings are as they were." = "Không kiểm tra được bản ghi đã gộp. Các bản ghi vẫn như cũ.";
+"The joined recording could not be put in place: %@" = "Không lưu được bản ghi đã gộp: %@";
 "The live transcript is off. Everything is recorded, and transcribed after the meeting." = "Phụ đề trực tiếp đang tắt. Mọi thứ vẫn được ghi âm và chép lời sau cuộc họp.";
 "The live transcript stopped, the recording goes on: %@" = "Phụ đề trực tiếp đã dừng, việc ghi âm vẫn tiếp tục: %@";
 "The meeting could not be deleted: %@" = "Không xóa được cuộc họp: %@";
@@ -695,10 +714,12 @@
 "The recording could not be written. It is kept up to %@." = "Không ghi được xuống đĩa. Bản ghi âm còn đến %@.";
 "The recording stopped early: %@" = "Việc ghi âm bị dừng giữa chừng: %@";
 "The recording, then what you chose" = "Bản ghi âm, sau đó là những phần bạn chọn";
+"The recordings could not be joined: %@" = "Không gộp được các bản ghi: %@";
 "The sign-in did not come back from the browser. Try again." = "Trình duyệt chưa trả kết quả đăng nhập. Hãy thử lại.";
 "The sign-in has ended. Sign in again in Settings → Share." = "Phiên đăng nhập đã hết. Đăng nhập lại trong Cài đặt → Chia sẻ.";
 "The sign-in was refused: %@" = "Đăng nhập bị từ chối: %@";
 "The signing secret is not base64. It usually begins with whsec_." = "Mã bí mật để ký không phải base64. Mã này thường bắt đầu bằng whsec_.";
+"The sound is added to the end of “%@”. The recording as it is now moves to the Trash." = "Âm thanh được thêm vào cuối “%@”. Bản ghi hiện tại sẽ được chuyển vào Thùng rác.";
 "The sound of this Mac does not arrive" = "Chưa thu được âm thanh của máy";
 "The suggested words could not be saved: %@" = "Không lưu được các từ gợi ý: %@";
 "The transcript appears here as soon as it is ready." = "Bản chép lời sẽ hiện ở đây ngay khi có.";
@@ -713,6 +734,7 @@
 "The words appear here as they are said." = "Lời nói sẽ hiện ở đây ngay khi có người nói.";
 "There is no filter “%@”." = "Không có bộ lọc “%@”.";
 "There is no placeholder {{%@}}." = "Không có biến {{%@}}.";
+"There is not enough free space to join these recordings: %@ is needed and %@ is free." = "Không đủ dung lượng trống để gộp các bản ghi này: cần %@, còn trống %@.";
 "These minutes have no tasks for Reminders." = "Biên bản này không có việc nào để thêm vào Lời nhắc.";
 "This address is not valid: %@" = "Địa chỉ không hợp lệ: %@";
 "This file has no sound." = "Tệp này không có âm thanh.";
@@ -811,7 +833,13 @@
 "Your microphone is not heard. Quorum keeps trying." = "Không nghe được micrô của bạn. Quorum vẫn đang thử lại.";
 "Your microphone is silent" = "Micrô của bạn không có tiếng";
 "Your own" = "Tự cấu hình";
+"“%@” cannot be read, so it was not joined." = "Không đọc được “%@” nên chưa gộp.";
+"“%@” changed while it was being joined. Nothing was lost; try again." = "“%@” đã thay đổi trong lúc gộp. Không mất gì cả; hãy thử lại.";
 "“%@” could not be imported: %@" = "Không nhập được “%@”: %@";
+"“%@” could not be moved to the Trash. It is still in the list." = "Không chuyển được “%@” vào Thùng rác. Mục này vẫn còn trong danh sách.";
+"“%@” has no sound to join." = "“%@” không có âm thanh để gộp.";
+"“%@” is being recorded or processed. Join it when that is done." = "“%@” đang được ghi hoặc xử lý. Hãy gộp sau khi xong.";
 "“%@” is not filled in yet." = "Chưa điền “%@”.";
+"“%@” is still being recorded." = "“%@” vẫn đang được ghi.";
 "“Nothing leaves this Mac” is on, so nothing went to %@." = "Đang bật “Không gì rời khỏi máy này” nên không gửi gì đến %@.";
 "⌘↩ marks this moment" = "⌘↩ để đánh dấu khoảnh khắc này";

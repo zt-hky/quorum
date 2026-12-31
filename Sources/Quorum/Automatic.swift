@@ -29,7 +29,8 @@ extension AppModel {
     func processWaiting() {
         guard verdict == .start else { return }
         // "When plugged in" also catches up on what was recorded while the app was closed.
-        let late = settings.autoProcess == .onPower ? meetings.filter(\.waitsForPower).map(\.id) : []
+        // A continuation that was not joined waits for the user's answer.
+        let late = settings.autoProcess == .onPower ? meetings.filter { $0.waitsForPower && $0.continues == nil }.map(\.id) : []
         for id in waiting.union(late) where jobs[id] == nil && id != recordingID {
             waiting.remove(id)
             guard let meeting = meeting(id) else { continue }

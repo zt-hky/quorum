@@ -171,6 +171,12 @@ struct MeetingFileCommands: Commands {
             let ready = meeting?.state == .processed
             Button(tr("Import audio or video…")) { model.chooseImport() }.keyboardShortcut("o")
             Divider()
+            if model.picked.count > 1 {
+                MergePickedButton(model: model, ids: model.picked)
+            } else {
+                AddToMeetingItems(model: model, meeting: meeting)
+            }
+            Divider()
             Button(tr("Export…")) { if let meeting { Share(model: model, meeting: meeting).export() } }
                 .keyboardShortcut("e", modifiers: [.command, .shift]).disabled(!ready)
             Button(tr("Copy minutes")) { if let meeting { Share(model: model, meeting: meeting).copy(transcript: false) } }

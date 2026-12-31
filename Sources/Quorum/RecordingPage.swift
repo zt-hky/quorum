@@ -42,6 +42,7 @@ struct RecordingPage: View {
                         }
                     }), placeholder: tr("Meeting name")).font(.strong)
                     if let app = meeting.app { Text(app).font(.small).opacity(0.7) }
+                    if let before = model.meeting(meeting.continues) { Text(tr("Continues “\(before.title)”")).font(.small).opacity(0.7).lineLimit(1) }
                 }
                 .frame(minWidth: 150, maxWidth: 280, alignment: .leading)
                 LiveWave(live: model.live).frame(height: 64)

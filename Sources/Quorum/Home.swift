@@ -72,7 +72,7 @@ struct Home: View {
             .frame(maxWidth: 980, alignment: .leading).frame(maxWidth: .infinity)
             .padding(.horizontal, Space.xxl).padding(.top, Space.l).padding(.bottom, Space.xxl)
         }
-        .fadingTop()
+        .bareTop()
         .background { Backdrop() }
         .navigationTitle(tr("Home")).withoutBarTitle()
         .task(id: Changes(meetings: model.meetings.map { "\($0.id) \($0.minutesID ?? "")" }, busy: model.jobs.count)) { await tasks.load(model.meetings, from: model.library) }
@@ -230,7 +230,7 @@ private struct RecordCard: View {
         }
         .foregroundStyle(.white)
         .padding(Space.xl)
-        .background { Bars().opacity(0.3).mask(LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black, location: 0.75)], startPoint: .leading, endPoint: .trailing)).accessibilityHidden(true) }
+        .background { Bars().opacity(0.3).mask(LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black, location: 0.7), .init(color: .black, location: 0.76), .init(color: .clear, location: 0.85)], startPoint: .leading, endPoint: .trailing)).accessibilityHidden(true) }
         .background(Ink.bar.gradient, in: .rect(cornerRadius: Radius.paper))
         .shadow(color: .black.opacity(0.16), radius: 16, y: 6)
     }

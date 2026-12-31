@@ -6,7 +6,8 @@
     /// Debug builds only. With `QUORUM_SNAPSHOT=<folder>` the app draws its main screens to PNG files and quits (`QUORUM_ONLY=minutes,find`
     /// draws only those of the main window, `QUORUM_LOOK=light` or `dark` only that appearance), and with
     /// `QUORUM_DOWNLOAD=<model id>` it starts that download as if the button was clicked. `QUORUM_PROCESS=<meeting id>` processes that
-    /// meeting with the engines and writers of the settings and quits; `QUORUM_SNAPSHOT_ONLY=panel` draws the floating panel alone and
+    /// meeting with the engines and writers of the settings and quits; `QUORUM_JOIN=<id>,<id>` merges those meetings and quits;
+    /// `QUORUM_SNAPSHOT_ONLY=panel` draws the floating panel alone and
     /// `QUORUM_SNAPSHOT_ONLY=setup` the set-up and the settings, and `QUORUM_PANEL=<file>` walks the real panel through its states (see
     /// `PanelTour`); `QUORUM_VOICES=<folder>` writes the voiceprint of every WAV there.
     @MainActor
@@ -31,6 +32,14 @@
                     model.process(id, engines: model.settings.engines, writers: model.settings.writers)
                     while model.jobs[id] != nil { try? await Task.sleep(for: .milliseconds(300)) }
                     NSApp.terminate(nil)
+                }
+                return true
+            }
+            if let ids = ProcessInfo.processInfo.environment["QUORUM_JOIN"] {
+                Task {
+                    let joined = await model.join(ids.split(separator: ",").map(String.init)).value
+                    print(joined ? "joined: \(model.meetings.map(\.id))" : "not joined: \(model.alert ?? "")")
+                    exit(joined ? 0 : 1)
                 }
                 return true
             }

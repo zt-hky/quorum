@@ -30,6 +30,11 @@ extension View {
         if #available(macOS 26, *) { scrollEdgeEffectStyle(.soft, for: .top) } else { self }
     }
 
+    /// No line and no blur at the top, for a page without buttons there.
+    @ViewBuilder func bareTop() -> some View {
+        if #available(macOS 26, *) { scrollEdgeEffectHidden(true, for: .top) } else { self }
+    }
+
     @ViewBuilder func bottomBar(@ViewBuilder _ bar: () -> some View) -> some View {
         if #available(macOS 26, *) { safeAreaBar(edge: .bottom, content: bar) } else {
             safeAreaInset(edge: .bottom, spacing: 0) { bar().background(.bar) }

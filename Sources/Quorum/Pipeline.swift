@@ -74,7 +74,9 @@ struct Pipeline {
         var theirs = mode == .room ? [] : await tellApart(audio.system)
         var mine = mode == .call ? [] : await tellApart(audio.mic)
 
-        let earlier = model.meeting(id), before = library.transcripts(id).first { $0.id == earlier?.transcriptID }
+        let earlier = model.meeting(id), all = library.transcripts(id)
+        // After a join of parts of which not all were transcribed nothing is in use, and the newest one holds the speakers' numbers.
+        let before = all.first { $0.id == earlier?.transcriptID } ?? all.last
         model.update(id) { m in
             // What an earlier run guessed is guessed anew; what the user wrote stays.
             for speaker in m.recognised { m.speakerNames[speaker] = nil }

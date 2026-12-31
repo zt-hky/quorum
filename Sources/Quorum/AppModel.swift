@@ -47,6 +47,7 @@ final class LiveLevels {
 @MainActor @Observable
 final class AppModel {
     struct Job: Equatable { var stage: String, fraction: Double? }
+    struct Joining: Equatable { var ids: [String], fraction: Double }
 
     let library: Library
     let models: ModelStore
@@ -67,7 +68,18 @@ final class AppModel {
     var settingsOutput: String?
 
     private(set) var meetings: [Meeting] = []
-    var selection: String?
+    /// The meeting on the right.
+    var selection: String? { didSet { alsoPicked = [] } }
+    private var alsoPicked: Set<String> = []
+    /// The meetings marked in the list, `selection` among them.
+    var picked: Set<String> { selection.map { alsoPicked.union([$0]) } ?? alsoPicked }
+    /// The question or list of a join that is on screen.
+    var joinSheet: JoinSheet?
+    /// The join that runs now.
+    private(set) var joining: Joining?
+    /// The last join asked for, and the copying of the one that runs.
+    @ObservationIgnored private var joinTask: Task<Bool, Never>?
+    @ObservationIgnored private var joinWork: Task<JoinDraft, Error>?
     private(set) var recordingID: String? { didSet { holdModels() } }
     private(set) var recordingWarning: RecordingWarning? { didSet { panel.recorderWarning = recordingWarning } }
     private(set) var jobs: [String: Job] = [:]
@@ -154,6 +166,7 @@ final class AppModel {
         people = library.people()
         suggestions = library.suggestions()
         deliveries = library.deliveries()
+        library.finishJoins()
         meetings = library.stored()
         selection = meetings.first?.id
         models.becameReady = { [weak self] in
@@ -233,6 +246,7 @@ final class AppModel {
         processWaiting()
         renewModels()
         scheduleRetries()
+        offerContinuation()
     }
 
     // MARK: Meetings
@@ -267,14 +281,12 @@ final class AppModel {
                 let whole = try await offMain { try library.recover(meeting) }
                 update(id) { $0.take(recovered: whole) }
                 peakCache[id] = nil
-                if player.meetingID == id {
-                    player.close()
-                    player.open(whole, library: library)
-                }
+                player.reload(whole, library: library)
             } catch { alert = tr("The meeting could not be saved: \(error.localizedDescription)") }
             end(id)
             announce(id, .recorded)
             processWaiting()
+            offerContinuation()
         }
     }
 
@@ -283,12 +295,19 @@ final class AppModel {
         meetings.insert(meeting, at: meetings.firstIndex { $0.startedAt < meeting.startedAt } ?? meetings.count)
     }
 
+    /// What is marked in the list. The meeting on the right stays while it is among them.
+    func pick(_ ids: Set<String>) {
+        selection = selection.flatMap { ids.contains($0) ? $0 : nil } ?? meetings.first { ids.contains($0.id) }?.id
+        alsoPicked = ids
+    }
+
     func delete(_ id: String) {
         guard id != recordingID, let i = meetings.firstIndex(where: { $0.id == id }) else { return }
         stopTask(id)
         if player.meetingID == id { player.close() }
         late.flush(id)
         let meeting = meetings.remove(at: i), job = working.contains(id) ? tasks[id] : nil
+        alsoPicked.remove(id)
         record { $0.queue.removeAll { $0.meeting == id } }
         notice { $0.forget(id) }
         if selection == id { selection = meetings.isEmpty ? nil : meetings[min(i, meetings.count - 1)].id }
@@ -504,7 +523,8 @@ final class AppModel {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
-    func startRecording() {
+    /// `continuing` is a meeting the new recording is added to when it stops.
+    func startRecording(continuing: String? = nil) {
         guard !isRecording else { return }
         Task {
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
@@ -513,8 +533,8 @@ final class AppModel {
                 return
             }
             guard !isRecording else { return }
-            let call = detector?.call
-            let title = call.map { $0.title ?? tr("\($0.service) call") } ?? tr("Meeting \(Date.now.time)")
+            let call = detector?.call, before = meeting(continuing)
+            let title = call?.title ?? before?.title ?? call.map { tr("\($0.service) call") } ?? tr("Meeting \(Date.now.time)")
             do {
                 let meeting = try library.create(title: title, app: call?.service)
                 let new: Recorder
@@ -524,7 +544,10 @@ final class AppModel {
                 }
                 recorder = new
                 meetings.insert(meeting, at: 0)
-                update(meeting.id) { $0.hadCall = call != nil }
+                update(meeting.id) {
+                    $0.hadCall = call != nil
+                    $0.continues = before?.id
+                }
                 if settings.useCalendar { notice { $0.meet(Agenda.guests(), in: meeting.id) } }
                 meet.startLog { [recorder] in recorder?.elapsed ?? 0 }
                 recordingID = meeting.id
@@ -671,17 +694,149 @@ final class AppModel {
             $0.state = .recorded
             $0.gaps = recorder.gaps + [cut].compactMap(\.self)
         }
+        // A meeting that was deleted meanwhile is not continued: the new part is a meeting of its own.
+        let before = meeting(meeting(id)?.continues)?.id
+        if before == nil { update(id) { $0.continues = nil } }
         if diskIsFull {
             recordingFailed(tr("The disk is full, so the recording stopped. Everything up to here is kept."))
         } else if let failure {
             recordingFailed(tr("The recording stopped early: \(failure.error.localizedDescription)"))
         } else {
-            panel.send(.stopped(id))
+            panel.send(.stopped(before ?? id))
         }
         if let voices {
             do { try library.save(voices, in: id) } catch { alert = tr("The meeting could not be saved: \(error.localizedDescription)") }
         }
-        arrived(id)
+        if let before { add([id], to: before) } else { arrived(id) }
+    }
+
+    // MARK: Joining
+
+    /// Adds new recordings to the end of an old meeting, once nothing works on that one. What cannot be joined stays a meeting.
+    func add(_ parts: [String], to id: String) {
+        let busy = tasks[id]
+        Task {
+            await busy?.value
+            if meeting(id) != nil, await join(parts + [id], into: id).value { return }
+            for part in parts where meeting(part) != nil {
+                if meeting(id) == nil { update(part) { $0.continues = nil } }
+                arrived(part)
+            }
+        }
+    }
+
+    /// Puts meetings one after the other into one, after any join that runs. The result is whether it worked.
+    @discardableResult
+    func join(_ ids: [String], into target: String? = nil) -> Task<Bool, Never> {
+        if let busy = ids.compactMap(meeting).first(where: { isBusy($0.id) }) {
+            alert = tr("“\(busy.title)” is being recorded or processed. Join it when that is done.")
+            return Task { false }
+        }
+        let previous = joinTask
+        let task = Task {
+            _ = await previous?.value
+            guard let joined = await runJoin(ids, into: target) else {
+                joining = nil
+                ids.forEach(end)
+                return false
+            }
+            // Its job has ended, so the minutes of the whole can start.
+            arrived(joined)
+            return true
+        }
+        joinTask = task
+        for id in ids {
+            tasks[id] = Task { await withTaskCancellationHandler { _ = await task.value } onCancel: { task.cancel() } }
+            working.insert(id)
+            jobs[id] = Job(stage: tr("Joining recordings"), fraction: nil)
+        }
+        return task
+    }
+
+    func isBusy(_ id: String) -> Bool { id == recordingID || jobs[id] != nil }
+
+    func cancelJoin() { joinWork?.cancel() }
+
+    /// The ID of the joined meeting, or nil when nothing changed.
+    private func runJoin(_ ids: [String], into target: String?) async -> String? {
+        // What was typed is on disk before it is copied.
+        func flush() {
+            NotificationCenter.default.post(name: .quorumSaves, object: nil)
+            late.flush()
+        }
+        do {
+            try Task.checkCancellation()
+            flush()
+            joining = Joining(ids: ids, fraction: 0)
+            let library = library
+            let progress: @Sendable (Double) -> Void = { [self] done in
+                Task { @MainActor in
+                    guard joining?.ids == ids, done > joining!.fraction else { return }
+                    joining!.fraction = done
+                    for id in ids { report(id, tr("Joining recordings"), done) }
+                }
+            }
+            let work = Task.detached(priority: .userInitiated) {
+                try library.prepareJoin(ids, into: target) { done in
+                    try Task.checkCancellation()
+                    progress(done)
+                }
+            }
+            joinWork = work
+            let draft = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            guard !Task.isCancelled, !work.isCancelled else {
+                library.discard(draft)
+                return nil
+            }
+            flush()
+            // On the main thread, so that nothing can be written to a part between the last check and the swap.
+            let left = try library.commit(draft)
+            finish(draft, left: left)
+            return draft.meeting.id
+        } catch is CancellationError {
+        } catch { alert = tr("The recordings could not be joined: \(error.localizedDescription)") }
+        return nil
+    }
+
+    private func finish(_ draft: JoinDraft, left: [String]) {
+        let kept = draft.meeting.id, gone = Set(draft.parts.map(\.id)).subtracting(left + [kept])
+        joining = nil
+        draft.parts.forEach { end($0.id) }
+        if let id = player.meetingID, gone.contains(id) { player.close() }
+        meetings.removeAll { gone.contains($0.id) || $0.id == kept }
+        add(draft.meeting)
+        for meeting in meetings { if let before = meeting.continues, gone.contains(before) { update(meeting.id) { $0.continues = kept } } }
+        waiting.subtract(gone.union([kept]))
+        for id in gone.union([kept]) { peakCache[id] = nil }
+        record {
+            $0.queue.removeAll { gone.contains($0.meeting) }
+            for id in gone { $0.forget(id) }
+        }
+        notice { s in gone.forEach { s.forget($0) } }
+        change { $0.follow(draft.speakers.filter { !left.contains($0.key) }, into: kept) }
+        player.reload(draft.meeting, library: library)
+        selection = kept
+        let stayed = draft.parts.filter { left.contains($0.id) }.map(\.title)
+        if !stayed.isEmpty { alert = tr("“\(stayed.joined(separator: "”, “"))” could not be moved to the Trash. It is still in the list.") }
+    }
+
+    /// A continuation that was not joined, because the app ended first: asked about once.
+    func offerContinuation() {
+        guard joinSheet == nil else { return }
+        for part in meetings where part.state != .recording && !isBusy(part.id) {
+            guard let before = meeting(part.continues) else { continue }
+            joinSheet = .confirm(JoinRequest(ids: [before.id, part.id], into: before.id, isOffer: true))
+            return
+        }
+    }
+
+    /// The user wants the two apart.
+    func keepSeparate(_ request: JoinRequest) {
+        for id in request.ids where id != request.into {
+            update(id) { $0.continues = nil }
+            if let part = meeting(id), part.state == .recorded, library.transcripts(id).isEmpty { arrived(id) }
+        }
+        offerContinuation()
     }
 
     func addNote(_ text: String) {
@@ -798,6 +953,7 @@ final class AppModel {
 
     func cancelProcessing(_ id: String) {
         guard tasks[id] != nil else { return }
+        if joining?.ids.contains(id) == true { return cancelJoin() }
         automatic.remove(id)
         update(id) { $0.stopped = true }
         if working.contains(id) { jobs[id] = Job(stage: tr("Stopping"), fraction: nil) }

@@ -274,6 +274,7 @@ struct MeetingView: View {
             }
             // Without it, and without the picker in the middle, macOS puts what follows at the left.
             if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) } else { ToolbarItem(placement: .primaryAction) { Spacer() } }
+            ToolbarItem(placement: .primaryAction) { AddToMeetingMenu(model: model, meeting: meeting) }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ShareMenu(share: Share(model: model, meeting: meeting, minutes: run?.minutes, transcript: transcript), send: send)

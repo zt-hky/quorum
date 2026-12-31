@@ -11,17 +11,26 @@ struct Sidebar: View {
 
     var body: some View {
         let groups = groups
-        List(selection: $model.selection) {
+        List(selection: Binding(get: { model.picked.isEmpty ? [Self.home] : model.picked }, set: { model.pick($0.count > 1 ? $0.subtracting([Self.home]) : $0) })) {
+            if found == nil { Label(tr("Home"), systemImage: "house").font(.strong).padding(.vertical, 3).tag(Self.home) }
             ForEach(groups) { group in
                 Section(group.title) {
                     ForEach(group.meetings) { meeting in
                         MeetingRow(model: model, meeting: meeting, hit: found?.lines[meeting.id]).tag(meeting.id)
-                            .contextMenu {
-                                Button(tr("Show in Finder"), systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting([model.library.folder(meeting.id)]) }
-                                Button(tr("Delete meeting"), systemImage: "trash", role: .destructive) { deleting = meeting }.disabled(meeting.id == model.recordingID)
-                            }
                     }
                 }
+            }
+        }
+        // The marked rows when the one clicked is among them, else that one alone.
+        .contextMenu(forSelectionType: String.self) { ids in
+            if ids.contains(Self.home) {} else if ids.count > 1 {
+                MergePickedButton(model: model, ids: ids)
+                Button(tr("Show in Finder"), systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting(ids.map(model.library.folder)) }
+            } else if let meeting = model.meeting(ids.first) {
+                AddToMeetingItems(model: model, meeting: meeting)
+                Divider()
+                Button(tr("Show in Finder"), systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting([model.library.folder(meeting.id)]) }
+                Button(tr("Delete meeting"), systemImage: "trash", role: .destructive) { deleting = meeting }.disabled(meeting.id == model.recordingID)
             }
         }
         .searchable(text: $search, placement: .sidebar, prompt: tr("Search names and what was said"))
@@ -33,7 +42,8 @@ struct Sidebar: View {
             let result = await model.spoken.search(search, in: model.meetings, of: model.library)
             if !Task.isCancelled { found = result }
         }
-        .onDeleteCommand { deleting = model.meeting(model.selection).flatMap { $0.id == model.recordingID ? nil : $0 } }
+        // One at a time, as the question names it.
+        .onDeleteCommand { deleting = model.picked.count > 1 ? nil : model.meeting(model.selection).flatMap { $0.id == model.recordingID ? nil : $0 } }
         .overlay {
             if found != nil, groups.isEmpty { ContentUnavailableView.search(text: search) }
         }
@@ -48,6 +58,9 @@ struct Sidebar: View {
         }
         .bottomBar { RecordButton(model: model).padding(Space.m) }
     }
+
+    /// The row above the meetings; no meeting has this ID.
+    private static let home = "home"
 
     private struct DayGroup: Identifiable {
         var day: Date, title: String, meetings: [Meeting]
@@ -133,6 +146,9 @@ struct MeetingRow: View {
                     }
                 }
                 .font(.small).foregroundStyle(.secondary).lineLimit(1)
+                if let before = model.meeting(meeting.continues) {
+                    Text(tr("Continues “\(before.title)”")).font(.small).foregroundStyle(.secondary).lineLimit(1)
+                }
                 if let hit { Text(Self.quote(hit)).font(.small).foregroundStyle(.secondary).lineLimit(2).padding(.top, 2) }
             }
             Spacer(minLength: 0)

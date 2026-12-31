@@ -34,6 +34,11 @@ public final class TrackWriter {
         try write(samples)
     }
 
+    /// Silence up to `end`, to the sample: joined recordings must stay aligned.
+    func pad(to end: Int) throws {
+        if end > frames { try fill(to: end) }
+    }
+
     /// Fills the track up to `total` when there is room, and closes it. What was written stays whatever happens.
     public func finish(frames total: Int) {
         if total > frames { try? fill(to: total) }
