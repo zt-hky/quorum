@@ -61,6 +61,8 @@ struct NotesEditor: View {
     @Bindable var draft: NotesDraft
     /// Fills the height it is given and scrolls inside; otherwise it grows with the text.
     var fills = false
+    /// Said below the placeholder, where the page has more to tell.
+    var hint: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -70,7 +72,11 @@ struct NotesEditor: View {
             .frame(minHeight: 180, maxHeight: fills ? .infinity : nil, alignment: .topLeading).fixedSize(horizontal: false, vertical: !fills).padding(.leading, -5)
             .overlay(alignment: .topLeading) {
                 if draft.text.isEmpty {
-                    Text(tr("Type what matters. The AI gives your notes priority in the minutes.")).font(.reading).foregroundStyle(.tertiary).allowsHitTesting(false)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text(tr("Type what matters. The AI gives your notes priority in the minutes.")).font(.reading)
+                        if let hint { Text(hint).font(.small) }
+                    }
+                    .foregroundStyle(.tertiary).allowsHitTesting(false)
                 }
             }
             .accessibilityLabel(tr("Notes"))

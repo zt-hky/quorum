@@ -126,7 +126,7 @@ struct MenuBarPanel: View {
     private func recording(_ state: PanelState) -> some View {
         let meeting = model.meeting(model.recordingID)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 RecordDot(size: 11)
                 VStack(alignment: .leading, spacing: 1) {
                     LiveClock(live: model.live).font(.system(size: 22, weight: .semibold, design: .rounded))
@@ -138,9 +138,9 @@ struct MenuBarPanel: View {
                     .help(tr("Stop recording (\(model.settings.shortcut.label))")).accessibilityLabel(tr("Stop recording"))
             }
             SoundLine(model: model, panel: panel)
+            NoteField(model: model, panel: panel)
             LivePart(transcript: preview?.transcript ?? model.liveTranscript, names: meeting?.speakerNames ?? [:],
                      isOn: preview?.transcript.map { .constant($0.state != .off) } ?? Bindable(model).showsLive, height: 230)
-            NoteField(model: model, panel: panel)
             if state.face == .ended {
                 HStack {
                     Text(tr("The call has ended")).font(.system(size: 12, weight: .medium))

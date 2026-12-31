@@ -86,6 +86,8 @@ struct RecordDot: View {
 
     var body: some View {
         Breath(isStill: still).frame(width: size * 1.2, height: size * 1.2)
+            // Stands on the line of the text beside it; the view of AppKit would hang its top there.
+            .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
             .accessibilityElement().accessibilityLabel(tr("Recording"))
     }
 

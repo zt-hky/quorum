@@ -10,10 +10,12 @@ struct RecordingFace: View {
     let title: String
 
     private var isOpen: Bool { panel.state.form == .open }
+    /// Only words have a height to change.
+    private var hasHandle: Bool { transcript.isShown && !transcript.lines.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if isOpen, panel.spot.bottom { ResizeHandle(panel: panel, transcript: transcript) }
+            if isOpen, hasHandle, panel.spot.bottom { ResizeHandle(panel: panel) }
             header
             if isOpen {
                 VStack(alignment: .leading, spacing: 12) {
@@ -23,10 +25,10 @@ struct RecordingFace: View {
                 }
                 .padding(.horizontal, 14)
                 .transition(.opacity)
-                if !panel.spot.bottom { ResizeHandle(panel: panel, transcript: transcript) }
+                if hasHandle, !panel.spot.bottom { ResizeHandle(panel: panel) }
             }
         }
-        .padding(.top, isOpen ? 10 : 8).padding(.bottom, isOpen && (panel.spot.bottom || !transcript.isShown) ? 14 : isOpen ? 4 : 8)
+        .padding(.top, isOpen ? 10 : 8).padding(.bottom, !isOpen ? 8 : panel.spot.bottom || !hasHandle ? 14 : 4)
         .frame(width: isOpen ? 340 : nil)
         .contextMenu { PanelMenu(model: model, panel: panel) }
     }
@@ -78,11 +80,11 @@ struct RecordingFace: View {
                     if let warning = panel.warning {
                         Label(Self.short(warning.place), systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.warning).labelGap(4)
-                            .lineLimit(2).minimumScaleFactor(0.85).help(warning.text)
+                            .lineLimit(1).minimumScaleFactor(0.85).help(warning.text)
                     } else {
-                        LiveWaveform(live: model.live, bar: 2.5, gap: 2, count: 22).frame(height: 22)
+                        LiveWaveform(live: model.live, bar: 2.5, gap: 2, count: 28).frame(height: 22)
                     }
-                }.frame(width: 99, height: 28, alignment: .leading)
+                }.frame(width: 126, height: 28, alignment: .leading)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
         }.contentShape(.rect)
@@ -238,24 +240,21 @@ struct LivePart: View {
             Toggle(isOn: $isOn) {
                 HStack(spacing: 6) {
                     Text(tr("Live transcript")).font(.system(size: 12, weight: .medium))
-                    if transcript.isShown { ThinkingMark(size: 11, isOn: transcript.isAtWork) }
+                    if transcript.isAtWork { ThinkingMark(size: 11) }
                     Spacer(minLength: 0)
                 }
             }.toggleStyle(.switch).controlSize(.mini)
-            if transcript.isShown {
-                if case .paused(let why) = transcript.state {
-                    Label(why, systemImage: "pause.circle.fill").font(.system(size: 11.5)).foregroundStyle(Ink.warning).fixedSize(horizontal: false, vertical: true)
-                }
-                if transcript.lines.isEmpty { hint.frame(maxWidth: .infinity).frame(height: height) } else {
-                    LiveWords(lines: transcript.lines, names: names, size: .card).padding(.horizontal, -Space.s).frame(height: height)
-                }
+            if case .paused(let why) = transcript.state {
+                Label(why, systemImage: "pause.circle.fill").font(.system(size: 11.5)).foregroundStyle(Ink.warning).fixedSize(horizontal: false, vertical: true)
+            }
+            if transcript.isShown, !transcript.lines.isEmpty {
+                LiveWords(lines: transcript.lines, names: names, size: .card).padding(.horizontal, -Space.s).frame(height: height)
+            } else if transcript.isAtWork {
+                // One line, not the room the words will take.
+                Text(transcript.state == .loading ? tr("Getting ready…") : tr("Words appear here when somebody speaks."))
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-
-    @ViewBuilder private var hint: some View {
-        Text(transcript.state == .loading ? tr("Getting ready…") : tr("Words appear here when somebody speaks."))
-            .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
     }
 }
 
@@ -268,22 +267,19 @@ extension LiveTranscript {
 /// Changes the height of the live transcript, with the mouse or with VoiceOver.
 private struct ResizeHandle: View {
     let panel: PanelModel
-    let transcript: LiveTranscript
     @State private var start: (y: Double, height: Double)?
 
     var body: some View {
-        if transcript.isShown {
-            Capsule().fill(.primary.opacity(0.22)).frame(width: 36, height: 4)
-                .frame(maxWidth: .infinity).frame(height: 12).contentShape(.rect)
-                .resizePointer(top: panel.spot.bottom)
-                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { drag in
-                    let y = panel.pointer().y, from = start ?? (y + drag.translation.height, panel.transcriptHeight)
-                    start = from
-                    set(from.height + (panel.spot.bottom ? y - from.y : from.y - y))
-                }.onEnded { _ in start = nil })
-                .accessibilityElement().accessibilityLabel(tr("Height of the live transcript"))
-                .accessibilityAdjustableAction { set(panel.transcriptHeight + ($0 == .increment ? 60 : -60)) }
-        }
+        Capsule().fill(.primary.opacity(0.22)).frame(width: 36, height: 4)
+            .frame(maxWidth: .infinity).frame(height: 12).contentShape(.rect)
+            .resizePointer(top: panel.spot.bottom)
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { drag in
+                let y = panel.pointer().y, from = start ?? (y + drag.translation.height, panel.transcriptHeight)
+                start = from
+                set(from.height + (panel.spot.bottom ? y - from.y : from.y - y))
+            }.onEnded { _ in start = nil })
+            .accessibilityElement().accessibilityLabel(tr("Height of the live transcript"))
+            .accessibilityAdjustableAction { set(panel.transcriptHeight + ($0 == .increment ? 60 : -60)) }
     }
 
     private func set(_ height: Double) { panel.transcriptHeight = min(max(height, 80), 480) }

@@ -17,7 +17,7 @@
                 ("panel-plain", AnyView(Sheet(columns: calm).background(Color(nsColor: .textBackgroundColor))), size),
                 ("panel-open-busy", AnyView(Sheet(columns: open).background(Busy())), tall),
                 ("panel-open-plain", AnyView(Sheet(columns: open).background(Color(nsColor: .textBackgroundColor))), tall),
-                ("menubar", AnyView(MenuBarSheet(model: model, tiles: menus(model)).background(Color(nsColor: .underPageBackgroundColor))), CGSize(width: 1500, height: 720)),
+                ("menubar", AnyView(MenuBarSheet(model: model, tiles: menus(model)).background(Color(nsColor: .underPageBackgroundColor))), CGSize(width: 1520, height: 720)),
                 ("panel-access", AnyView(Sheet(columns: columns(accessible(model))).background(Busy())), size),
             ]
         }
@@ -79,7 +79,7 @@
                 text.lines = lines
                 return Tile(model: model, panel: panel([(0, .started), (0, .open)] + events), preview: .init(transcript: text, title: call.title))
             }
-            let tiles = [tile(.on, lines), tile(.off), tile(.off, then: [(1, .askStop)]), tile(.off), tile(.off), tile(.loading), tile(.paused(say("Paused while the Mac is hot. The recording goes on.", "Tạm dừng vì máy đang nóng. Vẫn ghi âm bình thường.")), Array(lines.prefix(3)))]
+            let tiles = [tile(.on, lines), tile(.off), tile(.off, then: [(1, .askStop)]), tile(.on), tile(.off), tile(.loading), tile(.paused(say("Paused while the Mac is hot. The recording goes on.", "Tạm dừng vì máy đang nóng. Vẫn ghi âm bình thường.")), Array(lines.prefix(3)))]
             tiles[3].panel.recorderWarning = .init(place: .theirs, text: tr("Nothing heard from the others yet"))
             mute(tiles[4].panel)
             tiles[4].panel.note = "Lan gửi lại số liệu quý 3 trước thứ Sáu, nhớ hỏi anh Tuấn về phần thanh toán"
@@ -90,8 +90,11 @@
         private static func menus(_ model: AppModel) -> [Tile] {
             let text = LiveTranscript()
             (text.state, text.lines) = (.on, lines)
+            let silent = LiveTranscript()
+            silent.state = .on
             return [Tile(model: model, panel: PanelModel()), Tile(model: model, panel: panel([(0, .call(call, nil))])),
-                    Tile(model: model, panel: panel([(0, .started), (0, .hide(.menuBar))]), preview: .init(transcript: text, title: call.title))]
+                    Tile(model: model, panel: panel([(0, .started), (0, .hide(.menuBar))]), preview: .init(transcript: text, title: call.title)),
+                    Tile(model: model, panel: panel([(0, .started), (0, .hide(.menuBar))]), preview: .init(transcript: silent, title: call.title))]
         }
 
         private static func accessible(_ model: AppModel) -> [Tile] {
