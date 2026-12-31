@@ -235,6 +235,12 @@
                 // Before anybody spoke, while the engine loads, held back, and without the live transcript.
                 model.liveTranscript.lines = []
                 await page("recording-no-words", live)
+                var unnoted = live
+                unnoted.notes = ""
+                await page("recording-empty", unnoted)
+                model.panel.recorderWarning = .init(place: .theirs, text: tr("Nothing heard from the others yet"))
+                await page("recording-warning", live)
+                model.panel.recorderWarning = nil
                 model.liveTranscript.state = .loading
                 await page("recording-loading", live)
                 model.liveTranscript.state = .paused(tr("Paused until the Mac has cooled down"))
@@ -318,7 +324,10 @@
                 }
                 Spacer(minLength: 0)
             }
+            // The last one as it looks while it is recorded.
+            model.pretend(recording: fresh.id)
             await shoot(rows.background(Color(nsColor: .windowBackgroundColor)), 300, 860, file)
+            model.pretend(recording: nil)
         }
 
         /// Outputs made up for the pictures; only a debug run with settings of its own may take them.

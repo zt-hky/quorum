@@ -152,7 +152,7 @@ struct SavedFace: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 10) {
                 if job?.isThinking == true { ThinkingMark(size: 20).frame(width: 32, height: 32) } else { VoicePrint(peaks: model.peaks(id), size: 32) }
-                PanelTitle(title: meeting?.title ?? "", lines: 2, detailLines: 2) {
+                PanelTitle(title: meeting?.title ?? "", lines: 2, detailLines: 3) {
                     if let problem {
                         Text(problem).foregroundStyle(Ink.warning).help(problem)
                     } else {

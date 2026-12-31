@@ -207,7 +207,7 @@
 "Downloading %@ for the live transcript" = "Đang tải %@ để hiện phụ đề trực tiếp";
 "Downloading the models" = "Đang tải mô hình";
 "Downloading the models, about %@ left" = "Đang tải mô hình, còn khoảng %@";
-"draft" = "bản nháp";
+"Draft" = "Bản nháp";
 "Drag to move, click for more" = "Kéo để di chuyển, bấm để xem thêm";
 "Due" = "Hạn";
 "due %@" = "hạn %@";
@@ -224,6 +224,7 @@
 "Every model, several AIs at once, services for speech, addresses" = "Mọi mô hình, chạy nhiều AI cùng lúc, dịch vụ chép lời, địa chỉ";
 "Everything as JSON" = "Toàn bộ dưới dạng JSON";
 "Everything is on this Mac." = "Mọi thứ đã có trên máy này.";
+"Everything is recorded, and transcribed after the meeting." = "Vẫn ghi âm đầy đủ, chép lời sau cuộc họp.";
 "Everything people speak there. Fewer languages mean fewer mistakes." = "Mọi ngôn ngữ được nói trong đó. Chọn càng ít, AI càng ít nhầm.";
 "Export…" = "Xuất tệp…";
 "Extension %@ connected" = "Tiện ích %@ đã kết nối";
@@ -266,7 +267,6 @@
 "Hear five seconds of %@" = "Nghe năm giây giọng của %@";
 "Hear five seconds of this voice" = "Nghe năm giây giọng này";
 "Hear the voice of %@" = "Nghe giọng của %@";
-"heard" = "có tiếng";
 "Heard" = "Đã nghe thấy";
 "Height of the live transcript" = "Chiều cao phần phụ đề trực tiếp";
 "Hidden" = "Đang ẩn";
@@ -322,7 +322,6 @@
 "Link address" = "Địa chỉ liên kết";
 "Listen to the recording" = "Nghe lại bản ghi âm";
 "Listening to the voice…" = "Đang nghe giọng…";
-"Live" = "Trực tiếp";
 "Live transcript" = "Phụ đề trực tiếp";
 "Look-up, nothing from a meeting" = "Tra cứu, không kèm nội dung cuộc họp";
 "Looking for speech" = "Đang tìm đoạn có tiếng nói";
@@ -401,7 +400,7 @@
 "No microphone was found. Connect one and try again." = "Không tìm thấy micrô nào. Cắm micrô rồi thử lại.";
 "no minutes" = "chưa có biên bản";
 "no minutes yet" = "chưa có biên bản";
-"No sound from others" = "Chưa có tiếng người khác";
+"No sound from others" = "Phía kia im lặng";
 "No sound from you" = "Chưa có tiếng bạn";
 "No speech model is ready. Download one in Settings." = "Chưa có mô hình chép lời nào sẵn sàng. Tải một mô hình trong Cài đặt.";
 "No speech was found in this recording." = "Không nghe thấy lời nói nào trong bản ghi âm.";
@@ -510,7 +509,6 @@
 "Questions to review" = "Câu hỏi ôn tập";
 "Quick note" = "Ghi chú nhanh";
 "Quiet" = "Im lặng";
-"quiet" = "im lặng";
 "Quit Quorum" = "Thoát Quorum";
 "Quitting stops the recording. What is recorded so far is saved." = "Thoát sẽ dừng ghi. Phần đã ghi được lưu lại.";
 "Quorum asks each time." = "Lần nào Quorum cũng hỏi trước.";
@@ -733,7 +731,6 @@
 "The full version, for Macs with 24 GB or more. No more accurate than Balanced in our tests." = "Bản đầy đủ, dành cho máy có từ 24 GB bộ nhớ. Qua thử nghiệm, bản này không chính xác hơn bản Cân bằng.";
 "The joined recording could not be checked. The recordings are as they were." = "Không kiểm tra được bản ghi đã gộp. Các bản ghi vẫn như cũ.";
 "The joined recording could not be put in place: %@" = "Không lưu được bản ghi đã gộp: %@";
-"The live transcript is off. Everything is recorded, and transcribed after the meeting." = "Phụ đề trực tiếp đang tắt. Mọi thứ vẫn được ghi âm và chép lời sau cuộc họp.";
 "The live transcript stopped, the recording goes on: %@" = "Phụ đề trực tiếp đã dừng, việc ghi âm vẫn tiếp tục: %@";
 "The meeting could not be deleted: %@" = "Không xóa được cuộc họp: %@";
 "The meeting could not be saved: %@" = "Không lưu được cuộc họp: %@";
@@ -774,7 +771,6 @@
 "The transcript, to write minutes" = "Bản chép lời, để viết biên bản";
 "The type and the address are in the documentation of the service. Most speak the first type." = "Xem loại API và địa chỉ trong tài liệu của dịch vụ. Phần lớn dùng loại đầu tiên.";
 "The voices could not be saved: %@" = "Không lưu được giọng nói: %@";
-"The words appear here as they are said." = "Lời nói sẽ hiện ở đây ngay khi có người nói.";
 "Their voice is kept as “%@”, and older meetings get that name too." = "Giọng được gộp dưới tên “%@”, các cuộc họp cũ cũng đổi theo tên này.";
 "There is no filter “%@”." = "Không có bộ lọc “%@”.";
 "There is no placeholder {{%@}}." = "Không có biến {{%@}}.";
