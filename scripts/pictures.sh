@@ -21,8 +21,8 @@ window() { ffmpeg -v error -y -i "$1" -vf "scale=1600:-2:flags=lanczos,$palette"
 panel() {
   ffmpeg -v error -y -i "$1/panel-open-plain$3.png" -i "$1/panel-plain$3.png" -filter_complex "
     [1]split=5[bg][b][c][d][e];
-    [bg]crop=10:10:2000:1500,scale=1560:1000:flags=neighbor[canvas];
-    [0]crop=696:954:24:68[open];
+    [bg]crop=10:10:2000:1500,scale=1560:890:flags=neighbor[canvas];
+    [0]crop=696:850:24:68[open];
     [b]crop=777:150:24:145[card];
     [c]crop=564:104:858:310[pill];
     [d]crop=613:224:858:615[ended];

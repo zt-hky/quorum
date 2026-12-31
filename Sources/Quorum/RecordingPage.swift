@@ -23,6 +23,7 @@ struct RecordingPage: View {
             }
         }
         .padding([.horizontal, .bottom], 10)
+        .background(ClearTitlebar())
     }
 
     /// The time, large; beside it both sides as they sound now.
@@ -84,6 +85,19 @@ struct RecordingPage: View {
             content()
         }
         .padding(.horizontal, Space.xl).padding(.vertical, Space.l)
+    }
+}
+
+/// No page scrolls under the bar here, and then macOS puts a band of its own colour behind it.
+private struct ClearTitlebar: NSViewRepresentable {
+    func makeNSView(context _: Context) -> NSView { Marker() }
+    func updateNSView(_: NSView, context _: Context) {}
+
+    private final class Marker: NSView {
+        override func viewWillMove(toWindow new: NSWindow?) {
+            window?.titlebarAppearsTransparent = false
+            new?.titlebarAppearsTransparent = true
+        }
     }
 }
 
