@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Quorum",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS("14.4")],
     targets: [
         .binaryTarget(
             name: "CTranscribe",

@@ -8,10 +8,10 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $model.settingsPage) {
-            Tab(tr("General"), systemImage: "gearshape", value: Page.general) { GeneralSettings(model: model) }
-            Tab(tr("Minutes"), systemImage: "text.document", value: Page.minutes) { MinutesSettings(model: model) }
-            Tab(tr("People & keywords"), systemImage: "person.2", value: Page.people) { PeopleSettings(model: model) }
-            Tab(tr("Share"), systemImage: "square.and.arrow.up", value: Page.share) { ShareSettings(model: model) }
+            GeneralSettings(model: model).tabItem { Label(tr("General"), systemImage: "gearshape") }.tag(Page.general)
+            MinutesSettings(model: model).tabItem { Label(tr("Minutes"), systemImage: "doc.text") }.tag(Page.minutes)
+            PeopleSettings(model: model).tabItem { Label(tr("People & keywords"), systemImage: "person.2") }.tag(Page.people)
+            ShareSettings(model: model).tabItem { Label(tr("Share"), systemImage: "square.and.arrow.up") }.tag(Page.share)
         }
         .id(model.settings.appLanguage)
         .tint(Ink.fill)

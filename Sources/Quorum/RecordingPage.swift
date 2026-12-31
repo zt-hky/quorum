@@ -171,8 +171,7 @@ private struct LiveText: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                // Stays with the newest line unless the user scrolled up to read; a few lines begin at the top.
-                .defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment)
+                .staysAtEnd()
             }
         }
         .padding(.horizontal, Space.xxl).padding(.vertical, Space.l)

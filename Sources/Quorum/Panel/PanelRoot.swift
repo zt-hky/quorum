@@ -79,7 +79,7 @@ struct PanelRoot: View {
         .modifier(PanelSurface(shape: RoundedRectangle(cornerRadius: 22, style: .circular)))
         .gesture(PanelDrag(panel: panel))
         // The first click works although the panel is never the active window.
-        .allowsWindowActivationEvents(true)
+        .takesFirstClick()
     }
 }
 
@@ -104,7 +104,7 @@ struct PanelSurface<S: InsettableShape>: ViewModifier {
             if look.isSolid {
                 filled.clipShape(shape).shadow(color: .black.opacity(0.25), radius: 7, y: 2)
             } else {
-                filled.clipShape(shape).glassEffect(.regular, in: shape)
+                filled.clipShape(shape).glass(in: shape)
             }
         }
         .overlay { shape.strokeBorder(.primary.opacity(look.hasOutline ? 0.8 : 0.08), lineWidth: 1) }

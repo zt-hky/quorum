@@ -1,29 +1,24 @@
 import Foundation
 
-/// Runs tasks on a dispatch queue. Work that blocks for minutes must not hold one of the few threads all async code shares.
-final class QueueExecutor: TaskExecutor {
-    private let queue: DispatchQueue
-    init(_ queue: DispatchQueue) { self.queue = queue }
+/// A thread for one piece of work. What blocks for minutes must not hold one of the few threads all async code shares.
+private actor OwnThread {
+    private let queue = DispatchSerialQueue(label: "quorum.blocking", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    func enqueue(_ job: consuming ExecutorJob) {
-        let job = UnownedJob(job)
-        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
-    }
-
-    static let blocking = QueueExecutor(DispatchQueue(label: "quorum.blocking", qos: .userInitiated, attributes: .concurrent))
+    func run<T: Sendable>(_ work: @Sendable () throws -> T) throws -> T { try work() }
 }
 
 /// Blocking work away from the main thread, cancelled together with the caller.
 public func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
-    let task = Task.detached(executorPreference: QueueExecutor.blocking, priority: .userInitiated) { try work() }
+    let task = Task.detached(priority: .userInitiated) { try await OwnThread().run(work) }
     return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
 }
 
-/// The heavy work with models on this Mac: one piece at a time, on a thread of its own, and none beside a call or a recording.
+/// The heavy work with models on this Mac: one piece at a time, and none beside a call or a recording. What blocks in it goes through
+/// `offMain`.
 public actor ModelQueue {
     public static let shared = ModelQueue()
 
-    private let executor = QueueExecutor(DispatchQueue(label: "quorum.models", qos: .userInitiated))
     private var isPaused = false, isTaken = false, isClosed = false
     private var emptied: CheckedContinuation<Void, Never>?
     private var cancelRunning: (() -> Void)?
@@ -63,7 +58,7 @@ public actor ModelQueue {
             }
             report(false)
             wasInterrupted = false
-            let task = Task.detached(executorPreference: executor, priority: .userInitiated) {
+            let task = Task.detached(priority: .userInitiated) {
                 try Task.checkCancellation()
                 return try await work()
             }

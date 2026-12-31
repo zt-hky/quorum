@@ -30,7 +30,7 @@ The ledger below the switch (`ledger.json`) lists the last 500 times something l
 
 ## Install
 
-Needs an Apple Silicon Mac with macOS 26 or later.
+Needs an Apple Silicon Mac with macOS 14.4 (Sonoma) or later. It is one download for all of them; before macOS 26 the app looks plainer, without the glass.
 
 Download [Quorum.dmg](https://github.com/zt-hky/quorum/releases/latest/download/Quorum.dmg), open it and drag Quorum to Applications. The app has no Apple Developer signature, so macOS blocks the first start: open System Settings → Privacy & Security, scroll down and click **Open Anyway**.
 
@@ -52,7 +52,7 @@ scripts/package.sh               # builds dist/Quorum-<version>.dmg
 scripts/test.sh
 ```
 
-With Xcode's license accepted (`sudo xcodebuild -license accept`) the build uses the macOS 27 SDK, otherwise the newest 26 SDK: SwiftUI's compiler plugin for 27 comes only with Xcode.
+With Xcode's license accepted (`sudo xcodebuild -license accept`) the build uses the macOS 27 SDK, otherwise the newest 26 SDK: SwiftUI's compiler plugin for 27 comes only with Xcode. The app runs on macOS 14.4 and later whichever SDK built it: `platforms` in `Package.swift` and `LSMinimumSystemVersion` in `Resources/Info.plist` say so, and `Sources/Quorum/OlderMacs.swift` holds what stands in for the parts of SwiftUI an older macOS does not have.
 
 ### Names from web calls
 
@@ -148,7 +148,7 @@ Meetings are plain files in `~/Library/Application Support/Quorum/meetings/<id>/
 
 ## Code
 
-Without a Mac at hand, push a branch and open a pull request: CI builds and tests the app on macOS and attaches pictures of its screens, drawn from the sample meetings in `Tests/Demo`.
+Without a Mac at hand, push a branch and open a pull request: CI builds and tests the app on macOS, starts the same build on macOS 15, and attaches pictures of its screens from both, drawn from the sample meetings in `Tests/Demo`.
 
 To add a language, copy `Resources/Localization/vi.lproj` and translate the right-hand side. A test checks that no text of the app is missing.
 

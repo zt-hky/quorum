@@ -1,5 +1,5 @@
 import Foundation
-import Synchronization
+import os
 
 /// The language of the app. English texts are the keys; `Resources/Localization/<language>.lproj` holds the others, so a new language is
 /// one more folder.
@@ -10,7 +10,7 @@ public enum L10n {
         var locale = Locale.current
     }
     /// Texts are asked for on every thread, while the user may change the language on the main one.
-    private static let choice = Mutex(Choice())
+    private static let choice = OSAllocatedUnfairLock(initialState: Choice())
     public static var locale: Locale { choice.withLock { $0.locale } }
 
     /// Languages the app has texts for, each by its own name.
@@ -34,7 +34,7 @@ public enum L10n {
         }
     }
 
-    static func text(_ key: String) -> String { choice.withLock { $0.bundle }.localizedString(forKey: key, value: nil, table: nil) }
+    static func text(_ key: String) -> String { choice.withLockUnchecked { $0.bundle }.localizedString(forKey: key, value: nil, table: nil) }
 
     /// "Vietnamese", in the language of the app or in `locale`.
     public static func name(of language: String, in locale: Locale = L10n.locale) -> String {

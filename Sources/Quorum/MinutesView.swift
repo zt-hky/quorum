@@ -195,7 +195,7 @@ private struct TaskRow<Items: View>: View {
             Button(tr("Somebody else…")) { naming = true }
             if action.owner != nil { Button(tr("Nobody")) { action.owner = nil } }
         } label: {
-            Label(action.owner ?? tr("Owner"), systemImage: "person").labelIconToTitleSpacing(4).chip()
+            Label(action.owner ?? tr("Owner"), systemImage: "person").labelGap(4).chip()
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         .foregroundStyle(Ink.quiet).opacity(action.owner != nil || hovering || naming ? 1 : 0)
@@ -209,7 +209,7 @@ private struct TaskRow<Items: View>: View {
     /// By when: a day from the calendar, or words such as "before the freeze".
     private var due: some View {
         Button { dating = true } label: {
-            Label(action.due ?? tr("Date"), systemImage: "calendar").labelIconToTitleSpacing(4).chip()
+            Label(action.due ?? tr("Date"), systemImage: "calendar").labelGap(4).chip()
         }
         .buttonStyle(.plain).foregroundStyle(Ink.quiet).opacity(action.due != nil || hovering || dating ? 1 : 0)
         .accessibilityLabel(action.due.map { tr("Due: \($0)") } ?? tr("Choose a date"))

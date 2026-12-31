@@ -61,11 +61,10 @@ struct NotesEditor: View {
     @Bindable var draft: NotesDraft
     /// Fills the height it is given and scrolls inside; otherwise it grows with the text.
     var fills = false
-    @State private var selection: TextSelection?
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextEditor(text: $draft.text, selection: $selection)
+        JumpingEditor(text: $draft.text, jumps: draft.jumps)
             .font(.reading).lineSpacing(5).scrollContentBackground(.hidden).scrollDisabled(!fills)
             .focused($focused)
             .frame(minHeight: 180, maxHeight: fills ? .infinity : nil, alignment: .topLeading).fixedSize(horizontal: false, vertical: !fills).padding(.leading, -5)
@@ -75,10 +74,7 @@ struct NotesEditor: View {
                 }
             }
             .accessibilityLabel(tr("Notes"))
-            .onChange(of: draft.jumps) {
-                focused = true
-                selection = TextSelection(insertionPoint: draft.text.endIndex)
-            }
+            .onChange(of: draft.jumps) { focused = true }
             .onDisappear { draft.flush() }
     }
 }

@@ -26,7 +26,7 @@ struct MainView: View {
         .dropDestination(for: URL.self) { urls, _ in model.importFiles(urls) }
         .overlay(alignment: .top) { ImportProgress(model: model) }
         .sheet(isPresented: preview == nil ? $model.showsSetup : .constant(false)) { SetupSheet(model: model) }
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .clearToolbar()
         .alert("Quorum", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
             Button(tr("Close")) {}
         } message: { Text(model.alert ?? "") }

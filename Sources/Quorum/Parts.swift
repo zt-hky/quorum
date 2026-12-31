@@ -84,7 +84,7 @@ struct SectionTitle: View {
     }
     var body: some View {
         Label { Text(text) } icon: { Image(systemName: symbol).foregroundStyle(color).imageScale(.medium) }
-            .font(.section).labelIconToTitleSpacing(9).accessibilityAddTraits(.isHeader)
+            .font(.section).labelGap(9).accessibilityAddTraits(.isHeader)
     }
 }
 

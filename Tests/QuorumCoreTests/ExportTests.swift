@@ -229,7 +229,6 @@ private func sample() -> (Meeting, Minutes, Transcript) {
             for i in 0..<Int(frames) { buffer.floatChannelData![channel][i] = 0.5 * sin(Float(i) * 440 * 2 * .pi / 44_100) }
         }
         try file.write(from: buffer)
-        file.close()
     }
 
     @Test(arguments: ["m4a", "wav"]) func aFileBecomesARoomRecording(_ type: String) async throws {

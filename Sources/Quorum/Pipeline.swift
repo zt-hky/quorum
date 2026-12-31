@@ -154,7 +154,7 @@ struct Pipeline {
         guard model.settings.recogniseVoices else { return (theirs, mine) }
         let library = model.library, id = id
         let macSpeech = spans(audio.system.map), micSpeech = spans(audio.mic.map)
-        let heard = try await onMac(tr("Voices")) { () -> (mic: [VoiceSample], system: [VoiceSample]) in
+        let heard = try await onMac(tr("Voices")) { try await offMain { () -> (mic: [VoiceSample], system: [VoiceSample]) in
             func named(_ list: [Int: [SpeakerSpan]]) -> [String: [SpeakerSpan]] { Dictionary(uniqueKeysWithValues: list.map { (Speaker.remote($0), $1) }) }
             let voices = try VoiceprintModel()
             func hear(_ spans: [String: [SpeakerSpan]], _ track: String) throws -> [VoiceSample] {
@@ -165,7 +165,7 @@ struct Pipeline {
                 : named(Voiceprint.alone(mine, besides: macSpeech))
             let onMac = mode == .room ? [:] : named(Voiceprint.alone(theirs.isEmpty ? macSpeech : theirs))
             return (try hear(atMic, "mic"), try hear(onMac, "system"))
-        }
+        } }
         var samples = heard.mic + heard.system
         // Two names from the call are two people, however alike they sound. The microphone and the Mac's track are never one voice.
         let names = model.meeting(id)?.speakerNames ?? [:]
