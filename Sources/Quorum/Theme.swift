@@ -63,7 +63,13 @@ enum Radius {
 }
 
 enum Motion {
-    static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #if DEBUG
+        /// A window nobody sees gets no frames, and what moves there would never arrive.
+        static var isStill = false
+        static var isReduced: Bool { isStill || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #else
+        static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #endif
     /// The one spring of the app. With "Reduce motion" things change in place.
     static var spring: Animation? { isReduced ? nil : .snappy(duration: 0.25) }
 }

@@ -1,0 +1,16 @@
+name: Soak
+on:
+  push:
+    branches: [work/soak]
+permissions:
+  contents: read
+jobs:
+  words:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: sed -i '' 's/-c "$config")/-c "$config" -Xswiftc -DDEBUG)/' scripts/build-app.sh && scripts/build-app.sh
+      - run: QUORUM_BENCH=words dist/Quorum.app/Contents/MacOS/Quorum 10
+      - if: always()
+        run: ls ~/Library/Logs/DiagnosticReports | grep -i quorum && exit 1 || true

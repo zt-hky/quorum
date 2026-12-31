@@ -46,6 +46,44 @@ struct LivePhraseTests {
         }
     }
 
+    /// Hours of calls with a detector that changes its mind at every pace, sound that comes in pieces of any size, and holes.
+    @Test func anythingACallMayDo() {
+        struct Dice: RandomNumberGenerator {
+            var state: UInt64
+            mutating func next() -> UInt64 {
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return state ^ (state >> 31)
+            }
+        }
+        for seed in 1...60 {
+            var dice = Dice(state: UInt64(seed)), phrases = LivePhrases(), t = 0.0, sure: Float = 0.5, waiting = 0, last = 0
+            func check(_ done: [LivePhrases.Phrase]) {
+                for p in done {
+                    #expect(!p.audio.isEmpty && p.audio.count <= LivePhrases.longest + LivePhrases.pad && p.start >= last - 2 * LivePhrases.pad)
+                    last = p.end
+                }
+            }
+            while t < 600 {
+                if Int.random(in: 0..<400, using: &dice) == 0 { t += .random(in: 0...4, using: &dice) }
+                if phrases.missing(before: t) > LivePhrases.hole {
+                    check(phrases.jump(to: t))
+                    waiting = 0
+                }
+                let piece = [Int16](repeating: 100, count: .random(in: 1...6000, using: &dice))
+                // The detector answers for whole frames and keeps the rest.
+                waiting += phrases.add(piece, at: t).count
+                t += Double(piece.count) / Double(sampleRate)
+                let count = waiting / LivePhrases.frame
+                waiting %= LivePhrases.frame
+                check(phrases.hear((0..<count).map { _ in
+                    sure = min(max(sure + .random(in: -0.12...0.13, using: &dice), 0), 1)
+                    return sure
+                }))
+                #expect((phrases.current?.audio.count ?? 1) > 0)
+            }
+        }
+    }
+
     @Test func holesKeepTheClock() {
         var phrases = LivePhrases(), t = 0.0
         _ = feed(&phrases, values(0.9, 2), at: &t)
