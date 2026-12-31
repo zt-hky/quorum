@@ -34,7 +34,7 @@ private func until(isolation: isolated (any Actor)? = #isolation, _ done: () -> 
         let work = Task {
             try await queue.run(waiting: { if $0 { waited.add() } }) {
                 // Without the interruption the first try takes a minute.
-                try Self.phrases(begun.add() == 1 ? 6000 : 1)
+                try await offMain { try Self.phrases(begun.add() == 1 ? 6000 : 1) }
                 return "done"
             }
         }
@@ -67,7 +67,7 @@ private func until(isolation: isolated (any Actor)? = #isolation, _ done: () -> 
                 try await queue.run {
                     begun.add()
                     defer { ended.add() }
-                    try Self.phrases(6000)
+                    try await offMain { try Self.phrases(6000) }
                 }
             }
         }
