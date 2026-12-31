@@ -64,13 +64,13 @@ private struct PlaceLabel: View {
             }.foregroundStyle(Ink.quiet)
         case .sent:
             if let url = place.link.flatMap(URL.init) {
-                Link(destination: url) { Label(place.text, systemImage: "arrow.up.right").labelStyle(.titleAndIcon).labelIconToTitleSpacing(3) }
+                Link(destination: url) { Label(place.text, systemImage: "arrow.up.right").labelStyle(.titleAndIcon).labelGap(3) }
             } else {
-                Label(place.text, systemImage: "paperplane").labelIconToTitleSpacing(4).foregroundStyle(Ink.quiet)
+                Label(place.text, systemImage: "paperplane").labelGap(4).foregroundStyle(Ink.quiet)
             }
         case .failed:
             Label(place.detail.map { "\(place.text) (\($0))" } ?? place.text, systemImage: "exclamationmark.triangle.fill")
-                .labelIconToTitleSpacing(4).foregroundStyle(Ink.warning).lineLimit(2)
+                .labelGap(4).foregroundStyle(Ink.warning).lineLimit(2)
         }
     }
 }

@@ -2,6 +2,13 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
+/// On macOS 14 a click in a window that is not active reaches SwiftUI only this way; later, `takesFirstClick` does it.
+private final class PanelHost: NSHostingView<PanelRoot> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        if #available(macOS 15, *) { super.acceptsFirstMouse(for: event) } else { true }
+    }
+}
+
 /// The window of the floating panel, above every app and full-screen call. It never takes the focus away from the call.
 ///
 /// At rest the window is just as large as the card and a margin for its shadow, so everything around it can be clicked. While the
@@ -34,7 +41,7 @@ final class FloatingPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         title = "Quorum"
-        let host = NSHostingView(rootView: PanelRoot(model: model, panel: model.panel))
+        let host = PanelHost(rootView: PanelRoot(model: model, panel: model.panel))
         host.sizingOptions = []
         contentView = host
         panel.shapeChanged = { [weak self] in self?.shapeChanged() }

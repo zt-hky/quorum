@@ -220,7 +220,7 @@ final class ModelStore {
         }
         let task = Task {
             var isRight: Bool?
-            do { isRight = atOnce ? try await offMain(work) : try await ModelQueue.shared.run(work) } catch {
+            do { isRight = atOnce ? try await offMain(work) : try await ModelQueue.shared.run { try await offMain(work) } } catch {
                 Logger(subsystem: "vn.io.kyng.quorum", category: "models").error("\(model.id): \(error)")
             }
             // Somebody could not wait and began anew.
@@ -351,10 +351,10 @@ enum LocalSpeech {
     typealias Progress = @Sendable (Double) -> Void
 
     /// Runs blocking calls of this enum so that cancelling the task stops the model at its next step.
-    static func stoppable<T: Sendable>(_ work: (CancellationToken) throws -> T) async throws -> T {
+    static func stoppable<T: Sendable>(_ work: @escaping @Sendable (CancellationToken) throws -> T) async throws -> T {
         let token = CancellationToken()
         return try await withTaskCancellationHandler {
-            do { return try work(token) } catch {
+            do { return try await offMain { try work(token) } } catch {
                 try Task.checkCancellation()
                 throw error
             }

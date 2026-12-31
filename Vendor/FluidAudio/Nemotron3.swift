@@ -52,10 +52,7 @@ public final class Nemotron3 {
                 ]))
                 func numbers(_ name: String) throws -> [Float] {
                     guard let array = result.featureValue(for: name)?.multiArrayValue else { throw NeuralError.missing(name) }
-                    let short = MLShapedArray<Float16>(array).scalars
-                    var out = [Float](repeating: 0, count: short.count)
-                    vDSP.convertElements(of: short, to: &out)
-                    return out
+                    return MLShapedArray<Float>(converting: array).scalars
                 }
                 // The answer covers the memory first, then what is waiting, then the new sound.
                 let new = (memory.cached + memory.queued) * Self.fine
@@ -68,7 +65,7 @@ public final class Nemotron3 {
 
     private static func array(_ values: [Float], rows: Int, columns: Int) throws -> MLMultiArray {
         let array = try MLMultiArray(shape: [1, rows as NSNumber, columns as NSNumber], dataType: .float16)
-        array.withUnsafeMutableBufferPointer(ofType: Float16.self) { target, _ in
+        array.withHalves { target in
             target.update(repeating: 0)
             // Nothing is remembered at the start, and vDSP does not take nothing.
             guard !values.isEmpty else { return }

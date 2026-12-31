@@ -100,7 +100,8 @@ struct MeetingView: View {
         transcript.map { Cast(model: model, meeting: meeting, transcript: $0, sampler: sampler, seen: docs.seen, merge: merge) }
     }
 
-    var body: some View {
+    /// The page with its columns and buttons; `body` adds what it does. In one piece it is too much for the compiler.
+    private var framed: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .textBackgroundColor))
@@ -113,8 +114,12 @@ struct MeetingView: View {
                 .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
             }
             .navigationTitle(meeting.title)
-            .toolbar(removing: .title)
+            .withoutBarTitle()
             .toolbar { tools }
+    }
+
+    var body: some View {
+        framed
             .focusedSceneValue(\.page, PageActions(page: pageChoice, inspecting: $inspecting, canFind: transcript != nil && !isRecording, isFinding: finding && !found.isEmpty,
                                                    find: openFind, step: step))
             // Again at every step of the work, so that the transcript is there to read while the minutes are written.
@@ -177,7 +182,7 @@ struct MeetingView: View {
                     }
                     .page().padding(.horizontal, 40).padding(.top, Space.m).padding(.bottom, 36)
                 }
-                .scrollEdgeEffectStyle(.soft, for: .top)
+                .fadingTop()
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if finding { FindBar(query: $query, count: found.count, current: place, step: step) { finding = false } }
                 }
@@ -260,7 +265,7 @@ struct MeetingView: View {
                 }
             }
             // Without it, and without the picker in the middle, macOS puts what follows at the left.
-            ToolbarSpacer(.flexible, placement: .primaryAction)
+            if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) } else { ToolbarItem(placement: .primaryAction) { Spacer() } }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ShareMenu(share: Share(model: model, meeting: meeting, minutes: run?.minutes, transcript: transcript), send: send)
@@ -269,7 +274,7 @@ struct MeetingView: View {
                 }
                 .help(tr("Copy, export, email or send the minutes")).disabled(!hasDocuments)
             }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
+            if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
             ToolbarItem(placement: .primaryAction) {
                 Toggle(isOn: $inspecting) { Label(tr("Inspector"), systemImage: "sidebar.trailing") }
                     .help(tr("People, words, versions and files (⌥⌘I)"))

@@ -1,5 +1,5 @@
 import Foundation
-import Synchronization
+import os
 
 /// Fetches large files and goes on where it stopped: after a lost connection by itself, after "Cancel" or a restart when asked
 /// again. Only files that anybody can have come this way; nothing of the user's goes along, so it works while nothing may leave.
@@ -51,7 +51,7 @@ public struct Downloader: Sendable {
     /// Writes to disk what arrives. The session calls it from one queue at a time.
     private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         private let part: URL, from: Int64, bytes: Int64, progress: @Sendable (Double) -> Void
-        private let done = Mutex<CheckedContinuation<Void, any Error>?>(nil)
+        private let done = OSAllocatedUnfairLock<CheckedContinuation<Void, any Error>?>(initialState: nil)
         private var file: FileHandle?
         private var received: Int64 = 0, reported = 0.0
         private var problem: (any Error)?

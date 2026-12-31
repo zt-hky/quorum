@@ -157,7 +157,7 @@ struct AIChooser: View {
                     else if done == false { Text(tr("Done before, runs again")).foregroundStyle(Ink.quiet) }
                     else if leaves { Label(tr("Leaves this Mac"), systemImage: "icloud.and.arrow.up").foregroundStyle(Ink.warning) }
                     else { Text(tr("Runs on this Mac")).foregroundStyle(Ink.quiet) }
-                }.font(.small).labelIconToTitleSpacing(4).lineLimit(1)
+                }.font(.small).labelGap(4).lineLimit(1)
             }
             Spacer(minLength: 0)
             trailing()

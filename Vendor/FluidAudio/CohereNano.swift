@@ -12,6 +12,13 @@ public enum NeuralError: LocalizedError {
     }
 }
 
+extension MLMultiArray {
+    /// The numbers of an array of 16 bits. `withUnsafeMutableBufferPointer(ofType:)` takes `Float16` only from macOS 15 on.
+    func withHalves(_ body: (UnsafeMutableBufferPointer<Float16>) -> Void) {
+        withUnsafeMutableBytes { bytes, _ in body(bytes.assumingMemoryBound(to: Float16.self)) }
+    }
+}
+
 /// Cohere Transcribe 2 Nano on the Neural Engine: up to 35 seconds of speech become text. One thread at a time uses it.
 public final class CohereNano {
     /// Frames of 10 ms the encoder takes, and moments of 80 ms it makes of them.
@@ -108,7 +115,7 @@ public final class CohereNano {
             if step < prompt.count { next = prompt[step] }
             token[0] = next as NSNumber
             position[0] = step as NSNumber
-            past.withUnsafeMutableBufferPointer(ofType: Float16.self) { mask, _ in mask[step] = 0 }
+            past.withHalves { $0[step] = 0 }
             // Whatever Core ML hands out for a token is let go with it; kept longer, it uses up the memory shared with the chip.
             next = try autoreleasepool {
                 let result = try decoder.prediction(from: MLDictionaryFeatureProvider(dictionary: inputs), options: targets[step & 1])
@@ -131,7 +138,7 @@ public final class CohereNano {
     /// The first `open` places may be attended to.
     private static func mask(_ count: Int, open: Int) throws -> MLMultiArray {
         let mask = try MLMultiArray(shape: [1, 1, 1, count as NSNumber], dataType: .float16)
-        mask.withUnsafeMutableBufferPointer(ofType: Float16.self) { mask, _ in for i in 0..<count { mask[i] = i < open ? 0 : closed } }
+        mask.withHalves { mask in for i in 0..<count { mask[i] = i < open ? 0 : closed } }
         return mask
     }
 

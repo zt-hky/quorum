@@ -322,7 +322,7 @@ private struct NotionFields: View {
 private struct RequestFields: View {
     let model: AppModel
     @Binding var output: Output
-    @State private var selection: TextSelection?
+    @State private var cursor: Range<String.Index>?
     @State private var shown: String?
     @State private var sending = false
     /// The step that "Test" and "Preview" stand for.
@@ -382,7 +382,7 @@ private struct RequestFields: View {
                 Text(tr("My text")).tag("text")
             }
             if r.body != "default" {
-                TextEditor(text: request.template, selection: $selection).font(.system(size: 11, design: .monospaced)).frame(height: 130)
+                CursorText(kind: .editor, text: request.template, cursor: $cursor).font(.system(size: 11, design: .monospaced)).frame(height: 130)
                     .accessibilityLabel(tr("Body"))
                 Menu(tr("Insert placeholder")) {
                     ForEach(RequestTemplate.placeholders, id: \.self) { name in Button("{{\(name)}}") { insert("{{\(name)}}") } }
@@ -415,12 +415,12 @@ private struct RequestFields: View {
 
     private func insert(_ text: String) {
         var template = request.wrappedValue.template
-        if case .selection(let range)? = selection?.indices, range.upperBound <= template.endIndex {
-            template.replaceSubrange(range, with: text)
+        if let cursor, cursor.upperBound <= template.endIndex {
+            template.replaceSubrange(cursor, with: text)
         } else {
             template += text
         }
-        selection = nil
+        cursor = nil
         request.wrappedValue.template = template
     }
 

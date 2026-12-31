@@ -46,7 +46,7 @@ struct Sidebar: View {
                     .menuIndicator(.hidden).help(tr("Record, or import a recording"))
             }
         }
-        .safeAreaBar(edge: .bottom) { RecordButton(model: model).padding(Space.m) }
+        .bottomBar { RecordButton(model: model).padding(Space.m) }
     }
 
     private struct DayGroup: Identifiable {
@@ -93,7 +93,7 @@ struct RecordButton: View {
             }
             .font(.strong).padding(.horizontal, 6).frame(height: 26)
         }
-        .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(Ink.recordFill)
+        .prominentButton().buttonBorderShape(.capsule).controlSize(.large).tint(Ink.recordFill)
         .help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
     }
 }

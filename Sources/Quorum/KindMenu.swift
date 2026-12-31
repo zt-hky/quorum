@@ -4,7 +4,7 @@ import SwiftUI
 extension MinutesKind {
     var symbol: String {
         switch self {
-        case .general: "text.document"
+        case .general: "doc.text"
         case .oneOnOne: "person.2"
         case .standup: "figure.stand"
         case .interview: "questionmark.bubble"

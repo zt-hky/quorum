@@ -1,12 +1,12 @@
 import CryptoKit
 import Foundation
-import Synchronization
+import os
 import Testing
 @testable import QuorumCore
 
 /// Counts, from any thread.
 private final class Tally: Sendable {
-    private let value = Mutex(0)
+    private let value = OSAllocatedUnfairLock(initialState: 0)
     var count: Int { value.withLock { $0 } }
     @discardableResult func add() -> Int { value.withLock { $0 += 1; return $0 } }
 }
@@ -82,7 +82,7 @@ private func until(isolation: isolated (any Actor)? = #isolation, _ done: () -> 
 
     /// E4
     @Test func modelsWorkOneAtATime() async throws {
-        let queue = ModelQueue(), running = Tally(), done = Tally(), most = Mutex(0)
+        let queue = ModelQueue(), running = Tally(), done = Tally(), most = OSAllocatedUnfairLock(initialState: 0)
         try await withThrowingTaskGroup(of: Void.self) { group in
             for _ in 0..<5 {
                 group.addTask {
@@ -186,7 +186,7 @@ private func until(isolation: isolated (any Actor)? = #isolation, _ done: () -> 
     }
 
     @Test func whatFoundNoConnectionDidNotLeave() async throws {
-        let gate = Gate(), counted = Mutex(0)
+        let gate = Gate(), counted = OSAllocatedUnfairLock(initialState: 0)
         gate.keep(Ledger()) { ledger in counted.withLock { $0 = max($0, ledger.entries.count) } }
         let nobody = LLMProvider(name: "x", kind: .openAI, baseURL: "https://quorum.invalid", model: "m")
         await #expect(throws: ServiceError.self) { try await LLMClient(http: HTTP(gate: gate)).ask(nobody, key: "", system: "", user: "") }
@@ -292,7 +292,7 @@ private final class Dropping: URLProtocol {
     @Test func aModelOfSeveralFilesIsThereWhenAllOfThemAreRight() async throws {
         let folder = try start(drops: 1).deletingLastPathComponent().appending(path: "neural"), right = ModelFiles.File("a.bin", 100_000, hash)
         var model = ModelFiles(source: URL(string: "https://models.test/repo/resolve/1234")!, files: [right, .init("net.mlmodelc/weights/w.bin", 100_000, hash)])
-        let done = Mutex<[Double]>([])
+        let done = OSAllocatedUnfairLock<[Double]>(initialState: [])
         try await model.fetch(into: folder, with: downloader) { share in done.withLock { $0.append(share) } }
         #expect(model.isComplete(in: folder) && Dropping.asked.count == 3)
         #expect(try Data(contentsOf: folder.appending(path: "net.mlmodelc/weights/w.bin")) == Dropping.content)
@@ -322,7 +322,7 @@ private final class Dropping: URLProtocol {
 /// D5
 @Suite struct SocketTests {
     @Test func messagesArriveWholeThroughAFileOnlyTheUserCanOpen() async throws {
-        let path = "/tmp/quorum-\(UUID().uuidString.prefix(8)).sock", got = Mutex<[Data]>([])
+        let path = "/tmp/quorum-\(UUID().uuidString.prefix(8)).sock", got = OSAllocatedUnfairLock<[Data]>(initialState: [])
         let server = try LocalSocket(path: path, accepts: { $0 == getpid() }) { message in got.withLock { $0.append(message) } }
         let mode = try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int
         #expect(mode == 0o600)

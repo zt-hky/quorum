@@ -24,7 +24,7 @@ struct TranscriptView: View {
                 // A name the app guessed, or none at all: said once, above the first line, where it is seen without opening anything.
                 Button(action: askWho) {
                     Label(open == 1 ? tr("One voice to name or confirm") : tr("\(open) voices to name or confirm"), systemImage: "person.fill.questionmark")
-                        .labelIconToTitleSpacing(6).chip()
+                        .labelGap(6).chip()
                 }
                 .buttonStyle(.plain).foregroundStyle(Ink.quiet).padding(.horizontal, Space.m).padding(.bottom, Space.xs)
             }
@@ -156,14 +156,14 @@ private struct TurnText: View {
     let commit: (String) -> Void
     let split: (String, Int) -> Void
     @State private var draft = ""
-    @State private var selection: TextSelection?
+    @State private var cursor: Range<String.Index>?
     @State private var hovering = false
     @FocusState private var focused: Bool
 
     var body: some View {
         if isEditing {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("", text: $draft, selection: $selection, axis: .vertical)
+                CursorText(kind: .field, text: $draft, cursor: $cursor)
                     .textFieldStyle(.plain).focused($focused)
                     .onAppear {
                         draft = turn.text
@@ -197,8 +197,8 @@ private struct TurnText: View {
 
     /// Where the cursor is, as an offset of characters, when a cut there leaves words on both sides.
     private var cut: Int? {
-        guard case .selection(let range)? = selection?.indices, range.lowerBound <= draft.endIndex else { return nil }
-        let offset = draft.distance(from: draft.startIndex, to: range.lowerBound)
+        guard let cursor, cursor.lowerBound <= draft.endIndex else { return nil }
+        let offset = draft.distance(from: draft.startIndex, to: cursor.lowerBound)
         var edited = turn
         edited.text = draft
         let word = edited.word(atCharacter: offset)

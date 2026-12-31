@@ -144,7 +144,7 @@ struct Verdict: View {
     let text: String
     var body: some View {
         Label(text, systemImage: isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-            .foregroundStyle(isGood ? AnyShapeStyle(Ink.done) : AnyShapeStyle(Ink.warning)).labelIconToTitleSpacing(5)
+            .foregroundStyle(isGood ? AnyShapeStyle(Ink.done) : AnyShapeStyle(Ink.warning)).labelGap(5)
     }
 }
 

@@ -44,7 +44,7 @@ struct ImportProgress: View {
                 ProgressView().controlSize(.small)
                 Text(tr("Importing “\(url.lastPathComponent)”")).font(.system(size: 13, weight: .medium)).lineLimit(1)
             }
-            .padding(.horizontal, 18).frame(height: 40).glassEffect(.regular, in: .capsule).padding(12)
+            .padding(.horizontal, 18).frame(height: 40).glass(in: .capsule).padding(12)
         }
     }
 }

@@ -1,5 +1,5 @@
 import Foundation
-import Synchronization
+import os
 
 /// What left this Mac: when, what kind, how much, where to and from which meeting. Never the content itself.
 public struct Ledger: Codable, Equatable, Sendable {
@@ -80,7 +80,7 @@ public final class Gate: Sendable {
         var ledger = Ledger()
         var changed: (@Sendable (Ledger) -> Void)?
     }
-    private let state = Mutex(State())
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     public init(nothingLeaves: Bool = false) { state.withLock { $0.isClosed = nothingLeaves } }
 

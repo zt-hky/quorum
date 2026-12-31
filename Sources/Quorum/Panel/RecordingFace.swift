@@ -77,7 +77,7 @@ struct RecordingFace: View {
                 Group {
                     if let warning = panel.warning {
                         Label(Self.short(warning.place), systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.warning).labelIconToTitleSpacing(4)
+                            .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.warning).labelGap(4)
                             .lineLimit(2).minimumScaleFactor(0.85).help(warning.text)
                     } else {
                         LiveWaveform(live: model.live, bar: 2.5, gap: 2, count: 22).frame(height: 22)
@@ -193,7 +193,7 @@ struct EdgeTab: View {
         .modifier(PanelSurface(shape: UnevenRoundedRectangle(topLeadingRadius: right ? 12 : 0, bottomLeadingRadius: right ? 12 : 0,
                                                              bottomTrailingRadius: right ? 0 : 12, topTrailingRadius: right ? 0 : 12, style: .continuous)))
         .simultaneousGesture(PanelDrag(panel: panel))
-        .allowsWindowActivationEvents(true)
+        .takesFirstClick()
         .onHover { hovering = $0 }
         .contextMenu { PanelMenu(model: model, panel: panel) }
         .help(warning?.text ?? tr("Recording. Click to show the panel."))
@@ -245,8 +245,6 @@ private struct LiveText: View {
     let transcript: LiveTranscript
     let names: [String: String]
     @Binding var isOn: Bool
-    @State private var position = ScrollPosition(edge: .bottom)
-    @State private var follows = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -287,24 +285,9 @@ private struct LiveText: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 2)
         }
-        .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
+        .modifier(FollowsWords(lines: transcript.lines))
         .frame(height: panel.transcriptHeight)
-        .onScrollPhaseChange { _, phase, context in
-            // Only the user's own scrolling decides; new words move the end as well.
-            let g = context.geometry
-            if phase == .idle || phase == .interacting { follows = g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 24 }
-        }
-        .onChange(of: transcript.lines) { if follows { position.scrollTo(edge: .bottom) } }
-        .overlay(alignment: .bottomTrailing) {
-            if !follows {
-                Button {
-                    follows = true
-                    position.scrollTo(edge: .bottom)
-                } label: { Label(tr("Latest"), systemImage: "arrow.down").font(.system(size: 11, weight: .semibold)) }
-                    .buttonStyle(PillButton(role: .primary)).padding(4)
-            }
-        }
     }
 
     /// The part that may still change is lighter.
@@ -313,6 +296,43 @@ private struct LiveText: View {
         solid.foregroundColor = .primary
         open.foregroundColor = .secondary
         return solid + open
+    }
+}
+
+/// Keeps the newest words in view until the user scrolls up, and then offers the way back. macOS 14 does not tell who scrolled; there the
+/// text only stays at its end by itself.
+private struct FollowsWords: ViewModifier {
+    let lines: [LiveTranscript.Line]
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) { content.modifier(Following(lines: lines)) } else { content }
+    }
+
+    @available(macOS 15, *)
+    private struct Following: ViewModifier {
+        let lines: [LiveTranscript.Line]
+        @State private var position = ScrollPosition(edge: .bottom)
+        @State private var follows = true
+
+        func body(content: Content) -> some View {
+            content
+                .scrollPosition($position)
+                .onScrollPhaseChange { _, phase, context in
+                    // Only the user's own scrolling decides; new words move the end as well.
+                    let g = context.geometry
+                    if phase == .idle || phase == .interacting { follows = g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 24 }
+                }
+                .onChange(of: lines) { if follows { position.scrollTo(edge: .bottom) } }
+                .overlay(alignment: .bottomTrailing) {
+                    if !follows {
+                        Button {
+                            follows = true
+                            position.scrollTo(edge: .bottom)
+                        } label: { Label(tr("Latest"), systemImage: "arrow.down").font(.system(size: 11, weight: .semibold)) }
+                            .buttonStyle(PillButton(role: .primary)).padding(4)
+                    }
+                }
+        }
     }
 }
 
@@ -330,7 +350,7 @@ private struct ResizeHandle: View {
         if transcript.isShown {
             Capsule().fill(.primary.opacity(0.22)).frame(width: 36, height: 4)
                 .frame(maxWidth: .infinity).frame(height: 12).contentShape(.rect)
-                .pointerStyle(.frameResize(position: panel.spot.bottom ? .top : .bottom))
+                .resizePointer(top: panel.spot.bottom)
                 .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { drag in
                     let y = panel.pointer().y, from = start ?? (y + drag.translation.height, panel.transcriptHeight)
                     start = from
