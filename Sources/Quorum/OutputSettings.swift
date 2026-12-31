@@ -22,7 +22,7 @@ struct OutputList: View {
 
     var body: some View {
         Section {
-            ForEach($model.settings.outputs) { $output in
+            EditableRows($model.settings.outputs) { $output in
                 DisclosureGroup(isExpanded: Binding(get: { model.settingsOutput == output.id }, set: { model.settingsOutput = $0 ? output.id : nil })) {
                     OutputEditor(model: model, output: $output)
                 } label: { row($output) }

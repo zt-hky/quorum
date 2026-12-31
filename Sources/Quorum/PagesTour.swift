@@ -96,6 +96,19 @@
                     check("at \(Int(width)) the buttons are the same", (bar?.items.map(ObjectIdentifier.init) ?? []) == buttons)
                     Snapshots.picture(of: window, report.deletingLastPathComponent().appending(path: "pages-\(Int(width)).png"))
                 }
+                // Three AIs, and the last is removed while its address is being typed: the field saves once more as it goes.
+                let rows = Rows()
+                window.contentViewController = NSHostingController(rootView: RowsView(rows: rows))
+                window.toolbar = nil
+                await pause(0.5)
+                let fields = all(NSTextField.self, in: window.contentView!).filter(\.isEditable)
+                window.makeFirstResponder(fields.last)
+                (window.firstResponder as? NSTextView)?.insertText("https://", replacementRange: NSRange(location: 0, length: 0))
+                await pause(0.3)
+                let typed = fields.last?.stringValue ?? ""
+                rows.list.removeLast()
+                await pause(0.5)
+                check("an AI removed while its address is typed (\(typed)) leaves the others alone", typed == "https://c" && rows.list.map(\.baseURL) == ["a", "b"])
                 lines.append("\(failures) failures")
                 try? lines.joined(separator: "\n").write(to: report, atomically: true, encoding: .utf8)
                 exit(failures == 0 ? 0 : 1)
@@ -141,6 +154,15 @@
                 exit(share < 0.15 ? 0 : 1)
             }
         }
+
+        @Observable final class Rows { var list = ["a", "b", "c"].map { LLMProvider(name: $0, kind: .openAI, baseURL: $0, model: "") } }
+
+        private struct RowsView: View {
+            @Bindable var rows: Rows
+            var body: some View { VStack { EditableRows($rows.list) { $one in AddressField(title: one.name, text: $one.baseURL) } }.frame(width: 400, height: 300) }
+        }
+
+        private static func all<T: NSView>(_ type: T.Type, in view: NSView) -> [T] { ((view as? T).map { [$0] } ?? []) + view.subviews.flatMap { all(type, in: $0) } }
 
         private static func percent(_ part: Double) -> String { String(format: "%.3f%%", part * 100) }
 

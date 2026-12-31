@@ -25,7 +25,7 @@ struct KeywordSettings: View {
                 } label: { Text(tr("Name or term")) }
                 .help(tr("Whisper and online AI get them before they transcribe. Cohere on this Mac takes no words, so Quorum puts them right afterwards."))
                 SuggestedWords(model: model)
-                ForEach($model.settings.keywords) { KeywordRow(model: model, keyword: $0) }
+                EditableRows($model.settings.keywords) { KeywordRow(model: model, keyword: $0) }
             }
         }
         .formStyle(.grouped)

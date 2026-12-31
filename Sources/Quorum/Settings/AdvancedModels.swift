@@ -24,7 +24,7 @@ struct AdvancedModels: View {
             }
         } header: { Text(tr("Speech to text on this Mac")) } footer: { Text(tr("Switched on: used for every meeting. With two or more you can compare them.")) }
         Section {
-            ForEach($model.settings.cloud) { $c in
+            EditableRows($model.settings.cloud) { $c in
                 DisclosureGroup {
                     if !c.isPreset {
                         TextField(tr("Name"), text: $c.name)
@@ -45,7 +45,7 @@ struct AdvancedModels: View {
             Button(tr("Add another service")) { model.settings.cloud.append(.init(name: tr("New service"), kind: .openAI, baseURL: "", model: "")) }
         } header: { Text(tr("Speech to text online")) } footer: { Text(tr("The audio of your meeting goes to the service you choose. Check your company's rules first.")) }
         Section {
-            ForEach($model.settings.providers) { $p in
+            EditableRows($model.settings.providers) { $p in
                 DisclosureGroup {
                     if p.id == LLMProvider.local.id { LocalAISetup(model: model) } else {
                         TextField(tr("Name"), text: $p.name)

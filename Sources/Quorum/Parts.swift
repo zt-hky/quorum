@@ -59,6 +59,28 @@ struct ServiceIcon: View {
     }
 }
 
+extension Binding {
+    /// One element, found by its ID each time. A binding by position ends the app when a field reads it once more after its row was
+    /// removed, as a field does that saves when it disappears.
+    func element<E: Identifiable>(_ element: E) -> Binding<E> where Value == [E] {
+        Binding<E>(get: { wrappedValue.first { $0.id == element.id } ?? element },
+                   set: { new in if let i = wrappedValue.firstIndex(where: { $0.id == element.id }) { wrappedValue[i] = new } })
+    }
+}
+
+/// `ForEach` over a list that can be edited, for rows that may be removed while something in them is being typed.
+struct EditableRows<Element: Identifiable, Row: View>: View {
+    @Binding var list: [Element]
+    @ViewBuilder let row: (Binding<Element>) -> Row
+
+    init(_ list: Binding<[Element]>, @ViewBuilder row: @escaping (Binding<Element>) -> Row) {
+        _list = list
+        self.row = row
+    }
+
+    var body: some View { ForEach(list) { row($list.element($0)) } }
+}
+
 /// Text that is edited where it stands, like a line in a document. It is plain text until clicked or, with the keyboard,
 /// chosen and pressed, which keeps long documents light. Return saves, Escape leaves it as it was.
 struct EditableText: View {

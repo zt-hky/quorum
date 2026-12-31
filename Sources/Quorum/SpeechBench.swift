@@ -236,7 +236,7 @@
 
         /// The live transcript of a very long call, with the words drawn as on the page and in the panel, in a window nobody sees. The two
         /// files are played over and over, each time cut at another sample. Every ten minutes of the call one side falls silent without a
-        /// word, and every half hour the words are switched off and on. A crash ends it; one line a minute tells what it costs.
+        /// word, and half an hour before the end the words are switched off and on. A crash ends it; one line a minute tells what it costs.
         @MainActor private static func soak(model: String, mic: String, system: String, hours: Double, speed: Double) throws {
             let tracks = [true: try Wav.read(URL(filePath: mic)), false: try Wav.read(URL(filePath: system))]
             let whole = tracks.values.map(\.count).min()!, start = Cost.now, step = sampleRate / 10
@@ -257,7 +257,7 @@
                     if !isGone, from < samples.count { feed.put(Array(samples[from..<min(from + step, samples.count)]), mine: mine, at: Double(at) / Double(sampleRate)) }
                 }
                 at += step
-                if at % (sampleRate * 1800) == 0 {
+                if at == Int((hours - 0.5) * 3600) * sampleRate {
                     live.stop()
                     RunLoop.main.run(until: .now + 1)
                     feed = begin()

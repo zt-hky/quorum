@@ -161,15 +161,16 @@ struct OnlineWriter: View {
             Divider()
             Text(tr("Another service, by its address…")).tag(Self.other)
         }
-        if let current, let i = model.settings.providers.firstIndex(where: { $0.id == current.id }) {
+        if let current {
+            let provider = $model.settings.providers.element(current)
             if !LLMProvider.templates.contains(where: { $0.id == current.id }) {
-                TextField(tr("Name"), text: $model.settings.providers[i].name)
-                ServiceAddress(provider: $model.settings.providers[i]).id(current.id)
+                TextField(tr("Name"), text: provider.name)
+                ServiceAddress(provider: provider).id(current.id)
             }
             if current.kind != .ollama {
                 KeyField(account: current.id, label: current.keyLabel, source: current.keyPage.map { (current.name, $0) }, model: model).id(current.id)
             }
-            ModelField(model: model, provider: $model.settings.providers[i])
+            ModelField(model: model, provider: provider)
             if !current.model.isEmpty { LabeledContent(tr("Cost of an hour's meeting")) { Text(cost(current)).foregroundStyle(.secondary) } }
             WriterTest(model: model, provider: current).id(current)
         }
