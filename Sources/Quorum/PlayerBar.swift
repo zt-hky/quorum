@@ -13,7 +13,7 @@ struct PlayerBar: View {
     var body: some View {
         let player = model.player, peaks = model.peaks(meeting.id)
         HStack(spacing: Space.m) {
-            HStack(spacing: 0) {
+            HStack(spacing: 2) {
                 skip(-10, "gobackward.10", tr("Back 10 seconds"))
                 PlayButton(player: player)
                 skip(10, "goforward.10", tr("Forward 10 seconds"))
@@ -57,7 +57,9 @@ private struct PlayButton: View {
 
     var body: some View {
         Button { player.toggle() } label: {
-            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 17)).frame(width: 34, height: 32).contentShape(.rect)
+            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 13)).foregroundStyle(.white)
+                // The triangle has its weight at the left.
+                .offset(x: player.isPlaying ? 0 : 1).frame(width: 30, height: 30).background(Ink.fill, in: .circle).contentShape(.circle)
         }
         .buttonStyle(.plain).accessibilityLabel(player.isPlaying ? tr("Pause") : tr("Play")).help(tr("Play or pause: Space"))
     }
@@ -98,7 +100,7 @@ private struct Timeline: View {
                     Pieces(mic: mic, system: system, voices: voices, duration: duration).equatable()
                         .mask(alignment: .leading) { Played(player: player, duration: duration, width: width) }
                 }
-                .frame(height: 22).offset(y: 11)
+                .frame(height: 30).offset(y: 7)
             }
             .frame(width: width, height: 44, alignment: .topLeading)
             .contentShape(.rect)
@@ -146,7 +148,7 @@ private struct Timeline: View {
     }
 }
 
-/// The waveform in the colours of who spoke, a rounded piece for every moment.
+/// The two sides of the call from one middle line: the user above it, the others below, each in the colour of who spoke.
 private struct Pieces: View, Equatable {
     let mic, system: [UInt8]
     let voices: Voices?
@@ -160,20 +162,31 @@ private struct Pieces: View, Equatable {
                 return context.fill(Path(roundedRect: track, cornerRadius: 1.5), with: .color(.primary.opacity(0.3)))
             }
             let count = max(Int(size.width / 4), 1)
-            let above = Waveform.fit(mic, count), below = Waveform.fit(system, count)
-            var colors: [String: Color] = [:]
+            let above = Waveform.fit(mic, count), below = Waveform.fit(system, count), middle = size.height / 2
+            // Looked up once, not for each piece.
+            var colors: [String: GraphicsContext.Shading] = [:]
+            func color(of speaker: String) -> GraphicsContext.Shading {
+                if let known = colors[speaker] { return known }
+                let color = context.resolve(.color(Ink.bars(of: speaker)))
+                colors[speaker] = color
+                return color
+            }
+            let still = context.resolve(.color(.primary.opacity(0.22)))
             for i in 0..<count {
-                let time = duration * (Double(i) + 0.5) / Double(count)
-                let level = max(above[i], below[i])
-                let speaker = voices.map { $0.speaker(at: time) } ?? (above[i] > below[i] ? Speaker.me : Speaker.remote(1))
-                var color = Color.primary.opacity(0.22)
-                if let speaker, level >= 0.03 {
-                    if colors[speaker] == nil { colors[speaker] = Ink.bars(of: speaker) }
-                    color = colors[speaker]!
+                let x = CGFloat(i) * 4, isMine = above[i] >= 0.03, isTheirs = below[i] >= 0.03
+                guard isMine || isTheirs else {
+                    context.fill(Path(ellipseIn: CGRect(x: x, y: middle - 1, width: 2, height: 2)), with: still)
+                    continue
                 }
-                let height = max(level * size.height, 2.5)
-                let piece = CGRect(x: CGFloat(i) * 4, y: (size.height - height) / 2, width: 2.5, height: height)
-                context.fill(Path(roundedRect: piece, cornerRadius: 1.25), with: .color(color))
+                func piece(_ level: CGFloat, up: Bool) -> Path {
+                    let height = max(level * (middle - 0.5), 2)
+                    return Path(roundedRect: CGRect(x: x, y: up ? middle - 0.5 - height : middle + 0.5, width: 2.5, height: height), cornerRadius: 1.25)
+                }
+                if isMine { context.fill(piece(above[i], up: true), with: color(of: Speaker.me)) }
+                if isTheirs {
+                    let speaker = voices?.speaker(at: duration * (Double(i) + 0.5) / Double(count))
+                    context.fill(piece(below[i], up: false), with: color(of: speaker.flatMap { $0 == Speaker.me ? nil : $0 } ?? Speaker.remote(1)))
+                }
             }
         }
         .accessibilityHidden(true)

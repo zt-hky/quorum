@@ -2,7 +2,7 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-/// Pages are white and words are black; colour says something. Teal is the user and what the user chooses, red is recording, amber warns, and a
+/// Pages are white and words are black; colour says something. Violet is the user and what the user chooses, red is recording, amber warns, and a
 /// light of several colours is an AI at work. Speakers keep their colour everywhere. The numbers live in `Palette`, where a test holds them to 4.5:1 on the page.
 enum Ink {
     static let mine = dynamic(Palette.mine)
@@ -89,13 +89,14 @@ struct PillButton: ButtonStyle {
     var role = Role.quiet
     /// Takes the width its container offers.
     var wide = false
+    var height: CGFloat = 28
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.strong)
             .lineLimit(1).fixedSize(horizontal: !wide, vertical: true)
-            .padding(.horizontal, 12).frame(height: 28)
+            .padding(.horizontal, 12).frame(height: height)
             .foregroundStyle(ink)
             .background(fill, in: .capsule)
             .contentShape(.capsule)

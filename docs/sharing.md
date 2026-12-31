@@ -6,7 +6,7 @@ Settings → Share lists the places the minutes go. Each one is sent from the me
 
 | Output | Notes |
 |---|---|
-| Notion | "Sign in with Notion" (through Notion's MCP server, no token to create), then search for the page or database. A personal access token can be pasted instead. |
+| Notion | "Sign in with Notion" (through Notion's MCP server, no token to create), then search for the page or database. A personal access token can be pasted instead. The page has the summary, decisions, tasks with their dates, topics and your notes; the whole transcript is folded away at its end. |
 | Apple Notes | A note you edited is left alone and a new one is made. |
 | Apple Reminders | One item per task, with its day when the minutes name one. |
 | Markdown folder | Optionally with front matter for Obsidian. |

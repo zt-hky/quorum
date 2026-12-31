@@ -237,8 +237,36 @@ private func temporary() -> URL {
         #expect(plain.contains("- [ ] Gửi file (Kỳ, due thứ sáu)"))
         #expect(plain.contains("**Lan <PM>** (00:03): xin chào"))
         #expect(!plain.contains("Open questions"))
-        let notion = Markdown.document(meeting, minutes: minutes, transcript: t, flavor: .notion)
-        #expect(notion.contains("### A\\*") && notion.contains("\t**Lan \\<PM\\>** (00:03): xin chào") && !notion.contains("# Họp tuần"))
+    }
+
+    /// Follows the rules of Notion-flavored Markdown: a blank line between blocks and after the title of a toggle, nothing indented, no HTML of its own.
+    @Test func notionGetsAPageWithTheTranscriptFoldedAway() {
+        var meeting = Meeting(id: "1", title: "Họp tuần", startedAt: Date(timeIntervalSince1970: 0), app: "Zoom")
+        meeting.duration = 90
+        meeting.speakerNames = ["s1": "Lan <PM>", "me": "Kỳ"]
+        meeting.notes = "[00:12] ★ chốt giá\n\nhỏi lại *An*"
+        let minutes = Minutes(title: "", summary: "Ổn\nCần theo dõi", topics: [.init(title: "A*", points: [.init("b", t: 5)])], decisions: [.init("c")],
+                              actions: [.init(task: "Gửi file", owner: "Kỳ", due: "thứ sáu", dueDate: "2027-01-08", t: 7), .init(task: "Gọi An", due: "sớm")], questions: [])
+        let t = transcript("e", [("s1", "xin chào", 3), ("s1", "cả nhà", 6), ("me", "chào $chị", 9), ("s1", "ừ", 60)])
+        let page = Markdown.document(meeting, minutes: minutes, transcript: t, flavor: .notion)
+        #expect(page.hasPrefix("<p color=\"gray\">") && page.contains("Zoom · Kỳ, Lan \\<PM\\></p>\n\n<callout icon=\"📝\" color=\"gray_bg\">\nỔn\n\nCần theo dõi\n</callout>\n\n## ✅ "))
+        #expect(page.contains("- [ ] Gửi file · **Kỳ** · <date start=\"2027-01-08\" /> <span color=\"gray\">00:07</span>\n- [ ] Gọi An · sớm\n"))
+        #expect(page.contains("### A\\*\n\n- b <span color=\"gray\">00:05</span>\n"))
+        #expect(page.contains("\n\n<span color=\"gray\">00:12</span> ⭐ chốt giá\n\nhỏi lại \\*An\\*\n\n"))
+        // Two turns in a row are one paragraph; the toggle is the last thing on the page.
+        #expect(page.hasSuffix("""
+            \n\n<toggle heading="h2">
+            🎙️ \(tr("Transcript"))
+
+            <span color="orange">**Lan \\<PM\\>**</span> <span color="gray">00:03</span> xin chào cả nhà
+
+            <span color="purple">**Kỳ**</span> <span color="gray">00:09</span> chào \\$chị
+
+            <span color="orange">**Lan \\<PM\\>**</span> <span color="gray">01:00</span> ừ
+            </toggle>
+
+            """))
+        #expect(!page.contains("\t") && !page.contains("<br") && !page.contains("Họp tuần"))
     }
 
     @Test func clocks() {

@@ -15,7 +15,8 @@ struct Sidebar: View {
             ForEach(groups) { group in
                 Section {
                     ForEach(group.meetings) { meeting in
-                        MeetingRow(model: model, meeting: meeting, hit: found?.lines[meeting.id]).quietRow(model.picked.contains(meeting.id)).tag(meeting.id)
+                        let isChosen = model.picked.contains(meeting.id)
+                        MeetingRow(model: model, meeting: meeting, hit: found?.lines[meeting.id], isChosen: isChosen).chosenRow(isChosen).tag(meeting.id)
                     }
                 } header: { DayHeading(title: group.title) }
             }
@@ -124,12 +125,12 @@ private struct SearchTip: NSViewRepresentable {
 }
 
 private extension View {
-    /// A chosen row is a shade darker, as in Notes. The system would lay the accent colour on it and turn its words white.
-    func quietRow(_ isChosen: Bool) -> some View {
+    /// A chosen row stands on the colour of the app. The system would take the accent colour of macOS.
+    func chosenRow(_ isChosen: Bool) -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
             .background(PlainSelection())
             .environment(\.backgroundProminence, .standard)
-            .listRowBackground(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(isChosen ? Ink.chosen : .clear).padding(.horizontal, 10))
+            .listRowBackground(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(isChosen ? Ink.fill : .clear).padding(.horizontal, 10))
     }
 }
 
@@ -182,57 +183,65 @@ struct RecordButton: View {
         } else {
             Button { model.startRecording() } label: {
                 HStack(spacing: Space.s) {
-                    RecordMark(size: 15)
+                    Circle().strokeBorder(.white, lineWidth: 4).frame(width: 14, height: 14).accessibilityHidden(true)
                     Text(tr("Record meeting")).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(verbatim: model.settings.shortcut.label).font(.small).foregroundStyle(Ink.quiet).accessibilityHidden(true)
+                    Text(verbatim: model.settings.shortcut.label).font(.small.weight(.medium)).opacity(0.85).accessibilityHidden(true)
                 }
-                .font(.strong)
-                .padding(.horizontal, Space.m).frame(height: 32).contentShape(.capsule)
-                .glassToPress(in: .capsule)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PillButton(role: .record, wide: true, height: 34))
             .help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
         }
     }
 }
 
-/// Name, then time, length and who was there. What is going on with the meeting stands in place of the names.
+/// The meeting's own sound as its face, its name, then time, length and who was there. What is going on with the meeting stands in place of the
+/// names. A chosen row is white on colour, so nothing in it has a colour of its own.
 struct MeetingRow: View {
     let model: AppModel
     let meeting: Meeting
     var hit: SpokenIndex.Line?
+    var isChosen = false
+
+    private var quiet: Color { isChosen ? .white.opacity(0.85) : Ink.quiet }
 
     var body: some View {
         let isRecording = meeting.id == model.recordingID, job = model.jobs[meeting.id]
         let state = MeetingStatus.brief(meeting, isRecording: isRecording, stage: job?.stage, fraction: job?.fraction)
+        HStack(alignment: .top, spacing: Space.s) {
+            Group { if isRecording { RecordDot(size: 11) } else { VoicePrint(peaks: model.peaks(meeting.id), size: 22) } }
+                .frame(width: 30, height: 30)
+                .background(isChosen ? AnyShapeStyle(Color(nsColor: .textBackgroundColor)) : AnyShapeStyle(.primary.opacity(0.045)), in: .rect(cornerRadius: 8))
+                .padding(.top, 1).accessibilityHidden(true)
+            words(isRecording, job, state)
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+        .help(meeting.title)
+    }
+
+    private func words(_ isRecording: Bool, _ job: AppModel.Job?, _ state: (text: String, tone: MeetingStatus.Tone)?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if isRecording { RecordDot(size: 8) }
-                Text(meeting.title).font(.reading.weight(.medium)).lineLimit(2)
-            }
+            Text(meeting.title).font(.reading.weight(.semibold)).foregroundStyle(isChosen ? .white : .primary).lineLimit(2)
             HStack(spacing: 4) {
                 Text(facts(meeting, hasMore: state != nil, isRecording)).monospacedDigit().layoutPriority(1)
                 if let state {
-                    if state.tone == .problem { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Ink.warning).accessibilityHidden(true) }
-                    if job?.isThinking == true {
+                    if state.tone == .problem { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(isChosen ? quiet : Ink.warning).accessibilityHidden(true) }
+                    if job?.isThinking == true, !isChosen {
                         ThinkingMark(size: 10)
                         ThinkingText(text: state.text)
                     } else {
-                        Text(state.text).foregroundStyle(state.tone == .problem ? Ink.warning : Ink.quiet)
+                        Text(state.text).foregroundStyle(state.tone == .problem && !isChosen ? Ink.warning : quiet)
                         if state.tone == .working { ProgressView(value: job?.fraction).progressViewStyle(.circular).controlSize(.mini).accessibilityHidden(true) }
                     }
                 }
             }
-            .font(.small).foregroundStyle(Ink.quiet).lineLimit(1)
+            .font(.small).foregroundStyle(quiet).lineLimit(1)
             if let before = model.meeting(meeting.continues) {
-                Text(tr("Continues “\(before.title)”")).font(.small).foregroundStyle(Ink.quiet).lineLimit(1)
+                Text(tr("Continues “\(before.title)”")).font(.small).foregroundStyle(quiet).lineLimit(1)
             }
-            if let hit { Text(Self.quote(hit)).font(.small).foregroundStyle(Ink.quiet).lineLimit(2).padding(.top, 2) }
+            if let hit { Text(Self.quote(hit, isChosen ? .white : .primary)).font(.small).foregroundStyle(quiet).lineLimit(2).padding(.top, 2) }
         }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
-        .help(meeting.title)
     }
 
     private func facts(_ meeting: Meeting, hasMore: Bool, _ isRecording: Bool) -> String {
@@ -241,13 +250,13 @@ struct MeetingRow: View {
     }
 
     /// Who said it and when, then the line with the words of the search set off by weight, not by colour alone.
-    private static func quote(_ hit: SpokenIndex.Line) -> AttributedString {
+    private static func quote(_ hit: SpokenIndex.Line, _ color: Color) -> AttributedString {
         var out = AttributedString("\(hit.speaker) \(clock(hit.time))  ")
         var text = AttributedString(hit.text)
         let from = text.index(text.startIndex, offsetByCharacters: hit.match.lowerBound)
         let to = text.index(text.startIndex, offsetByCharacters: hit.match.upperBound)
         text[from..<to].font = .subheadline.bold()
-        text[from..<to].foregroundColor = .primary
+        text[from..<to].foregroundColor = color
         out.append(text)
         return out
     }

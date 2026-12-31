@@ -366,13 +366,14 @@
             let word = L10n.language == "vi" ? "cua hang" : "stores"
             let found = await model.spoken.search(word, in: model.meetings, of: model.library)
             let meetings = (model.meetings + [failed, fresh]).sorted { $0.startedAt > $1.startedAt }
+            let chosen = model.meetings.first?.id
             let rows = VStack(alignment: .leading, spacing: 0) {
                 ForEach(Sidebar.groups(meetings)) { group in
                     DayHeading(title: group.title).padding(.horizontal, Space.l).padding(.top, Space.m).padding(.bottom, Space.xs)
                     ForEach(group.meetings) { meeting in
-                        MeetingRow(model: model, meeting: meeting).padding(.horizontal, Space.l).padding(.vertical, Space.xs)
+                        MeetingRow(model: model, meeting: meeting, isChosen: meeting.id == chosen).padding(.horizontal, Space.l).padding(.vertical, Space.xs)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(meeting.id == fresh.id ? Ink.chosen : .clear, in: .rect(cornerRadius: Radius.chip))
+                            .background(meeting.id == chosen ? Ink.fill : .clear, in: .rect(cornerRadius: Radius.chip))
                     }
                 }
                 Text(verbatim: "“\(word)”").font(.small).foregroundStyle(.secondary).padding(Space.l)

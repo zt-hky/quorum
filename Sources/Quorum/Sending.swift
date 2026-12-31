@@ -134,9 +134,7 @@ extension AppModel {
         func markdown(_ transcript: Transcript?) -> String { Markdown.document(meeting, minutes: handover.minutes, transcript: transcript, flavor: .notion) }
         if output.config["auth"] == "oauth" {
             guard let place = output.config["place"], !place.isEmpty else { throw ServiceError(tr("Choose a Notion page or database in Settings → Share.")) }
-            let transcript = handover.transcript.map { t in
-                t.turns.map { "**\(Markdown.escape(meeting.name(of: $0.speaker)))** (\(clock($0.t0))): \(Markdown.escape($0.text))" }.joined(separator: "\n")
-            }
+            let transcript = handover.transcript.map { Markdown.notionTranscript(meeting, $0) }
             let page = try await notion(output, meeting: meeting.id).publish(
                 title: meeting.title, full: markdown(handover.transcript), short: markdown(nil), transcript: transcript,
                 into: NotionPlace(id: place, title: output.config["placeName"] ?? "", isDatabase: output.config["database"] == "true"),

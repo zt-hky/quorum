@@ -67,8 +67,10 @@ struct KindMenu: View {
             } else if let kind {
                 Label(kind.name, systemImage: kind.symbol).labelGap(Space.xs)
             }
-            if writer != nil || kind != nil { Text(verbatim: "·").accessibilityHidden(true) }
-            Text(writtenBy).lineLimit(1).truncationMode(.middle)
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Ink.done).accessibilityHidden(true)
+                Text(writtenBy).lineLimit(1).truncationMode(.middle)
+            }
         }
         .font(.detail).foregroundStyle(Ink.quiet)
     }

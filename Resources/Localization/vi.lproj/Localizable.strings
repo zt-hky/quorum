@@ -10,6 +10,7 @@
 "%@ min" = "%@ phút";
 "%@ min for an hour of speech, measured on this Mac" = "%@ phút cho một giờ nói, đo trên máy này";
 "%@ of %@" = "%@/%@";
+"%@ people" = "%@ người";
 "%@ refused the key or the access (%@). %@" = "%@ từ chối khóa API hoặc quyền truy cập (%@). %@";
 "%@ returned an empty answer." = "%@ trả về câu trả lời trống.";
 "%@ returned data that could not be read." = "%@ trả về dữ liệu không đọc được.";

@@ -155,10 +155,10 @@ func paragraphs(_ blocks: [Minutes.Block]) -> NSMutableAttributedString {
 /// The colours of Theme for drawing with AppKit.
 enum Pen {
     static let quiet = NSColor(Ink.quiet), warning = NSColor(Ink.warning), fill = NSColor(Ink.fill)
-    static let hairline = ink(0.09), wash = ink(0.04), code = ink(0.07)
+    static let hairline = ink(0.09), wash = ink(0.04), code = ink(0.07), chip = ink(0.06)
     /// Behind what is chosen, behind selected words and behind what the pointer is on.
     static let chosen = accent(0.13), selection = accent(0.22), hover = ink(0.045)
-    static let link = NSColor(Ink.mine), underline = accent(0.4), tick = accent(0.7)
+    static let link = NSColor(Ink.mine), underline = accent(0.4)
 
     private static func accent(_ alpha: CGFloat) -> NSColor {
         NSColor(name: nil) { look in
@@ -180,7 +180,12 @@ enum Fonts {
         NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize, weight: weight)
     }
 
-    static var reading: NSFont { font(.body) }
+    /// A point more than the lists and buttons around the page.
+    static func larger(_ style: NSFont.TextStyle, _ weight: NSFont.Weight = .regular) -> NSFont {
+        NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize + 1, weight: weight)
+    }
+
+    static var reading: NSFont { larger(.body) }
     static var lead: NSFont { font(.title3) }
     /// The owner, the day and the time beside a line.
     static var beside: NSFont { .monospacedDigitSystemFont(ofSize: font(.subheadline).pointSize, weight: .regular) }
@@ -194,8 +199,11 @@ enum Measure {
     static let cellPadding: CGFloat = 8
     /// How wide the words beside a line are with the room around them.
     static func beside(_ text: String) -> CGFloat { min(ceil((text as NSString).size(withAttributes: [.font: Fonts.beside]).width) + 12, 180) }
-    /// The room a task keeps at the right for its owner and its day, so that nothing moves when they are offered.
-    static func who(_ block: Minutes.Block) -> (owner: CGFloat, due: CGFloat) { (beside(block.owner ?? tr("Owner")), beside(block.due ?? tr("Date"))) }
+    /// The tag of an owner or a day, with its symbol.
+    static func chip(_ text: String) -> CGFloat { min(ceil((text as NSString).size(withAttributes: [.font: Fonts.beside]).width) + 30, 220) }
+    /// The row of tags under a task that has an owner or a day.
+    static let chips: CGFloat = 28
+    static func hasChips(_ block: Minutes.Block) -> Bool { block.kind == .task && (block.owner != nil || block.due != nil) }
 }
 
 /// What the look of a paragraph depends on besides its own block.
@@ -218,7 +226,7 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
     var strike = style.contains(.strikethrough)
 
     if let cell = box.cell {
-        font = Fonts.font(.body, cell.row == 0 ? .semibold : .regular)
+        font = Fonts.larger(.body, cell.row == 0 ? .semibold : .regular)
         p.lineSpacing = 2
         if let table = setting.table {
             let text = NSTextTableBlock(table: table, startingRow: cell.row, rowSpan: 1, startingColumn: cell.column, columnSpan: 1)
@@ -237,10 +245,12 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
             font = Fonts.font(.title2, .bold)
             (p.paragraphSpacingBefore, p.paragraphSpacing) = (22, 5)
         case .heading:
-            font = Fonts.font(.title3, .bold)
+            font = Fonts.larger(.title3, .bold)
+            // Beside the symbol of a section the minutes came with.
+            indent = block.part == nil ? 0 : Measure.listStep
             (p.paragraphSpacingBefore, p.paragraphSpacing) = (20, 4)
         case .subheading:
-            font = Fonts.font(.headline, .semibold)
+            font = Fonts.larger(.headline, .semibold)
             (p.paragraphSpacingBefore, p.paragraphSpacing) = (14, 3)
         case .paragraph:
             p.paragraphSpacing = 5
@@ -250,7 +260,7 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
             indent = CGFloat(block.indent + 1) * Measure.listStep
         case .task:
             indent = CGFloat(block.indent + 1) * Measure.listStep
-            (p.paragraphSpacingBefore, p.paragraphSpacing) = (3, 9)
+            (p.paragraphSpacingBefore, p.paragraphSpacing) = (3, Measure.hasChips(block) ? Measure.chips + 7 : 8)
             if block.done {
                 color = Pen.quiet
                 strike = true
@@ -265,12 +275,7 @@ func look(_ box: BlockBox, _ setting: Setting, style: RichText.Style, link: Stri
         }
         if setting.afterTable { p.paragraphSpacingBefore = max(p.paragraphSpacingBefore, 12) }
         (p.headIndent, p.firstLineHeadIndent) = (indent, indent)
-        var right: CGFloat = block.t == nil ? 0 : Measure.time
-        if block.kind == .task, block.owner != nil || block.due != nil {
-            let who = Measure.who(block)
-            right += who.owner + who.due + Space.m
-        }
-        p.tailIndent = -right
+        p.tailIndent = block.t == nil ? 0 : -Measure.time
         if setting.inSummary, block.kind == .paragraph {
             font = Fonts.lead
             p.lineSpacing = 4

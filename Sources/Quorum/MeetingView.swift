@@ -283,7 +283,8 @@ struct MeetingView: View {
 
     /// When, how long and where, in one quiet line.
     private var facts: some View {
-        Text([meeting.startedAt.long, length(inWords: meeting.duration), meeting.app].compactMap(\.self).joined(separator: " · "))
+        let people = transcript.map { Set($0.turns.map(\.speaker)).count } ?? 0
+        return Text([meeting.startedAt.long, length(inWords: meeting.duration), meeting.app, people > 1 ? tr("\(people) people") : nil].compactMap(\.self).joined(separator: " · "))
             .font(.detail).foregroundStyle(Ink.quiet)
     }
 
@@ -324,7 +325,7 @@ struct MeetingView: View {
                 Menu {
                     ShareMenu(share: Share(model: model, meeting: meeting, minutes: run?.minutes, transcript: transcript), send: send)
                 } label: {
-                    Label(tr("Share"), systemImage: "square.and.arrow.up")
+                    Label(tr("Share"), systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon)
                 }
                 .menuIndicator(.hidden)
                 .help(tr("Copy, export, email or send the minutes")).disabled(!isWritten)

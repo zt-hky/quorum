@@ -155,8 +155,11 @@ final class EditorTextView: NSTextView {
         if lines[span.lowerBound].cell != nil, let table = tableFrame(span, lines) { return table.bounds }
         let place = place(lines[span.lowerBound])
         let top = place.first - place.font.ascender
-        return CGRect(x: column.minX, y: top, width: column.width, height: place.bottom - top)
+        return CGRect(x: column.minX, y: top, width: column.width, height: foot(lines[span.lowerBound], place) - top)
     }
+
+    /// Under the words of a paragraph, and under the tags of a task.
+    private func foot(_ line: Line, _ place: Place) -> CGFloat { place.bottom + (Measure.hasChips(line.block) ? Measure.chips : 0) }
 
     private func tableFrame(_ span: ClosedRange<Int>, _ lines: [Line]) -> Table? {
         let layout = layoutManager!, origin = textContainerOrigin
@@ -179,7 +182,7 @@ final class EditorTextView: NSTextView {
 
     private enum Kind: Equatable {
         case picked, table(header: CGFloat, rows: [CGFloat], columns: [CGFloat]), bullet(Int), number(Int), check(done: Bool), progress(done: Int, of: Int),
-             quote, divider, hairline, time(Double), owner(String?), due(String?, overdue: Bool), plus, handle, addRow, addColumn, drop
+             quote, divider, section(Output.Part), time(Double), owner(String?), due(String?, overdue: Bool), plus, handle, addRow, addColumn, drop
     }
 
     private struct Item {
@@ -229,7 +232,7 @@ final class EditorTextView: NSTextView {
 
             if chosen?.contains(i) == true {
                 let top = place.first - place.font.ascender
-                out.append(Item(kind: .picked, rect: CGRect(x: column.minX - 4, y: top - 3, width: column.width + 8, height: place.bottom - top + 6), line: i))
+                out.append(Item(kind: .picked, rect: CGRect(x: column.minX - 4, y: top - 3, width: column.width + 8, height: foot(line, place) - top + 6), line: i))
             }
 
             switch block.kind {
@@ -237,29 +240,28 @@ final class EditorTextView: NSTextView {
             case .numbered: out.append(Item(kind: .number(numbers[i]), rect: CGRect(x: textX - 36, y: place.first, width: 30, height: 0), line: i))
             case .task:
                 out.append(Item(kind: .check(done: block.done), rect: CGRect(x: textX - Measure.listStep - 4.5, y: place.middle - 12, width: 24, height: 24), line: i))
-                if i + 1 < lines.count, lines[i + 1].block.kind == .task, lines[i + 1].cell == nil {
-                    out.append(Item(kind: .hairline, rect: CGRect(x: textX, y: place.end - 5, width: column.maxX - 6 - textX, height: 1), line: i))
-                }
                 let overdue = !block.done && block.dueDate.map { $0 < Self.today } == true
                 let edge = right - (block.t == nil ? 0 : Measure.time)
-                let who = Measure.who(block), width = who.owner + who.due
+                let owner = (kind: Kind.owner(block.owner), width: Measure.chip(block.owner ?? tr("Owner")), isThere: block.owner != nil)
+                let due = (kind: Kind.due(block.due, overdue: overdue), width: Measure.chip(block.due ?? tr("Date")), isThere: block.due != nil)
                 let near = isEditable && (hovered.map { $0.y >= place.top && $0.y < place.end } == true || NSLocationInRange(selection.location, line.range))
-                // Kept room for what the task has; an empty one is offered where the line leaves room for it.
-                let has = block.owner != nil || block.due != nil
-                guard has || near && place.firstMaxX + Space.m < edge - width else { break }
-                // What is missing stands to the left of what is there, so that the known words stay at the right.
-                let dueFirst = block.due == nil && block.owner != nil
-                let x = edge - width
-                let y = place.middle - 12
-                let owner = Item(kind: .owner(block.owner), rect: CGRect(x: dueFirst ? x + who.due : x, y: y, width: who.owner, height: 24), line: i)
-                let due = Item(kind: .due(block.due, overdue: overdue), rect: CGRect(x: dueFirst ? x : x + who.owner, y: y, width: who.due, height: 24), line: i)
-                if block.owner != nil || near { out.append(owner) }
-                if block.due != nil || near { out.append(due) }
+                // What the task has stands under its words, and what it lacks is offered after that. A task with neither offers both on its
+                // own line, where that leaves room, so that nothing moves under the pointer.
+                let isBelow = Measure.hasChips(block), width = owner.width + due.width + 4
+                guard isBelow || near && place.firstMaxX + Space.m < edge - width else { break }
+                var x = isBelow ? textX : edge - width
+                for tag in owner.isThere || !due.isThere ? [owner, due] : [due, owner] where tag.isThere || near {
+                    out.append(Item(kind: tag.kind, rect: CGRect(x: x, y: isBelow ? place.bottom + 3 : place.middle - 12, width: tag.width, height: 24), line: i))
+                    x += tag.width + 4
+                }
             case .quote:
                 out.append(Item(kind: .quote, rect: CGRect(x: textX - 13, y: place.first - place.font.ascender, width: 2.5, height: place.bottom - place.first + place.font.ascender), line: i))
             case .divider:
                 out.append(Item(kind: .divider, rect: CGRect(x: column.minX, y: place.middle, width: column.width, height: 1), line: i))
-            case .heading where block.part == .actions:
+            case .heading:
+                guard let part = block.part else { break }
+                out.append(Item(kind: .section(part), rect: CGRect(x: column.minX - 1, y: place.middle - 9, width: 18, height: 18), line: i))
+                guard part == .actions else { break }
                 var done = 0, total = 0
                 for other in lines[(i + 1)...] {
                     if other.block.kind == .title || other.block.kind == .heading { break }
@@ -325,7 +327,7 @@ final class EditorTextView: NSTextView {
         case .quote:
             NSColor.labelColor.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 1.5, yRadius: 1.5).fill()
-        case .divider, .hairline:
+        case .divider:
             Pen.hairline.setFill()
             rect.fill(using: .sourceOver)
         default: break
@@ -337,7 +339,7 @@ final class EditorTextView: NSTextView {
         switch item.kind {
         case .bullet(let level):
             let dot = NSBezierPath(ovalIn: rect.insetBy(dx: 1.25, dy: 1.25))
-            Pen.link.set()
+            Pen.quiet.set()
             if level % 3 == 1 { dot.lineWidth = 1.2; dot.stroke() } else if level % 3 == 2 { NSBezierPath(rect: rect.insetBy(dx: 1.75, dy: 1.75)).fill() } else { dot.fill() }
         case .number(let number):
             let font = NSFont.monospacedDigitSystemFont(ofSize: Fonts.reading.pointSize, weight: .regular)
@@ -345,22 +347,33 @@ final class EditorTextView: NSTextView {
             text.draw(at: NSPoint(x: rect.maxX - size.width, y: rect.minY - font.ascender), withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
         case .check(let done):
             drawCheck(done, in: rect.insetBy(dx: 4.5, dy: 4.5), at: item.line)
+        case .section(let part):
+            let (symbol, color): (String, Color) = switch part {
+            case .summary: ("text.alignleft", Ink.mine)
+            case .decisions: ("checkmark.seal.fill", Ink.done)
+            case .actions: ("checklist", Ink.mine)
+            case .topics: ("text.bubble.fill", Ink.of(Speaker.remote(2)))
+            case .questions: ("questionmark.circle.fill", Ink.theirs)
+            case .notes, .transcript: ("square.and.pencil", Ink.quiet)
+            }
+            // The sign in a filled shape is white; one colour alone would hide it.
+            drawSymbol(symbol, NSColor(color), size: 14, weight: .semibold, center: NSPoint(x: rect.midX, y: rect.midY), inside: part == .decisions || part == .questions ? .white : nil)
         case .progress(let done, let total):
             label("\(done)/\(total)", Pen.quiet, in: rect)
         case .time(let t):
+            let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 0, dy: 2.5), xRadius: 9.5, yRadius: 9.5)
+            (isHovered ? Pen.chosen : Pen.chip).setFill()
+            shape.fill()
             if isHovered {
-                pill(rect, Pen.hover)
                 drawSymbol("play.fill", .labelColor, size: 8, weight: .regular, center: NSPoint(x: rect.minX - 7, y: rect.midY))
             }
             label(clock(t), isHovered ? .labelColor : Pen.quiet, in: rect)
         case .owner(let name):
-            if isHovered, isEditable { pill(rect, Pen.hover) }
             // In the colour they speak in, where they are one of the speakers.
             let speaker = controller?.attendees.first { $0.name == name }?.speaker
-            label(name ?? tr("Owner"), name == nil ? .placeholderTextColor : speaker.map { NSColor(Ink.of($0)) } ?? Pen.quiet, in: rect)
+            chip(name ?? tr("Owner"), "person.fill", name == nil ? nil : speaker.map { NSColor(Ink.of($0)) } ?? Pen.quiet, isHovered, in: rect)
         case .due(let due, let overdue):
-            if isHovered, isEditable { pill(rect, Pen.hover) }
-            label(due ?? tr("Date"), due == nil ? .placeholderTextColor : overdue ? Pen.warning : Pen.quiet, in: rect)
+            chip(due ?? tr("Date"), "calendar", due == nil ? nil : overdue ? Pen.warning : Pen.quiet, isHovered, in: rect)
         case .plus, .handle:
             let alpha = gutterAlpha
             if isHovered { pill(rect.insetBy(dx: 1, dy: 1), Pen.hover) }
@@ -398,8 +411,23 @@ final class EditorTextView: NSTextView {
         (text as NSString).draw(in: NSRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width - 6, height: height), withAttributes: attributes)
     }
 
-    private func drawSymbol(_ name: String, _ color: NSColor, size: CGFloat, weight: NSFont.Weight, center: NSPoint, scale: CGFloat = 1) {
-        let configuration = NSImage.SymbolConfiguration(pointSize: size * scale, weight: weight).applying(.init(paletteColors: [color]))
+    /// A tag under a task, on a breath of its own colour. Without a colour it is one that could be filled in.
+    private func chip(_ text: String, _ symbol: String, _ color: NSColor?, _ isHovered: Bool, in rect: CGRect) {
+        let ink = color ?? .placeholderTextColor
+        // Read here, where the look of the page is the current one.
+        let ground = color?.usingColorSpace(.sRGB)?.withAlphaComponent(isHovered && isEditable ? 0.2 : 0.1) ?? (isHovered ? Pen.chip : .clear)
+        ground.setFill()
+        NSBezierPath(roundedRect: rect.insetBy(dx: 0, dy: 2), xRadius: 10, yRadius: 10).fill()
+        drawSymbol(symbol, ink, size: 9, weight: .medium, center: NSPoint(x: rect.minX + 13, y: rect.midY))
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [.font: Fonts.beside, .foregroundColor: ink, .paragraphStyle: style]
+        let height = (text as NSString).size(withAttributes: attributes).height
+        (text as NSString).draw(in: NSRect(x: rect.minX + 21, y: rect.midY - height / 2, width: rect.width - 28, height: height), withAttributes: attributes)
+    }
+
+    private func drawSymbol(_ name: String, _ color: NSColor, size: CGFloat, weight: NSFont.Weight, center: NSPoint, scale: CGFloat = 1, inside: NSColor? = nil) {
+        let configuration = NSImage.SymbolConfiguration(pointSize: size * scale, weight: weight).applying(.init(paletteColors: [inside, color].compactMap(\.self)))
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return }
         image.draw(in: NSRect(x: center.x - image.size.width / 2, y: center.y - image.size.height / 2, width: image.size.width, height: image.size.height),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
@@ -438,7 +466,7 @@ final class EditorTextView: NSTextView {
         } else {
             let circle = NSBezierPath(ovalIn: box.insetBy(dx: 0.5, dy: 0.5))
             circle.lineWidth = 1.2
-            Pen.tick.setStroke()
+            Pen.quiet.setStroke()
             circle.stroke()
         }
     }

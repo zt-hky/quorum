@@ -139,13 +139,27 @@ struct RecordDot: View {
     }
 }
 
-/// The face of a meeting: its own sound, so no two look the same.
+/// The face of a meeting: its own sound, so no two look the same. Each bar is how loud a stretch was on the whole, set against the other
+/// stretches; the loudest moment of several minutes is nearly the same everywhere.
 struct VoicePrint: View {
     let peaks: (mic: [UInt8], system: [UInt8])
     var size: CGFloat = 36
 
     var body: some View {
-        Waveform(mic: peaks.mic, system: peaks.system, bar: size / 15, gap: size / 18)
+        Waveform(mic: Self.shape(peaks.mic), system: Self.shape(peaks.system), bar: size / 15, gap: size / 18)
             .frame(width: size, height: size)
+    }
+
+    private static func shape(_ peaks: [UInt8]) -> [UInt8] {
+        let count = 8
+        guard peaks.count >= count else { return peaks }
+        let loud = (0..<count).map { i in
+            let part = peaks[(i * peaks.count / count)..<((i + 1) * peaks.count / count)]
+            return part.reduce(0.0) { $0 + Double($1) } / Double(part.count)
+        }
+        let low = loud.min()!, high = loud.max()!
+        // Silence stays silence, and a side that is even all along stays even.
+        guard high > 2 else { return Array(repeating: 0, count: count) }
+        return loud.map { UInt8(255 * (high - low < 1 ? 0.6 : 0.22 + 0.78 * ($0 - low) / (high - low))) }
     }
 }

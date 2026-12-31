@@ -251,26 +251,19 @@ public enum Markdown {
     public enum Flavor { case plain, notion }
 
     public static func document(_ meeting: Meeting, minutes: Minutes?, transcript: Transcript?, flavor: Flavor = .plain) -> String {
-        var out: [String] = []
-        if flavor == .plain { out += ["# \(meeting.title)", ""] }
-        out += ["\(meeting.startedAt.long), \(clock(meeting.duration))", ""]
-        let text = flavor == .notion ? escape : { $0 }
+        if flavor == .notion { return notion(meeting, minutes: minutes, transcript: transcript) }
+        var out = ["# \(meeting.title)", "", "\(meeting.startedAt.long), \(clock(meeting.duration))", ""]
 
         func section(_ title: String, _ lines: [String]) {
             guard !lines.isEmpty else { return }
             out += ["## \(title)", ""] + lines + [""]
         }
 
-        if let m = minutes { out += body(m.body, flavor: flavor) }
+        if let m = minutes { out += body(m.body) }
         let notes = meeting.notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        section(tr("Notes"), notes.isEmpty ? [] : [text(notes)])
+        section(tr("Notes"), notes.isEmpty ? [] : [notes])
         if let transcript, !transcript.turns.isEmpty {
-            let lines = transcript.turns.map { "**\(text(meeting.name(of: $0.speaker)))** (\(clock($0.t0))): \(text($0.text))" }
-            if flavor == .notion {
-                out += ["<toggle heading=\"h2\">", tr("Transcript")] + lines.map { "\t\($0)" } + ["</toggle>"]
-            } else {
-                section(tr("Transcript"), lines.flatMap { [$0, ""] })
-            }
+            section(tr("Transcript"), transcript.turns.flatMap { ["**\(meeting.name(of: $0.speaker))** (\(clock($0.t0))): \($0.text)", ""] })
         }
         return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }
@@ -283,22 +276,29 @@ public enum Markdown {
             if inList, !block.kind.isList { out.append("") }
             inList = block.kind.isList
             let pad = String(repeating: "    ", count: block.indent)
-            let stamp = stamp(block.t)
+            let stamp = flavor == .notion ? block.t.map { " " + grey(clock($0)) } ?? "" : stamp(block.t)
             func line(_ mark: String, _ next: String) -> String {
-                pad + mark + inline(block.text, flavor).replacingOccurrences(of: "\n", with: (flavor == .notion ? "<br>" : "\\\n" + pad + next))
+                pad + mark + inline(block.text, flavor).replacingOccurrences(of: "\n", with: flavor == .notion && block.kind.isHeading ? " " : "\\\n" + pad + next)
             }
             switch block.kind {
             case .title: out += [line("# ", "") + stamp, ""]
-            case .heading: out += [line("## ", "") + stamp, ""]
+            case .heading: out += [line("## " + (flavor == .notion ? sign(block.part) : ""), "") + stamp, ""]
             case .subheading: out += [line("### ", "") + stamp, ""]
-            case .paragraph: out += [inline(block.text, flavor).replacingOccurrences(of: "\n", with: flavor == .notion ? "<br>" : "\n") + stamp, ""]
+            case .paragraph: out += [inline(block.text, flavor).replacingOccurrences(of: "\n", with: flavor == .notion ? "\\\n" : "\n") + stamp, ""]
             case .quote: out += [line("> ", "> ") + stamp, ""]
             case .divider: out += ["---", ""]
             case .bullet: out.append(line("- ", "  ") + stamp)
             case .numbered: out.append(line("\(number). ", "   ") + stamp)
             case .task:
-                let who = [block.owner, block.due.map { tr("due \($0)") }].compactMap { $0 }.joined(separator: ", ")
-                let words = who.isEmpty ? "" : " (\(flavor == .notion ? escape(who) : who))"
+                let words: String
+                if flavor == .notion {
+                    // A known day is a date Notion can remind of.
+                    let day = block.dueDate.flatMap { Self.day($0) == nil ? nil : "<date start=\"\($0)\" />" }
+                    words = [block.owner.map { "**\(escape($0))**" }, day ?? block.due.map(escape)].compactMap { $0 }.map { " · " + $0 }.joined()
+                } else {
+                    let who = [block.owner, block.due.map { tr("due \($0)") }].compactMap { $0 }.joined(separator: ", ")
+                    words = who.isEmpty ? "" : " (\(who))"
+                }
                 out.append(line("- [\(block.done ? "x" : " ")] ", "      ") + words + stamp)
             case .table: out += table(block.rows, flavor) + [""]
             }
@@ -315,7 +315,7 @@ public enum Markdown {
                 guard i < cells.count else { return "" }
                 var text = inline(cells[i], flavor)
                 if flavor == .plain { text = text.replacingOccurrences(of: "|", with: "\\|") }
-                return text.replacingOccurrences(of: "\n", with: "<br>")
+                return text.replacingOccurrences(of: "\n", with: flavor == .notion ? "<br />" : "<br>")
             })
         }
         if !out.isEmpty { out.insert(row(Array(repeating: "---", count: columns)), at: 1) }
