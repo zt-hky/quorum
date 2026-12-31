@@ -10,16 +10,11 @@ struct KeywordSettings: View {
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text(tr("Quorum learns your names and terms and how they are misheard, and writes them right in every transcript."))
-                    Text(tr("Whisper and online AI get them before they transcribe. Cohere on this Mac takes no words, so Quorum puts them right afterwards."))
-                        .font(.small).foregroundStyle(.secondary)
-                }
-                .fixedSize(horizontal: false, vertical: true)
                 Toggle(isOn: $model.settings.addsWords) {
                     Text(tr("Add suggested words by itself"))
-                    Text(tr("Without asking you. Each one stands in this list, and one you delete does not come back."))
+                    Text(tr("A word you delete does not come back."))
                 }
+                .help(tr("Without asking you. Each one stands in this list, and one you delete does not come back."))
             }
             Section(tr("Keywords")) {
                 LabeledContent {
@@ -28,6 +23,7 @@ struct KeywordSettings: View {
                         Button(tr("Add"), action: add).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 } label: { Text(tr("Name or term")) }
+                .help(tr("Whisper and online AI get them before they transcribe. Cohere on this Mac takes no words, so Quorum puts them right afterwards."))
                 SuggestedWords(model: model)
                 ForEach($model.settings.keywords) { KeywordRow(model: model, keyword: $0) }
             }
@@ -56,15 +52,15 @@ private struct KeywordRow: View {
                 let meetings = model.suggestions.meetings(saying: keyword.text)
                 if meetings > 0 { Text(tr("Meetings: \(meetings)")).font(.small).foregroundStyle(.secondary) }
                 Button(tr("Delete"), systemImage: "trash") { withMotion { model.delete(keyword) } }.labelStyle(.iconOnly).buttonStyle(.borderless)
-                    .help(tr("Delete"))
+                    .target().help(tr("Delete"))
             }
             Flow(spacing: 6) {
+                Text(tr("Often misheard as")).font(.small).foregroundStyle(.secondary).frame(height: 24).accessibilityHidden(true)
                 ForEach(keyword.heard, id: \.self) { chip($0) }
-                TextField(tr("Often misheard as"), text: $heard, prompt: Text(tr("Often misheard as")).foregroundStyle(.tertiary)).labelsHidden().textFieldStyle(.plain)
-                    .font(.detail).multilineTextAlignment(.leading).frame(width: 150, height: 24).onSubmit(add)
+                TextField(tr("Often misheard as"), text: $heard, prompt: Text(tr("Add…")).foregroundStyle(.tertiary)).labelsHidden().textFieldStyle(.plain)
+                    .font(.detail).multilineTextAlignment(.leading).frame(width: 90, height: 24).onSubmit(add)
             }
         }
-        .padding(.vertical, 2)
     }
 
     private func chip(_ form: String) -> some View {

@@ -46,8 +46,9 @@ struct SpokenLanguages: View {
             }.fixedSize()
         } label: {
             Text(tr("Languages in your meetings"))
-            Text(tr("Everything people speak there. Fewer languages mean fewer mistakes."))
+            Text(tr("Fewer languages mean fewer mistakes."))
         }
+        .help(tr("Everything people speak there."))
     }
 }
 
@@ -76,7 +77,7 @@ struct KeyField: View {
             // One view, because a form in columns would put two beside each other.
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                if let source, !saved { Link(tr("Get a key from \(source.name)"), destination: source.page).font(.caption).underline().foregroundStyle(.primary) }
+                if let source, !saved { Link(tr("Get a key from \(source.name)"), destination: source.page).font(.small).underline().foregroundStyle(.primary) }
             }
         }
         .onDisappear(perform: save)

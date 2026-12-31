@@ -8,16 +8,19 @@ struct AdvancedModels: View {
     var body: some View {
         Section {
             ForEach(model.models.offered) { m in
-                HStack(spacing: 11) {
-                    AIRow(model: model, id: m.id, name: m.name, detail: [model.models.trouble(m) ?? m.note, model.models.speedText(m, on: model.mac)].compactMap(\.self).joined(separator: "\n"))
-                    Spacer()
+                let trouble = model.models.trouble(m), speed = model.models.speedText(m, on: model.mac)
+                HStack(spacing: Space.m) {
+                    AIRow(model: model, id: m.id, name: m.name, detail: trouble ?? speed ?? m.note.components(separatedBy: ". ")[0],
+                          more: [m.note, speed].compactMap(\.self).joined(separator: "\n"))
+                    Spacer(minLength: Space.s)
                     if model.models.isReady(m.id) {
-                        Button(tr("Delete"), systemImage: "trash") { model.models.delete(m) }.labelStyle(.iconOnly).buttonStyle(.borderless).help(tr("Delete the model from this Mac"))
+                        Button(tr("Delete"), systemImage: "trash") { model.models.delete(m) }.labelStyle(.iconOnly).buttonStyle(.borderless).target()
+                            .help(tr("Delete the model from this Mac"))
                         if m.role == .transcribe { Toggle(m.name, isOn: own(engines(m.id))).labelsHidden() }
                     } else if m.role == .transcribe || ModelJob.all.contains(where: { model.models.wanted($0) == m }) {
                         ModelButton(store: model.models, model: m)
                     }
-                }.padding(.vertical, 2)
+                }
             }
         } header: { Text(tr("Speech to text on this Mac")) } footer: { Text(tr("Switched on: used for every meeting. With two or more you can compare them.")) }
         Section {
@@ -56,7 +59,7 @@ struct AdvancedModels: View {
                     }
                     Toggle(tr("Use automatically"), isOn: membership($model.settings.writers, p.id))
                     TextField(tr("Tokens per request"), value: $p.budget, format: .number)
-                    Text(tr("A transcript longer than the tokens per request is written in parts and merged.")).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("A transcript longer than the tokens per request is written in parts and merged.")).font(.small).foregroundStyle(.secondary)
                     WriterTest(model: model, provider: p).id(p)
                     Button(tr("Remove this AI"), role: .destructive) { remove(p.id) }
                 } label: {
@@ -136,20 +139,22 @@ private struct SpeechTest: View {
     }
 }
 
-/// An AI in a list, with what sets it apart below its name.
+/// An AI in a list, with what sets it apart below its name in one line, and the rest under the pointer.
 private struct AIRow: View {
     let model: AppModel
     let id: String, name: String, detail: String
+    var more: String?
 
     var body: some View {
         let wins = model.wins(id)
-        HStack(spacing: 11) {
-            AITile(id: id)
+        HStack(spacing: Space.s) {
+            AITile(id: id, size: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
-                Text((wins > 0 ? tr("Chosen by you \(wins) times. ") : "") + detail).font(.caption).foregroundStyle(.secondary)
+                Text((wins > 0 ? tr("Chosen by you \(wins) times. ") : "") + detail).font(.small).foregroundStyle(.secondary).lineLimit(1)
             }
         }
+        .help(more ?? detail)
     }
 }
 
@@ -164,12 +169,12 @@ struct ModelButton: View {
         case .downloading(let done):
             HStack(spacing: 8) {
                 ProgressView(value: done).progressViewStyle(.circular).controlSize(.small)
-                Text(done.formatted(.percent.precision(.fractionLength(0)))).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                Text(done.formatted(.percent.precision(.fractionLength(0)))).font(.detail).monospacedDigit().foregroundStyle(.secondary)
                 Button(tr("Cancel")) { store.cancel(model) }
             }
         case .failed(let why):
             HStack(spacing: 8) {
-                Text(why).font(.caption).foregroundStyle(Ink.warning).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                Text(why).font(.small).foregroundStyle(Ink.warning).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 Button(tr("Try again")) { store.download(model) }
             }
         case .ready: Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Ink.done).accessibilityLabel(tr("Downloaded"))

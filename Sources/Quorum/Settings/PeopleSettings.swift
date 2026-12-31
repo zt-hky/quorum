@@ -19,8 +19,9 @@ struct PeopleSettings: View {
             Section {
                 Toggle(isOn: $model.settings.recogniseVoices) {
                     Text(tr("Recognise people by their voice"))
-                    Text(tr("Named voices are saved on this Mac only and recognised in later meetings. Ask people before you remember theirs."))
+                    Text(tr("Voices stay on this Mac. Ask people before you remember theirs."))
                 }
+                .help(tr("Named voices are recognised in later meetings."))
             }
             let waiting = model.meetings.flatMap { meeting in meeting.suggested.sorted { $0.key < $1.key }.map { Question(meeting: meeting, speaker: $0.key, person: $0.value) } }
             if model.settings.recogniseVoices, !waiting.isEmpty {
@@ -109,7 +110,7 @@ struct PeopleSettings: View {
                 }
                 Button(tr("Forget…"), role: .destructive) { forgetting = person }
             } label: { Label(tr("More"), systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().target()
         }
         .padding(.vertical, 2)
     }
@@ -125,7 +126,7 @@ private struct VoiceButton: View {
 
     var body: some View {
         Button(label, systemImage: isPlaying ? "speaker.wave.2.fill" : "play.fill", action: play)
-            .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(isPlaying).help(label)
+            .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(isPlaying).target().help(label)
     }
 
     private func play() {

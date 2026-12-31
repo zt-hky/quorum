@@ -24,9 +24,11 @@ struct PrivacySection: View {
         Section {
             Toggle(isOn: $model.settings.nothingLeaves) {
                 Text(tr("Nothing leaves this Mac"))
-                Text(tr("Online AIs, sign-ins and every output that could reach another machine are refused, whatever is switched on elsewhere. Downloading models still works."))
+                Text(tr("Blocks online AI, sign-ins and sending. Model downloads still work."))
             }
-            if ways.isEmpty { Verdict(isGood: true, text: tr("Nothing of your meetings leaves this Mac.")) }
+            .help(tr("Online AIs, sign-ins and every output that could reach another machine are refused, whatever is switched on elsewhere. Downloading models still works."))
+            // With the switch on, its own name says so.
+            if ways.isEmpty, !model.settings.nothingLeaves { Verdict(isGood: true, text: tr("Nothing of your meetings leaves this Mac.")) }
             ForEach(ways, id: \.self) { way in
                 LabeledContent {
                     Text(way.isAuto ? tr("By itself") : tr("When you ask")).foregroundStyle(.secondary)
@@ -37,7 +39,7 @@ struct PrivacySection: View {
             }
             LedgerRows(model: model, isOpen: $showsLedger)
         } header: { Text(tr("What can leave this Mac")) } footer: {
-            Text(tr("AI apps you connect above read through their own service. What they read is not in the list."))
+            Text(tr("What a connected AI app reads is not listed."))
         }
     }
 
@@ -84,7 +86,7 @@ private struct LedgerRows: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(tr("What left this Mac"))
-                Text(entries.last.map { tr("Last on \($0.at.long)") } ?? tr("Nothing so far")).font(.caption).foregroundStyle(.secondary)
+                Text(entries.last.map { tr("Last on \($0.at.long)") } ?? tr("Nothing so far")).font(.small).foregroundStyle(.secondary)
             }
         }
     }

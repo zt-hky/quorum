@@ -13,7 +13,7 @@ struct SetupSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header.padding(.horizontal, 32).padding(.top, 28).padding(.bottom, 20)
+            header.padding(.horizontal, 32).padding(.top, 20).padding(.bottom, Space.l)
             ScrollView {
                 Group {
                     switch step {
@@ -22,32 +22,34 @@ struct SetupSheet: View {
                     case .calls: CallStep(model: model)
                     }
                 }
-                .padding(.horizontal, 32).padding(.bottom, 20).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 32).padding(.bottom, Space.l).frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
             Divider()
-            footer.padding(.horizontal, 24).padding(.vertical, 16)
+            footer.padding(.horizontal, Space.xl).padding(.vertical, Space.m)
         }
-        .frame(width: 600, height: 560)
+        .frame(width: 600, height: 470)
         .id(model.settings.appLanguage)
         .tint(Ink.fill)
         .interactiveDismissDisabled()
         .background(QuitsAnyway())
         .onDisappear(perform: check.close)
+        // Who chose an online AI before sees where it is set.
+        .onAppear { if !writesHere { online = true } }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: 6) {
                 ForEach(Step.allCases, id: \.self) { s in
                     Capsule().fill(s.rawValue <= step.rawValue ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(.quaternary)).frame(width: s == step ? 22 : 8, height: 6)
                 }
-                Text(tr("Step \(step.rawValue + 1) of \(Step.allCases.count)")).font(.subheadline).foregroundStyle(.secondary).padding(.leading, 6)
+                Text(tr("Step \(step.rawValue + 1) of \(Step.allCases.count)")).font(.small).foregroundStyle(.secondary).padding(.leading, 6)
                 Spacer()
                 if step == .sound { LanguagePicker(model: model).fixedSize().controlSize(.small).foregroundStyle(.secondary) }
             }
             .frame(height: 24)
-            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.top, 6)
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.top, Space.xs)
             Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -64,15 +66,15 @@ struct SetupSheet: View {
 
     private var text: String {
         switch step {
-        case .sound: tr("macOS asks twice: for the microphone and for the sound of this Mac. Apart from this check, Quorum listens only while you record.")
-        case .models: writesHere ? tr("Quorum needs its models once. After that it works without the internet, and nothing of your meetings leaves this Mac.")
-            : tr("Speech still becomes text on this Mac. Only the text goes to the service you choose, each time minutes are written.")
-        case .calls: tr("Quorum can notice a call and offer to record it. It hears nothing before you say so.")
+        case .sound: tr("macOS asks twice, for the microphone and for this Mac's sound: answer “Allow”.")
+        case .models: writesHere ? tr("Downloaded once. After that it works offline, and nothing leaves this Mac.")
+            : tr("Speech becomes text on this Mac; only the text goes to the service you choose.")
+        case .calls: tr("Quorum asks before it records a call, and hears nothing until then.")
         }
     }
 
     private var footer: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             if step == .sound {
                 Button(tr("Set up later"), action: close).keyboardShortcut(.cancelAction)
             } else {
@@ -85,7 +87,7 @@ struct SetupSheet: View {
                     Button(tr("Continue")) { go(1) }.main()
                 } else {
                     Button(tr("Skip")) { go(1) }
-                    if [.idle, .asking].contains(check.state) { Button(tr("Start the check"), action: check.start).main().disabled(model.isRecording || check.state == .asking) }
+                    soundAction
                 }
             case .models:
                 let setup = model.setup
@@ -99,6 +101,23 @@ struct SetupSheet: View {
             }
         }
         .controlSize(.large)
+    }
+
+    /// The one thing that gets the check further, always at the same place. There is none while the user is the one who has to speak.
+    @ViewBuilder private var soundAction: some View {
+        switch check.state {
+        case .idle, .asking: Button(tr("Start the check"), action: check.start).main().disabled(model.isRecording || check.state == .asking)
+        case .running:
+            if check.isMute {
+                Button(tr("Open Sound settings"), action: Permissions.openSoundInput).main()
+            } else if check.isDeaf {
+                Button(tr("Open System Settings"), action: Permissions.openSystemAudio).main()
+            } else if !check.others.isHeard {
+                Button(tr("Play the test sound"), systemImage: "play.fill", action: check.playSound).main().disabled(check.isPlaying)
+            }
+        case .refused: Button(tr("Open System Settings"), action: Permissions.openMicrophone).main()
+        case .done, .failed: Button(tr("Check again"), action: check.start).main()
+        }
     }
 
     /// Only this ends the first run. macOS may ask to quit and reopen Quorum for a permission, and then the set-up must still be there.
@@ -125,7 +144,7 @@ private struct QuitsAnyway: NSViewRepresentable {
 func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file).locale(L10n.locale)) }
 
 private extension View {
-    func main() -> some View { buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction) }
+    func main() -> some View { prominentButton().keyboardShortcut(.defaultAction) }
 }
 
 /// A group of rows on a quiet ground, like a section of Settings.
@@ -134,7 +153,7 @@ struct Panel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.primary.opacity(0.045), in: .rect(cornerRadius: 12))
+            .background(.primary.opacity(0.045), in: .rect(cornerRadius: Radius.chip))
     }
 }
 
@@ -155,13 +174,13 @@ private struct SoundStep: View {
     let check: SoundCheck
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Panel {
                 side(tr("You"), "mic.fill", Ink.mine, check.live.mic, isHeard: check.mine.isHeard, hint: tr("Say a few words"))
-                Divider().padding(.leading, 52)
+                Divider().padding(.leading, 52).padding(.trailing, 14)
                 side(tr("Others"), "speaker.wave.2.fill", Ink.theirs, check.live.system, isHeard: check.others.isHeard, hint: check.isDeaf ? tr("Not heard") : "")
             }
-            notes.font(.callout)
+            notes.font(.detail)
         }
         .onChange(of: check.isPassed) {
             if check.isPassed { AccessibilityNotification.Announcement(tr("Both sides are heard")).post() }
@@ -172,68 +191,49 @@ private struct SoundStep: View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(color).frame(width: 24).accessibilityHidden(true)
             Text(name).fontWeight(.semibold).frame(width: 84, alignment: .leading)
-            Meter(levels: levels, color: color).frame(height: 44)
+            Meter(levels: levels, color: color).frame(height: 36)
             Group {
                 if isHeard { Verdict(isGood: true, text: tr("Heard")) } else if check.state == .running { Text(hint).foregroundStyle(.secondary) } else { Text(verbatim: "") }
             }
-            .font(.callout).frame(width: 128, alignment: .trailing).multilineTextAlignment(.trailing)
+            .font(.detail).frame(width: 128, alignment: .trailing).multilineTextAlignment(.trailing)
         }
-        .padding(.horizontal, 14).padding(.vertical, 14)
+        .padding(.horizontal, 14).padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var notes: some View {
         switch check.state {
         case .idle:
-            if model.isRecording { Text(tr("A recording is running. Stop it before you check the sound.")).foregroundStyle(.secondary) } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array([tr("Answer “Allow” when macOS asks."), tr("Say a few words."), tr("Play the test sound, which stands for the others.")].enumerated()), id: \.offset) { i, line in
-                        Label { Text(line) } icon: { Image(systemName: "\(i + 1).circle").foregroundStyle(.secondary) }
-                    }
-                }.padding(.leading, 14).padding(.top, 4)
-            }
-        case .asking: Text(tr("Answer the question of macOS with “Allow”.")).foregroundStyle(.secondary)
+            if model.isRecording { Text(tr("A recording is running. Stop it before you check the sound.")).foregroundStyle(.secondary) }
+        case .asking: EmptyView()
         case .running:
-            HStack(spacing: 12) {
-                Button(tr("Play the test sound"), systemImage: "play.fill", action: check.playSound).disabled(check.isPlaying || check.others.isHeard)
-                if check.isPlaying { ProgressView().controlSize(.small) }
-                Spacer()
-                if check.isPassed { Button(tr("Stop and listen to it"), action: check.finish) }
-            }
+            // What is wrong, and what to do about it; the button that does it is at the bottom.
             if check.isMute {
-                VStack(alignment: .leading, spacing: 8) {
-                    Verdict(isGood: false, text: tr("Your microphone is silent"))
-                    Text(tr("Is it switched off, or is another one meant? Choose the input under Sound.")).foregroundStyle(.secondary)
-                    Button(tr("Open Sound settings"), action: Permissions.openSoundInput)
-                }
+                problem(tr("Your microphone is silent"), tr("Is it switched off, or is another one meant? Choose the input under Sound."))
             }
             if check.isDeaf {
-                VStack(alignment: .leading, spacing: 8) {
-                    Verdict(isGood: false, text: tr("The sound of this Mac does not arrive"))
-                    Text(tr("Turn Quorum on under System Audio Recording, then play the test sound again.")).foregroundStyle(.secondary)
-                    Button(tr("Open System Settings"), action: Permissions.openSystemAudio)
-                }
+                problem(tr("The sound of this Mac does not arrive"), tr("Turn Quorum on under System Audio Recording, then play again."))
+                Button(tr("Play the test sound"), systemImage: "play.fill", action: check.playSound).disabled(check.isPlaying)
             }
+            if check.isPassed { Button(tr("Stop and listen to it"), action: check.finish) }
         case .done:
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 Button(check.player.isPlaying ? tr("Pause") : tr("Listen to the recording"), systemImage: check.player.isPlaying ? "pause.fill" : "play.fill") { check.player.toggle() }
-                Button(tr("Check again"), action: check.start)
+                // Where the check did not pass, the button at the bottom does this.
+                if check.isPassed { Button(tr("Check again"), action: check.start) }
             }
             Text(tr("This recording is deleted when you close the window.")).foregroundStyle(.secondary)
         case .refused:
-            VStack(alignment: .leading, spacing: 8) {
-                Verdict(isGood: false, text: tr("Quorum has no access to the microphone"))
-                Text(tr("Turn Quorum on under Microphone, then check again.")).foregroundStyle(.secondary)
-                HStack {
-                    Button(tr("Open System Settings"), action: Permissions.openMicrophone)
-                    Button(tr("Check again"), action: check.start)
-                }
-            }
-        case .failed(let why):
-            VStack(alignment: .leading, spacing: 8) {
-                Verdict(isGood: false, text: why)
-                Button(tr("Check again"), action: check.start)
-            }
+            problem(tr("Quorum has no access to the microphone"), tr("Turn Quorum on under Microphone, then check again."))
+            Button(tr("Check again"), action: check.start)
+        case .failed(let why): Verdict(isGood: false, text: why)
+        }
+    }
+
+    private func problem(_ what: String, _ way: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Verdict(isGood: false, text: what)
+            Text(way).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -262,15 +262,12 @@ private struct ModelStep: View {
     @Binding var online: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Panel {
-                ModelParts(setup: model.setup).padding(14)
+                ModelParts(setup: model.setup).padding(Space.m)
             }
             let writesHere = model.settings.writer?.isLocal != false
-            if writesHere {
-                QualityPicker(model: model)
-                Divider().padding(.vertical, 2)
-            }
+            if writesHere { QualityPicker(model: model) }
             DisclosureGroup(isExpanded: $online) {
                 VStack(alignment: .leading, spacing: 10) {
                     Form { OnlineWriter(model: model) }.formStyle(.columns)
@@ -279,7 +276,7 @@ private struct ModelStep: View {
                 .padding(.top, 10)
             } label: { Text(tr("I would rather use an online AI with my own key")) }
         }
-        .font(.callout)
+        .font(.detail)
         .onAppear { model.localAI.refresh() }
     }
 }
@@ -295,7 +292,7 @@ struct ModelParts: View {
                     icon(part.state).frame(width: 20)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(part.title).fontWeight(.medium)
-                        Text(verbatim: part.detail).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: part.detail).font(.small).foregroundStyle(.secondary)
                     }
                     Spacer()
                     if part.state == .loading {
@@ -304,7 +301,7 @@ struct ModelParts: View {
                     Text(part.state == .loading ? tr("\(size(part.done)) of \(size(part.bytes))") : size(part.bytes)).monospacedDigit().foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
-                if case .failed(let why) = part.state { Text(why).font(.caption).foregroundStyle(Ink.warning).textSelection(.enabled).padding(.leading, 32) }
+                if case .failed(let why) = part.state { Text(why).font(.small).foregroundStyle(Ink.warning).textSelection(.enabled).padding(.leading, 32) }
             }
             if let line { Text(line).foregroundStyle(.secondary) }
             if let free = setup.tooLittleSpace {
@@ -379,14 +376,15 @@ private struct CallStep: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Form {
                 CallSwitches(model: model)
                 ExtensionRows(model: model)
                 SpokenLanguages(model: model)
             }
             .formStyle(.grouped).scrollDisabled(true).scrollContentBackground(.hidden).padding(-20)
-            Text(tr("You can also start any time with \(model.settings.shortcut.label), also for a meeting in a room. Ask the others before you record them.")).font(.callout).foregroundStyle(.secondary)
+            Text(tr("\(model.settings.shortcut.label) starts a recording at any time. Ask the others before you record them.")).font(.detail).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
