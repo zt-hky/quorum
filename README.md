@@ -74,6 +74,11 @@ curl -fsSL https://quorum.agentbox.io.vn/install.sh | bash
 
 ### Afterwards
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
+  <img src="docs/images/home.png" alt="The home page: a button to record, the tasks still open and the last meetings" width="900">
+</picture>
+
 - **Shows what is still open.** The home page lists the unfinished tasks of your last meetings, to tick off there.
 - **Adds to a recording.** Continue an old one, add an audio file to it, or merge several into one. [Adding and merging](docs/recording.md#adding-and-merging)
 - **Sends them on** to Notion, Apple Notes, Reminders, a Markdown folder (Obsidian), your own API request or a shell command; or as a formatted copy, a file or an email draft. [Sharing](docs/sharing.md)

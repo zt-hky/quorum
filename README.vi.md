@@ -74,6 +74,11 @@ curl -fsSL https://quorum.agentbox.io.vn/install.sh | bash
 
 ### Sau cuộc họp
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-vi-dark.png">
+  <img src="docs/images/home-vi.png" alt="Trang chủ: nút ghi, các việc chưa xong và những cuộc họp gần đây" width="900">
+</picture>
+
 - **Nhắc việc còn lại.** Trang chủ liệt kê các việc chưa xong của những cuộc họp gần đây để bạn đánh dấu ngay tại đó.
 - **Bổ sung cho bản ghi cũ.** Ghi tiếp, thêm tệp âm thanh hoặc gộp nhiều bản ghi thành một.
 - **Gửi đi** đến Notion, Ghi chú của Apple, Lời nhắc của Apple, thư mục Markdown (Obsidian), yêu cầu API tùy chỉnh hoặc lệnh shell; hoặc sao chép giữ nguyên định dạng, xuất tệp, soạn email nháp.
