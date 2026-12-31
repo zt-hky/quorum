@@ -3,7 +3,7 @@ import QuorumCore
 import SwiftUI
 
 /// The depth of a meeting, closed until asked for (⌥⌘I): its people, the keywords said, every version with the way to run
-/// again and to compare, and its files.
+/// again and to compare, and its files. A part with nothing in it is not there.
 struct MeetingInspector: View {
     let model: AppModel
     let meeting: Meeting
@@ -15,6 +15,7 @@ struct MeetingInspector: View {
     @State private var mentions: [Mention] = []
     @State private var playing: (text: String, index: Int)?
     @State private var newWord = ""
+    @FocusState private var adding: Bool
 
     private struct Mention: Equatable { var text: String, times: [Double] }
 
@@ -23,10 +24,12 @@ struct MeetingInspector: View {
             VStack(alignment: .leading, spacing: Space.xl) {
                 if let cast {
                     section(tr("People")) { people(cast) }
-                    section(tr("Keywords")) { words(cast.transcript) }
+                    section(tr("Keywords")) { words }
                 }
-                section(tr("Versions")) { versions }
-                section(tr("Files")) { files }
+                if !docs.transcripts.isEmpty { section(tr("Transcript")) { transcripts } }
+                if !docs.runs.isEmpty { section(tr("Minutes")) { minutes } }
+                actions
+                files
             }
             .padding(Space.l).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -43,36 +46,36 @@ struct MeetingInspector: View {
 
     private func section(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(title).font(.strong).accessibilityAddTraits(.isHeader)
+            Text(title).font(.small.weight(.semibold)).foregroundStyle(Ink.quiet).accessibilityAddTraits(.isHeader)
             content()
         }
     }
 
     // MARK: People
 
-    @ViewBuilder private func people(_ cast: Cast) -> some View {
-        let open = cast.open
-        ForEach(cast.transcript.shares, id: \.speaker) { share in
-            HStack(spacing: 6) {
-                Avatar(name: cast.meeting.name(of: share.speaker), color: Ink.of(share.speaker), size: 20)
-                SpeakerName(cast: cast, speaker: share.speaker)
-                Spacer(minLength: Space.xs)
-                HearButton(cast: cast, speaker: share.speaker)
-                // How much each one talked is a fact about the recording, kept small on purpose.
-                Text(share.part.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale))).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet)
-                    .frame(minWidth: 30, alignment: .trailing).accessibilityLabel(tr("\(Int((share.part * 100).rounded()))% of the talking"))
+    private func people(_ cast: Cast) -> some View {
+        let open = Set(cast.open)
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(cast.transcript.shares, id: \.speaker) { share in
+                HStack(spacing: Space.s) {
+                    Avatar(name: cast.meeting.name(of: share.speaker), color: Ink.of(share.speaker), size: 20)
+                    SpeakerName(cast: cast, speaker: share.speaker)
+                    Spacer(minLength: Space.xs)
+                    HearButton(cast: cast, speaker: share.speaker)
+                    // How much each one talked is a fact about the recording, kept small on purpose.
+                    Text(share.part.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale))).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet)
+                        .frame(width: 32, alignment: .trailing).accessibilityLabel(tr("\(Int((share.part * 100).rounded()))% of the talking"))
+                }
+                .frame(minHeight: 26)
+                if open.contains(share.speaker) { WhoIsThis(cast: cast, speaker: share.speaker).padding(.leading, 20 + Space.s).padding(.bottom, Space.s) }
             }
         }
-        ForEach(open, id: \.self) { WhoIsThis(cast: cast, speaker: $0) }
     }
 
     // MARK: Words
 
-    @ViewBuilder private func words(_ transcript: Transcript) -> some View {
-        if mentions.isEmpty {
-            Text(model.settings.keywords.isEmpty ? tr("Names and terms you add are written right, and listed here when somebody says them.")
-                : tr("None of your keywords was said.")).foregroundStyle(Ink.quiet).fixedSize(horizontal: false, vertical: true)
-        } else {
+    @ViewBuilder private var words: some View {
+        if !mentions.isEmpty {
             Flow(spacing: 6) {
                 ForEach(mentions, id: \.text) { word in
                     Button {
@@ -93,7 +96,12 @@ struct MeetingInspector: View {
         }
         SuggestedWords(model: model, meeting: meeting.id)
         TextField(tr("Add a keyword"), text: $newWord)
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.plain)
+            .focused($adding)
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(.primary.opacity(0.055), in: .capsule)
+            .contentShape(.capsule).onTapGesture { adding = true }
+            .help(tr("Names and terms you add are written right, and listed here when somebody says them."))
             .onSubmit {
                 model.add(keyword: newWord)
                 newWord = ""
@@ -102,58 +110,82 @@ struct MeetingInspector: View {
 
     // MARK: Versions
 
-    @ViewBuilder private var versions: some View {
-        ForEach(docs.transcripts) { t in
-            version(t.id, t.title, tr("Transcript"), onMac: LocalModel.all.contains { $0.id == VersionID.maker(of: t.id) }, at: t.createdAt, edited: t.isEdited,
-                    inUse: t.id == (meeting.transcriptID ?? docs.transcripts.first?.id)) {
-                model.pick(transcript: t.id, in: meeting.id)
-            }
-        }
-        ForEach(docs.runs) { run in
-            version(run.id, run.title, tr("Minutes"), onMac: model.settings.providers.first { $0.id == run.providerID }?.isLocal ?? true, at: run.createdAt, edited: run.isEdited,
-                    inUse: run.id == (meeting.minutesID ?? docs.runs.first?.id)) {
-                model.update(meeting.id) {
-                    $0.minutesID = run.id
-                    $0.minutesPicked = true
+    private var transcripts: some View {
+        VStack(spacing: 2) {
+            ForEach(docs.transcripts) { t in
+                version(t.title, onMac: LocalModel.all.contains { $0.id == VersionID.maker(of: t.id) }, edited: t.isEdited,
+                        inUse: t.id == (meeting.transcriptID ?? docs.transcripts.first?.id)) {
+                    model.pick(transcript: t.id, in: meeting.id)
                 }
             }
         }
-        if docs.transcripts.isEmpty, docs.runs.isEmpty { Text(tr("Nothing written yet.")).foregroundStyle(Ink.quiet) }
-        HStack(spacing: Space.s) {
-            Button(tr("Run again…"), action: runAgain).disabled(model.jobs[meeting.id] != nil || model.recordingID == meeting.id)
-                .help(tr("Choose AIs to transcribe and write minutes"))
-            Button(tr("Compare versions"), action: compare).disabled(docs.transcripts.count < 2 && docs.runs.count < 2)
-                .help(tr("Side by side, without the names of the AIs until you choose"))
-        }
-        .padding(.top, Space.xs)
     }
 
-    private func version(_ id: String, _ name: String, _ kind: String, onMac: Bool, at date: Date, edited: Bool, inUse: Bool, use: @escaping () -> Void) -> some View {
-        Button(action: use) {
-            HStack(spacing: Space.s) {
-                AITile(id: VersionID.maker(of: id), size: 24)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name).fontWeight(.medium).lineLimit(1)
-                    Text([kind, onMac ? tr("on this Mac") : tr("online"), edited ? tr("edited by you") : nil].compactMap(\.self).joined(separator: ", "))
-                        .font(.small).foregroundStyle(Ink.quiet).lineLimit(1)
+    private var minutes: some View {
+        VStack(spacing: 2) {
+            ForEach(docs.runs) { run in
+                version(run.title, onMac: model.settings.providers.first { $0.id == run.providerID }?.isLocal ?? true, edited: run.isEdited,
+                        inUse: run.id == (meeting.minutesID ?? docs.runs.first?.id)) {
+                    model.update(meeting.id) {
+                        $0.minutesID = run.id
+                        $0.minutesPicked = true
+                    }
                 }
-                Spacer(minLength: 0)
-                if inUse { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.primary).accessibilityLabel(tr("In use")) }
             }
-            .frame(minHeight: 30).contentShape(.rect)
+        }
+    }
+
+    /// One line: where it ran as a symbol, which leaves the width to the name.
+    private func version(_ name: String, onMac: Bool, edited: Bool, inUse: Bool, use: @escaping () -> Void) -> some View {
+        let about = [onMac ? tr("on this Mac") : tr("online"), edited ? tr("edited by you") : nil].compactMap(\.self).joined(separator: ", ")
+        return Button(action: use) {
+            HStack(spacing: Space.s) {
+                Image(systemName: onMac ? "laptopcomputer" : "cloud").font(.small).foregroundStyle(Ink.quiet).frame(width: 20)
+                Text(name).lineLimit(1).truncationMode(.middle)
+                if edited { Image(systemName: "pencil").font(.small).foregroundStyle(Ink.quiet) }
+                Spacer(minLength: 0)
+                Image(systemName: "checkmark").fontWeight(.semibold).opacity(inUse ? 1 : 0).frame(width: 16, alignment: .trailing)
+            }
+            .frame(minHeight: 26).contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help(inUse ? tr("This version is in use") : tr("Use this version"))
+        .help("\(name), \(about). \(inUse ? tr("This version is in use") : tr("Use this version"))")
+        .accessibilityLabel("\(name), \(about)")
+        .accessibilityAddTraits(inUse ? .isSelected : [])
         .accessibilityHint(inUse ? "" : tr("Use this version"))
+    }
+
+    @ViewBuilder private var actions: some View {
+        let ran = !docs.transcripts.isEmpty || !docs.runs.isEmpty
+        let canRun = docs.loaded && model.jobs[meeting.id] == nil && model.recordingID != meeting.id
+        let canCompare = docs.transcripts.count > 1 || docs.runs.count > 1
+        if canRun || canCompare {
+            Flow(spacing: 6) {
+                if canRun {
+                    Button(action: runAgain) { Text(ran ? tr("Run again…") : tr("Transcribe…")).chip() }
+                        .help(tr("Choose AIs to transcribe and write minutes"))
+                }
+                if canCompare {
+                    Button(action: compare) { Text(tr("Compare versions")).chip() }
+                        .help(tr("Side by side, without the names of the AIs until you choose"))
+                }
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     // MARK: Files
 
     @ViewBuilder private var files: some View {
-        HStack {
-            Text(docs.bytes.map { tr("Audio and text, \(size($0))") } ?? tr("Audio and text"))
-            Spacer(minLength: 0)
+        if let bytes = docs.bytes, bytes > 0 {
+            HStack(spacing: Space.s) {
+                Text(tr("Audio and text, \(size(bytes))")).foregroundStyle(Ink.quiet).lineLimit(1)
+                Spacer(minLength: 0)
+                Button { NSWorkspace.shared.activateFileViewerSelecting([model.library.folder(meeting.id)]) } label: {
+                    Image(systemName: "folder").foregroundStyle(Ink.quiet).target()
+                }
+                .buttonStyle(.plain).help(tr("Show in Finder")).accessibilityLabel(tr("Show in Finder"))
+            }
         }
-        Button(tr("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([model.library.folder(meeting.id)]) }
     }
 }

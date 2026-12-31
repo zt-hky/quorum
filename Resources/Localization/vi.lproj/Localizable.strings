@@ -58,7 +58,6 @@
 "About %@ min for an hour of speech, estimated for this Mac" = "Khoảng %@ phút cho một giờ nói, ước tính cho máy này";
 "about %@ min left" = "còn khoảng %@ phút";
 "Accept %@" = "Thêm %@";
-"Accept a word, and the AI will listen for it from the next meeting on. A dismissed one does not come back." = "Thêm từ nào thì từ cuộc họp sau AI sẽ chú ý nghe từ đó. Từ đã bỏ qua sẽ không hiện lại.";
 "Accept all" = "Thêm tất cả";
 "Accurate, also when languages are mixed. The right one for most Macs." = "Chính xác, cả khi nói lẫn nhiều thứ tiếng. Hợp với hầu hết các máy.";
 "Add" = "Thêm";
@@ -113,7 +112,6 @@
 "As a form with the fields payload and file, an M4A of both sides. An hour is about 14 MB." = "Gửi dạng form với hai trường payload và file. File là M4A gồm tiếng của cả hai phía, khoảng 14 MB mỗi giờ.";
 "Ask" = "Hỏi trước";
 "Audio" = "Âm thanh";
-"Audio and text" = "Âm thanh và văn bản";
 "Audio and text, %@" = "Âm thanh và văn bản, %@";
 "Automatic" = "Tự động";
 "Back" = "Quay lại";
@@ -144,7 +142,6 @@
 "Choose a Notion page or database in Settings → Share." = "Chọn một trang hoặc database Notion trong Cài đặt → Chia sẻ.";
 "Choose AIs to transcribe and write minutes" = "Chọn AI để chép lời và viết biên bản";
 "Choose at least two recordings to join." = "Hãy chọn ít nhất hai bản ghi để gộp.";
-"Choose to see which AI" = "Chọn để xem tên AI";
 "Choose two or more to compare them." = "Chọn hai AI trở lên để so sánh.";
 "Choose…" = "Chọn…";
 "chosen by the AI" = "AI tự chọn";
@@ -230,7 +227,6 @@
 "Extension connected" = "Tiện ích đã kết nối";
 "Fast" = "Nhanh";
 "Fast and small, but it gets more words wrong." = "Nhanh và nhỏ gọn nhưng sai nhiều từ hơn.";
-"Files" = "Tệp";
 "Find in the minutes…" = "Tìm trong biên bản…";
 "Find in the transcript" = "Tìm trong bản chép lời";
 "Find in the transcript…" = "Tìm trong bản chép lời…";
@@ -409,7 +405,6 @@
 "No words were recognised." = "Không nhận ra lời nào.";
 "Nobody" = "Không ai";
 "nobody speaking" = "chưa ai nói";
-"None of your keywords was said." = "Không ai nhắc tới từ khóa nào của bạn.";
 "Not done" = "Chưa xong";
 "Not downloaded yet" = "Chưa tải";
 "Not found" = "Không tìm thấy";
@@ -435,7 +430,6 @@
 "Nothing of your meetings leaves this Mac." = "Không có gì trong các cuộc họp rời khỏi máy này.";
 "Nothing so far" = "Chưa có gì";
 "Nothing to do from your last meetings." = "Không còn việc nào từ các cuộc họp gần đây.";
-"Nothing written yet." = "Chưa có bản chép lời hay biên bản nào.";
 "Notion cannot see this page. Open it, go to ••• → Connections and add your connection." = "Notion không thấy trang này. Mở trang, vào ••• → Connections và thêm kết nối của bạn.";
 "Notion database" = "Database Notion";
 "Notion no longer offers the tool “%@”. Update Quorum or use a token." = "Notion không còn công cụ “%@”. Hãy cập nhật Quorum hoặc dùng token.";
@@ -804,6 +798,7 @@
 "Too little clear speech here, or more than one person in it, to know this voice again." = "Ở đây có quá ít tiếng nói rõ, hoặc lẫn giọng nhiều người, nên lần sau chưa nhận ra được giọng này.";
 "Topics" = "Chủ đề";
 "Transcribe" = "Chép lời";
+"Transcribe…" = "Chép lời…";
 "Transcribed" = "Đã chép lời";
 "Transcript" = "Bản chép lời";
 "Transcript by %@" = "Bản chép lời do %@ chép";
@@ -828,7 +823,6 @@
 "Uses the transcript in use when none is chosen above." = "Nếu không chọn AI chép lời nào ở trên, Quorum dùng bản chép lời hiện tại.";
 "Value" = "Giá trị";
 "Version %@" = "Bản %@";
-"Versions" = "Các bản";
 "Voices" = "Giọng nói";
 "Waiting" = "Đang chờ";
 "Waiting to be named" = "Chờ xác nhận tên";

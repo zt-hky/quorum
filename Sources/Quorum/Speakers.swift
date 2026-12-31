@@ -80,7 +80,7 @@ struct SpeakerName: View {
         let isGuess = cast.meeting.recognised.contains(speaker)
         Button { renaming = true } label: {
             HStack(spacing: 4) {
-                Text(cast.meeting.name(of: speaker)).font(.strong).lineLimit(1)
+                Text(cast.meeting.name(of: speaker)).font(.detail.weight(.semibold)).lineLimit(1)
                 if isGuess { Image(systemName: "person.wave.2.fill").font(.small).accessibilityLabel(tr("Recognised by voice")) }
             }
             .foregroundStyle(Ink.of(speaker)).frame(minHeight: 24).contentShape(.rect)
@@ -104,12 +104,11 @@ struct SpeakerCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
+            if cast.meeting.suggested[speaker] != nil { SuggestedPerson(cast: cast, speaker: speaker, answered: { if $0 { close() } }) }
             HStack(spacing: Space.s) {
                 HearButton(cast: cast, speaker: speaker)
-                Text(tr("Hear five seconds of this voice")).font(.detail).foregroundStyle(Ink.quiet)
+                TextField(tr("Speaker's name"), text: $name).textFieldStyle(.roundedBorder).onSubmit(save)
             }
-            if cast.meeting.suggested[speaker] != nil { SuggestedPerson(cast: cast, speaker: speaker, answered: { if $0 { close() } }) }
-            TextField(tr("Speaker's name"), text: $name).textFieldStyle(.roundedBorder).onSubmit(save)
             let offered = cast.suggestions(for: speaker, matching: name == cast.meeting.speakerNames[speaker] ? "" : name).prefix(6)
             if !offered.isEmpty {
                 Flow(spacing: 6) {
@@ -119,14 +118,17 @@ struct SpeakerCard: View {
                 }
             }
             if model.settings.recogniseVoices {
-                Toggle(tr("Remember this voice"), isOn: $remember).disabled(canRemember != true)
-                Group {
-                    switch canRemember {
-                    case nil: Label(tr("Listening to the voice…"), systemImage: "waveform")
-                    case true?: Text(tr("Quorum names this person by itself in other meetings."))
-                    case false?: Text(tr("Too little clear speech here, or more than one person in it, to know this voice again."))
-                    }
-                }.font(.small).foregroundStyle(Ink.quiet).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Toggle(tr("Remember this voice"), isOn: $remember).disabled(canRemember != true)
+                        .help(tr("Quorum names this person by itself in other meetings."))
+                    Group {
+                        switch canRemember {
+                        case nil: Label(tr("Listening to the voice…"), systemImage: "waveform")
+                        case true?: EmptyView()
+                        case false?: Text(tr("Too little clear speech here, or more than one person in it, to know this voice again."))
+                        }
+                    }.font(.small).foregroundStyle(Ink.quiet).fixedSize(horizontal: false, vertical: true)
+                }
             }
             HStack {
                 let others = cast.transcript.speakers.filter { $0 != speaker }
@@ -142,10 +144,10 @@ struct SpeakerCard: View {
                     .fixedSize().help(tr("Two voices that are one person become one speaker."))
                 }
                 Spacer()
-                Button(tr("Save"), action: save).keyboardShortcut(.defaultAction)
+                Button(tr("Save"), action: save).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(Space.l).frame(width: 300)
+        .font(.detail).padding(Space.l).frame(width: 300)
         .onAppear { name = cast.meeting.speakerNames[speaker] ?? "" }
         .task {
             guard model.settings.recogniseVoices else { return canRemember = false }
@@ -168,9 +170,9 @@ private struct SuggestedPerson: View {
     var body: some View {
         if let person = cast.meeting.suggested[speaker] {
             VStack(alignment: .leading, spacing: 6) {
-                Text(tr("Is this \(person.name)?")).font(.detail.weight(.medium))
+                Text(tr("Is this \(person.name)?")).fontWeight(.medium)
                 HStack(spacing: 6) {
-                    Button { answer(true) } label: { Label(tr("Yes"), systemImage: "checkmark").chip(selected: true) }
+                    Button { answer(true) } label: { Text(tr("Yes")).chip() }
                     Button { answer(false) } label: { Text(tr("No")).chip() }
                 }
                 .buttonStyle(.plain)
@@ -184,7 +186,7 @@ private struct SuggestedPerson: View {
     }
 }
 
-/// A voice that waits for the user's word: with a guess to confirm, or with names to choose from.
+/// Under a voice that waits for the user's word: a guess to confirm, or names to choose from.
 struct WhoIsThis: View {
     let cast: Cast
     let speaker: String
@@ -192,24 +194,18 @@ struct WhoIsThis: View {
 
     var body: some View {
         let meeting = cast.meeting
-        HStack(alignment: .top, spacing: 6) {
-            HearButton(cast: cast, speaker: speaker)
+        if meeting.suggested[speaker] != nil { SuggestedPerson(cast: cast, speaker: speaker) } else {
             VStack(alignment: .leading, spacing: 6) {
-                if meeting.suggested[speaker] != nil { SuggestedPerson(cast: cast, speaker: speaker).padding(.top, 4) } else {
-                    Text(tr("Who is this?")).font(.detail.weight(.medium)).padding(.top, 4)
-                    Flow(spacing: 6) {
-                        ForEach(cast.suggestions(for: speaker).prefix(4), id: \.self) { name in
-                            Button { cast.model.name(speaker, name, in: meeting.id, remember: false) } label: { Text(name).chip() }
-                        }
-                        Button { naming = true } label: { Text(tr("Somebody else…")).chip() }
-                            .popover(isPresented: $naming, arrowEdge: .bottom) { SpeakerCard(cast: cast, speaker: speaker) { naming = false } }
+                Text(tr("Who is this?")).foregroundStyle(Ink.quiet)
+                Flow(spacing: 6) {
+                    ForEach(cast.suggestions(for: speaker).prefix(4), id: \.self) { name in
+                        Button { cast.model.name(speaker, name, in: meeting.id, remember: false) } label: { Text(name).chip() }
                     }
-                    .buttonStyle(.plain)
+                    Button { naming = true } label: { Text(tr("Somebody else…")).chip() }
+                        .popover(isPresented: $naming, arrowEdge: .bottom) { SpeakerCard(cast: cast, speaker: speaker) { naming = false } }
                 }
+                .buttonStyle(.plain)
             }
-            Spacer(minLength: 0)
         }
-        .padding(Space.s)
-        .background(Ink.of(speaker).opacity(0.08), in: .rect(cornerRadius: Radius.chip))
     }
 }

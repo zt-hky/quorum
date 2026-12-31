@@ -110,11 +110,9 @@ struct SuggestedWords: View {
                 HStack {
                     Text(tr("Suggested")).fontWeight(.medium)
                     Spacer(minLength: Space.s)
-                    if words.count > 1 { Button(tr("Accept all")) { withMotion { model.accept(words) } }.controlSize(.small) }
+                    if words.count > 1 { Button(tr("Accept all")) { withMotion { model.accept(words) } }.buttonStyle(TextButton()) }
                 }
                 Flow(spacing: 6) { ForEach(words) { chip($0) } }
-                Text(tr("Accept a word, and the AI will listen for it from the next meeting on. A dismissed one does not come back."))
-                    .font(.small).foregroundStyle(Ink.quiet).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

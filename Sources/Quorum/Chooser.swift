@@ -62,42 +62,52 @@ struct StartBlock: View {
 }
 
 /// Which engines and writers to run now. Everything that leaves this Mac says so.
-struct AIChooser: View {
+struct ChooserSheet: View {
     let model: AppModel
     let meeting: Meeting
     let transcripts: [Transcript]
     let runs: [MinutesRun]
-    var onStart: () -> Void = {}
     @State private var engines: Set<String> = []
     @State private var writers: Set<String> = []
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let local = model.models.offered.filter { $0.role == .transcribe }
         let ready = model.settings.providers.filter(model.isReady(writer:))
-        VStack(alignment: .leading, spacing: Space.xl) {
-            Text(tr("Run again")).font(.section).accessibilityAddTraits(.isHeader)
-            group(tr("Transcribe"), tr("Choose two or more to compare them.")) {
-                ForEach(local) { m in
-                    card(m.id, m.name, $engines, leaves: false, ready: model.models.isReady(m.id), done: transcripts.first { $0.id == m.id }?.isEdited, local: m)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    if !transcripts.isEmpty || !runs.isEmpty { Text(tr("Run again")).font(.section).accessibilityAddTraits(.isHeader) }
+                    group(tr("Transcribe"), tr("Choose two or more to compare them.")) {
+                        ForEach(local) { m in
+                            card(m.id, m.name, $engines, leaves: false, ready: model.models.isReady(m.id), done: transcripts.first { $0.id == m.id }?.isEdited, local: m)
+                        }
+                        ForEach(model.settings.cloud.filter { model.isReady(engine: $0.id) }) { c in
+                            card(c.id, c.name, $engines, leaves: !c.isLocal, ready: true, done: transcripts.first { $0.id == c.id }?.isEdited)
+                        }
+                    }
+                    group(tr("Write minutes"), transcripts.isEmpty ? tr("Leave empty if you only need the transcript.") : tr("Uses the transcript in use when none is chosen above.")) {
+                        ForEach(ready) { p in
+                            card(p.id, p.writerName, $writers, leaves: !p.isLocal, ready: true, done: runs.first { $0.id == p.id }?.isEdited)
+                        }
+                        if ready.isEmpty { Button(tr("Set up the AI for minutes…"), action: openSettingsPage) }
+                    }
                 }
-                ForEach(model.settings.cloud.filter { model.isReady(engine: $0.id) }) { c in
-                    card(c.id, c.name, $engines, leaves: !c.isLocal, ready: true, done: transcripts.first { $0.id == c.id }?.isEdited)
-                }
+                .padding(Space.xl)
             }
-            group(tr("Write minutes"), transcripts.isEmpty ? tr("Leave empty if you only need the transcript.") : tr("Uses the transcript in use when none is chosen above.")) {
-                ForEach(ready) { p in
-                    card(p.id, p.writerName, $writers, leaves: !p.isLocal, ready: true, done: runs.first { $0.id == p.id }?.isEdited)
-                }
-            }
-            if ready.isEmpty { Button(tr("Set up the AI for minutes…"), action: openSettingsPage) }
-            HStack(spacing: Space.l) {
-                Button(action: start) { Text(tr("Run")).padding(.horizontal, Space.s) }
+            Divider()
+            HStack(spacing: Space.s) {
+                Button(tr("Add online AI…"), action: openSettingsPage).buttonStyle(TextButton()).help(tr("Gemini, OpenAI, Groq… need an API key"))
+                Spacer()
+                Button(tr("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Run"), action: start)
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                     .disabled(engines.isEmpty && (writers.isEmpty || transcripts.isEmpty))
-                Button(tr("Add online AI…"), action: openSettingsPage).buttonStyle(TextButton()).help(tr("Gemini, OpenAI, Groq… need an API key"))
             }
+            .font(.detail).padding(.horizontal, Space.xl).padding(.vertical, Space.m)
         }
+        .frame(width: 480, height: 460)
         .onAppear {
             let done = Set(transcripts.map(\.id))
             engines = Set(model.settings.engines.filter { model.isReady(engine: $0) && !done.contains($0) })
@@ -113,16 +123,14 @@ struct AIChooser: View {
     private func start() {
         let order = LocalModel.all.map(\.id) + model.settings.cloud.map(\.id)
         model.process(meeting.id, engines: order.filter(engines.contains), writers: Array(writers))
-        onStart()
+        dismiss()
     }
 
     private func group(_ title: String, _ text: String, @ViewBuilder _ cards: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.strong).accessibilityAddTraits(.isHeader)
-                Text(text).font(.detail).foregroundStyle(Ink.quiet)
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], spacing: 10, content: cards)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(title).font(.strong).accessibilityAddTraits(.isHeader)
+            Text(text).font(.small).foregroundStyle(Ink.quiet).padding(.bottom, Space.xs)
+            cards()
         }
     }
 
@@ -135,7 +143,7 @@ struct AIChooser: View {
                 withMotion { if on { set.wrappedValue.remove(id) } else { set.wrappedValue.insert(id) } }
             } label: {
                 face(id, name, on: on, leaves: leaves, done: done) {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.section).foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                 }
             }
             .buttonStyle(.plain)
@@ -148,10 +156,10 @@ struct AIChooser: View {
     }
 
     private func face(_ id: String, _ name: String, on: Bool, leaves: Bool, done: Bool?, @ViewBuilder trailing: () -> some View) -> some View {
-        HStack(spacing: 10) {
-            AITile(id: id)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.strong).lineLimit(1)
+        HStack(spacing: Space.s) {
+            AITile(id: id, size: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(.detail.weight(.semibold)).lineLimit(1)
                 Group {
                     if done == true { Text(tr("Runs again, your edited version is kept")).foregroundStyle(.secondary) }
                     else if done == false { Text(tr("Done before, runs again")).foregroundStyle(Ink.quiet) }
@@ -162,28 +170,8 @@ struct AIChooser: View {
             Spacer(minLength: 0)
             trailing()
         }
-        .padding(11)
-        .background(on ? Ink.chosen : .primary.opacity(0.035), in: .rect(cornerRadius: Radius.card))
-        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.primary.opacity(on ? 0.5 : 0.06), lineWidth: on ? 1.5 : 1))
-        .contentShape(.rect(cornerRadius: Radius.card))
-    }
-}
-
-struct ChooserSheet: View {
-    let model: AppModel
-    let meeting: Meeting
-    let transcripts: [Transcript]
-    let runs: [MinutesRun]
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        ScrollView {
-            AIChooser(model: model, meeting: meeting, transcripts: transcripts, runs: runs) { dismiss() }.padding(28)
-        }
-        .frame(width: 560, height: 600)
-        .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 16, height: 20) }
-                .buttonStyle(.bordered).buttonBorderShape(.circle).keyboardShortcut(.cancelAction).padding(Space.l).accessibilityLabel(tr("Close"))
-        }
+        .padding(.horizontal, Space.m).padding(.vertical, Space.s)
+        .background(on ? Ink.chosen : .primary.opacity(0.035), in: .rect(cornerRadius: Radius.chip))
+        .contentShape(.rect(cornerRadius: Radius.chip))
     }
 }
