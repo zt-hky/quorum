@@ -102,7 +102,8 @@ public struct LivePhrases: Sendable {
                 let third = values.count * 2 / 3, weakest = (third..<max(values.count - 8, third + 1)).min { values[$0] < values[$1] }!
                 let middle = heard - (values.count - weakest) * Self.frame + Self.frame / 2
                 done.append(cut(begin, middle))
-                (from, spoken) = (middle, heard - middle)
+                // The weakest moment may be a pause that has only begun, with nothing said after it.
+                (from, spoken) = lastSpeech > middle ? (middle, lastSpeech - middle) : (nil, 0)
                 values.removeFirst(weakest)
             }
         }

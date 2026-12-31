@@ -31,6 +31,21 @@ struct LivePhraseTests {
         #expect((phrases.current?.audio.count ?? 0) <= LivePhrases.longest)
     }
 
+    /// The app died here in a real meeting: twelve seconds were full just as a pause began.
+    @Test func aMonologueThatEndsAtItsLimit() {
+        for silence in stride(from: 0.1, to: 0.6, by: 0.02) {
+            var phrases = LivePhrases(), t = 0.0
+            var done = feed(&phrases, values(0.9, 12 - silence), at: &t)
+            // The detector grows surer that nobody speaks, so its weakest moment is late in the pause.
+            for n in 0..<40 {
+                done += feed(&phrases, [0.3 - Float(n) * 0.005], at: &t)
+                _ = phrases.current
+            }
+            // The end of the speech may still be a phrase of its own.
+            #expect((1...2).contains(done.count) && done[0].t0 < 0.1 && phrases.current == nil && done.allSatisfy { !$0.audio.isEmpty })
+        }
+    }
+
     @Test func holesKeepTheClock() {
         var phrases = LivePhrases(), t = 0.0
         _ = feed(&phrases, values(0.9, 2), at: &t)
