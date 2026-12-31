@@ -15,7 +15,10 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 - A home page with the open tasks and the last meetings, shown when the app opens and no meeting is chosen.
 - A new sign in the menu bar. Click it during a recording for the time, both sides, the live words and a note.
 - While recording, the page stays at the newest words and lights the phrase said last.
-- A new look: flat, smaller and without a colour of its own, with Liquid Glass on macOS 26 and later. Colour is for speakers, red for recording, and a moving light in several colours shows when an AI is at work.
+- A new look: flat, smaller and lighter, with Liquid Glass on macOS 26 and later. Teal is you and what you choose, the others have colours of their own, red is recording, and a moving light in several colours shows when an AI is at work.
+- Every page works in a small window: the inspector opens from its button there, and versions are compared below their speaker.
+- While recording, your notes have the page until somebody speaks. The time and the star of a note are tags; click one to hear that moment.
+- Settings and the first-run set-up say less and have one main button per step.
 - Going between minutes, transcript and notes keeps each page where you left it, and nothing else in the window moves.
 
 **Fixed**

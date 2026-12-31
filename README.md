@@ -76,7 +76,7 @@ curl -fsSL https://quorum.agentbox.io.vn/install.sh | bash
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-  <img src="docs/images/home.png" alt="The home page: a button to record, the tasks still open and the last meetings" width="900">
+  <img src="docs/images/home.png" alt="The home page: the tasks still open and the last meetings" width="900">
 </picture>
 
 - **Shows what is still open.** The home page lists the unfinished tasks of your last meetings, to tick off there.

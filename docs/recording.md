@@ -9,7 +9,6 @@
 | The glass card | Appears when an app or a browser tab starts a call (Meet, Teams, Zoom, Slack, FaceTime, Zalo…). Click **Record**. Left alone, the card goes away and the menu bar keeps the offer. |
 | ⌃⌥R, from any app | Starts a recording; while it records, press it twice to stop. The keys can be changed in Settings → General. |
 | Menu bar | Click the sign for "Record meeting", or "Record this call" when one is on, and for your last meetings. |
-| Home page | The **Record** button. |
 | The pill | Stop button, with a second click to confirm. |
 | Links | `quorum://record` and `quorum://stop` ask first ([sharing](sharing.md#links)). |
 
@@ -23,7 +22,7 @@ The menu bar always shows that a recording runs: its sign becomes a red capsule 
 
  The floating panel asks macOS to stay out of shared screens, although since macOS 15 ScreenCaptureKit ignores that.
 
-The meeting's window shows the words as they are said (when the live transcript is on) beside your notes, and in words whether both sides are heard. It stays at the newest words and lights the phrase said last; scroll up to read back, and "Latest" returns. ⌘↩ marks the moment with a star; the minutes give starred moments priority. "Copy a line asking for consent" puts a sentence for the chat of the call on the clipboard, in the language of the minutes.
+The meeting's window shows the words as they are said (when the live transcript is on) beside your notes; until somebody speaks, the notes have the page. It says so when one side stays silent. It stays at the newest words and lights the phrase said last; scroll up to read back, and "Latest" returns. ⌘↩ marks the moment with a star; the minutes give starred moments priority. "Copy a line asking for consent" puts a sentence for the chat of the call on the clipboard, in the language of the minutes.
 
 **Two tracks.** Your microphone and everybody else (system audio) are recorded separately, so the app always knows what you said.
 

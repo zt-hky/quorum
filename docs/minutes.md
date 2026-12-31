@@ -48,7 +48,7 @@ The minutes are a page to write in, as in Notion. Changes are saved as you type.
 - **Whole blocks**: Esc chooses the block you are in. ↑ and ↓ move to another, with ⇧ to choose more; Return goes back to writing; ⌫ deletes; ⌘D duplicates; ⌘C and ⌘X copy; ⌘⇧↑ and ⌘⇧↓ (or ⌃⌘) move. ⌘A takes the words of a block, and pressed again every block.
 - **Select words** for a bar: what the line is, bold, italic, underline, strikethrough, code, link and highlight.
 - **Links**: paste an address over words to link them. Rest the pointer on a link to open, copy, change or remove it.
-- **Tasks** have an owner and a day; the heading shows how many are done. The home page, shown when no meeting is chosen, lists the open ones of your last meetings.
+- **Tasks** have an owner and a day; the heading shows how many are done. The home page (⇧⌘H, or a click on the empty part of the list) lists the open ones of your last meetings.
 - **Times** play that moment of the recording.
 
 Everything comes along when you copy, export or send the minutes. When the talk compared things, the AI may add a table itself.

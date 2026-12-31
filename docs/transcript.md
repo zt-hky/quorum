@@ -21,6 +21,7 @@ The map at the right edge is the scroll bar: the whole meeting in the colours of
 - ⌘F finds as you type, also Vietnamese typed without tone marks; ⌘G and ⇧⌘G step through the matches.
 - Space plays and pauses; ⌥⌘← and ⌥⌘→ jump 5 seconds.
 - ⌘1, ⌘2 and ⌘3 switch between minutes, transcript and notes.
+- In the notes, a click on the time of a line plays the recording from there. A star marks a moment you found important.
 
 ## Editing
 

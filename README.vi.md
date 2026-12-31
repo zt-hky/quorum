@@ -76,7 +76,7 @@ curl -fsSL https://quorum.agentbox.io.vn/install.sh | bash
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-vi-dark.png">
-  <img src="docs/images/home-vi.png" alt="Trang chủ: nút ghi, các việc chưa xong và những cuộc họp gần đây" width="900">
+  <img src="docs/images/home-vi.png" alt="Trang chủ: các việc chưa xong và những cuộc họp gần đây" width="900">
 </picture>
 
 - **Nhắc việc còn lại.** Trang chủ liệt kê các việc chưa xong của những cuộc họp gần đây để bạn đánh dấu ngay tại đó.

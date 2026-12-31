@@ -246,7 +246,7 @@ struct TurnIntoMenu: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .padding(6).frame(width: 230)
+        .padding(6).frame(width: 256)
     }
 }
 

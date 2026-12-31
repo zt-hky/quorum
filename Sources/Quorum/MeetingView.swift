@@ -124,8 +124,8 @@ struct MeetingView: View {
             // circles until AppKit gives up and ends the app.
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
             .whitePage()
-            .inspector(isPresented: Binding(get: { !isNarrow && !isRecording && !isComparing && (inspecting || preview.inspector) },
-                                            set: { if !isNarrow, !isRecording, !isComparing { inspecting = $0 } })) {
+            .inspector(isPresented: Binding(get: { !isNarrow && !isRecording && !isComparing && isWritten && (inspecting || preview.inspector) },
+                                            set: { if !isNarrow, !isRecording, !isComparing, isWritten { inspecting = $0 } })) {
                 inspector.inspectorColumnWidth(min: 250, ideal: 250, max: 340)
             }
             .background(NarrowWindow(isNarrow: $isNarrow).accessibilityHidden(true))
@@ -296,7 +296,7 @@ struct MeetingView: View {
         } else if transcript != nil, job?.isThinking == true {
             ThinkingPage()
         } else {
-            Text(tr("No minutes yet")).font(.reading).foregroundStyle(Ink.quiet)
+            Text(tr("The minutes are written after the transcript.")).font(.reading).foregroundStyle(Ink.quiet)
         }
     }
 
@@ -334,7 +334,7 @@ struct MeetingView: View {
                 Button { inspectorShown.wrappedValue.toggle() } label: { Label(tr("Inspector"), systemImage: "sidebar.trailing") }
                     .accessibilityAddTraits(inspectorShown.wrappedValue ? [.isToggle, .isSelected] : .isToggle)
                     .help(tr("People, words, versions and files (⌥⌘I)"))
-                    .disabled(isComparing && !isNarrow)
+                    .disabled(!isWritten || isComparing && !isNarrow)
                     .popover(isPresented: Binding(get: { popped && isNarrow }, set: { popped = $0 }), arrowEdge: .bottom) {
                         inspector.frame(width: 280, height: 440)
                     }

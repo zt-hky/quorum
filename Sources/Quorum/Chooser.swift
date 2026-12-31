@@ -144,7 +144,7 @@ struct ChooserSheet: View {
                 withMotion { if on { set.wrappedValue.remove(id) } else { set.wrappedValue.insert(id) } }
             } label: {
                 face(id, name, on: on, leaves: leaves, done: done) {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.section).foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.section).foregroundStyle(on ? AnyShapeStyle(Ink.mine) : AnyShapeStyle(.tertiary))
                 }
             }
             .buttonStyle(.plain)

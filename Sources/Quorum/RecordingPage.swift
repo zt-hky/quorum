@@ -111,6 +111,8 @@ private struct LiveWave: View {
     var body: some View {
         Canvas { context, size in
             let bar = 3.5, step = 7.0, count = min(Int(size.width / step), live.mic.count), middle = size.height / 2
+            // A stump of it says nothing.
+            guard count >= 12 else { return }
             let left = size.width - Double(count) * step, levels = (mine: live.mic.suffix(count).map(Double.init), theirs: live.system.suffix(count).map(Double.init))
             // Looked up once, not for each bar.
             let still = context.resolve(.color(.primary.opacity(0.16))), colors = [Speaker.me, Speaker.remote(1)].map { context.resolve(.color(Ink.bars(of: $0))) }
