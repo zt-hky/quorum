@@ -2,7 +2,7 @@
 
 Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quorum/releases).
 
-## 0.4.0
+## 0.4.0 (2026-12-31)
 
 **New**
 
