@@ -191,6 +191,9 @@
                 model.settings.writers = [LLMProvider.local.id]
             }
             await page("new", blank)
+            await page("new-transcript", blank, .init(page: .transcript))
+            await page("new-notes", blank, .init(page: .notes))
+            await page("new-inspector", blank, .init(inspector: true))
             if ownSettings {
                 // Recorded beside a download that is not done, which is the one kind of waiting a Mac can be put in for a picture.
                 model.settings.autoProcess = .afterStop
@@ -229,8 +232,17 @@
                 model.settings.liveTranscript = true
                 await page("recording", live)
                 await page("recording-narrow", live, width: 900)
+                // Before anybody spoke, while the engine loads, held back, and without the live transcript.
                 model.liveTranscript.lines = []
+                await page("recording-no-words", live)
+                model.liveTranscript.state = .loading
+                await page("recording-loading", live)
+                model.liveTranscript.state = .paused(tr("Paused until the Mac has cooled down"))
+                await page("recording-paused", live)
                 model.liveTranscript.state = .off
+                model.settings.liveTranscript = false
+                await page("recording-no-live", live)
+                model.settings.liveTranscript = true
                 model.pretend(recording: nil)
 
                 // Working: the transcript is there to read while the minutes are written; and the very start.
@@ -246,15 +258,24 @@
                 model.selection = half.id
                 model.pretend(recording: nil, job: .init(stage: tr("\("Qwen3.5 9B") is writing the minutes"), fraction: nil, isThinking: true))
                 await page("working", half)
+                await page("working-transcript", half, .init(page: .transcript))
+                await page("working-notes", half, .init(page: .notes))
                 model.pretend(recording: nil, job: nil)
                 // The same meeting after the writer failed: long Vietnamese name, a failure and its button.
                 half.problems = ["Ollama: " + tr("No connection to \("127.0.0.1"): \("Could not connect to the server.")")]
                 await page("failed-minutes", half)
+                var unwritten = half
+                unwritten.problems = []
+                await page("no-minutes", unwritten)
+                await page("no-minutes-notes", unwritten, .init(page: .notes))
+                await page("no-minutes-inspector", unwritten, .init(inspector: true))
                 await page("long-title", half, .init(page: .transcript, inspector: true), width: 1000)
                 model.selection = blank.id
                 if model.meeting(blank.id) == nil { model.add(blank) }
                 model.pretend(recording: nil, job: .init(stage: tr("\("Cohere Transcribe 2") is transcribing"), fraction: 0.63, isThinking: true))
                 await page("working-start", blank)
+                await page("working-start-transcript", blank, .init(page: .transcript))
+                await page("working-start-notes", blank, .init(page: .notes))
                 model.pretend(recording: nil, job: nil)
 
                 // Two sets of minutes to compare, and a meeting that went somewhere.
