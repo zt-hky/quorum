@@ -110,7 +110,7 @@
             .init(id: 1, speaker: "s1", t0: 711, text: "Hai nơi là do máy in cũ, nơi còn lại thì thanh toán bị timeout.", settled: 200),
             .init(id: 2, speaker: Speaker.me, t0: 722, text: "Em xử lý phần máy in xong trong chiều nay, còn timeout em cần thêm log.", settled: 200),
             .init(id: 3, speaker: "s1", t0: 734, text: "OK, deadline là thứ Sáu nhé. If the budget is approved we can open the next ten stores next month.", settled: 200),
-            .init(id: 4, speaker: Speaker.me, t0: 748, text: "Vâng, vậy em sẽ gửi lại estimate cho chị Lan trước", settled: 27, fresh: 0),
+            .init(id: 4, speaker: Speaker.me, t0: 748, text: "Vâng, vậy em sẽ gửi lại estimate cho chị Lan trước", settled: 33, fresh: 0),
         ]
     }
 

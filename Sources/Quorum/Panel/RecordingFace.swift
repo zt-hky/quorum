@@ -38,7 +38,7 @@ struct RecordingFace: View {
                     RecordDot()
                     // The card has no room for the time next to two buttons in every language.
                     if isOpen { Spacer(minLength: 0) } else { LiveClock(live: model.live).font(.system(size: 14, weight: .semibold)).fixedSize() }
-                    Button(tr("Stop and save")) { panel.send(.stop) }.buttonStyle(PillButton(role: .record))
+                    Button(tr("Stop and save")) { panel.send(.stop) }.buttonStyle(PillButton(role: .primary))
                     // Where the stop button was, so that a double click keeps the recording.
                     Button(tr("Keep recording")) { panel.send(.cancel) }.buttonStyle(PillButton())
                 }.padding(.trailing, 4)

@@ -106,7 +106,7 @@ struct RecordButton: View {
             }
             .font(.strong).padding(.horizontal, 6).frame(height: 26)
         }
-        .prominentButton().buttonBorderShape(.capsule).controlSize(.large).tint(Ink.recordFill)
+        .prominentButton().buttonBorderShape(.capsule).controlSize(.large).tint(Ink.fill)
         .help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
     }
 }
@@ -124,7 +124,7 @@ struct MeetingRow: View {
         let state = MeetingStatus.brief(meeting, isRecording: isRecording, stage: job?.stage, fraction: job?.fraction)
         HStack(alignment: .top, spacing: 10) {
             if isRecording {
-                RecordDot(size: 14).frame(width: 36, height: 36).background(Ink.record.opacity(0.14), in: .rect(cornerRadius: 10))
+                RecordDot().frame(width: 36, height: 36).background(.primary.opacity(0.06), in: .rect(cornerRadius: 10))
             } else {
                 VoicePrint(peaks: model.peaks(meeting.id))
             }
@@ -185,7 +185,7 @@ struct EmptyLibrary: View {
             Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record."))
         } actions: {
             VStack(spacing: Space.m) {
-                Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill") }.buttonStyle(PillButton(role: .record))
+                Button { model.startRecording() } label: { Label(tr("Record meeting"), systemImage: "record.circle.fill") }.buttonStyle(PillButton(role: .primary))
                 Button(tr("Import audio or video…")) { model.chooseImport() }.buttonStyle(.link)
                 SetupReminder(model: model).padding(.top, Space.s)
             }

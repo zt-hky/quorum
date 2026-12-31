@@ -2,8 +2,8 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-/// Always says whether a recording runs, also when the panel is hidden: then it is a red capsule with the time, in which the bars of
-/// the app's sign move with both sides of the call.
+/// Always says whether a recording runs, also when the panel is hidden: then it is a capsule with the time, in which the bars of
+/// the app's sign move with both sides of the call. It has the colour of the menu bar: macOS shows its own dot for the microphone.
 struct MenuBarLabel: View {
     let model: AppModel
 
@@ -56,22 +56,21 @@ enum MenuGlyph {
         }
     }
 
-    /// The menu bar draws templates in its own colour, so this one is a picture of its own.
+    /// The capsule is what tells it from the sign at rest.
     static func recording(_ time: String, _ beat: LiveLevels.Beat?, isWarning: Bool) -> NSImage {
-        let text = NSAttributedString(string: time, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white])
+        let text = NSAttributedString(string: time, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.black])
         let size = text.size(), total = 8 + width + 5 + ceil(size.width) + 8
-        return NSImage(size: NSSize(width: total, height: height), flipped: false) { rect in
-            NSColor(Ink.recordFill).setFill()
-            NSBezierPath(roundedRect: rect, xRadius: height / 2, yRadius: height / 2).fill()
-            NSColor.white.setFill()
+        return template(total) {
+            NSColor.black.withAlphaComponent(0.16).setFill()
+            NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: total, height: height), xRadius: height / 2, yRadius: height / 2).fill()
+            NSColor.black.setFill()
             if isWarning, let mark = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold).applying(.init(paletteColors: [.systemYellow]))) {
+                .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold)) {
                 mark.draw(in: NSRect(x: 8 + (width - mark.size.width) / 2, y: (height - mark.size.height) / 2, width: mark.size.width, height: mark.size.height))
             } else {
                 draw(beat ?? shape, at: 8, height: 13)
             }
             text.draw(at: NSPoint(x: 8 + width + 5, y: (height - size.height) / 2))
-            return true
         }
     }
 
@@ -140,7 +139,7 @@ struct MenuBarPanel: View {
                 }
                 Spacer(minLength: 0)
                 // Opening this was the first of the two clicks.
-                Button { model.stopRecording() } label: { Label(tr("Stop"), systemImage: "stop.fill") }.buttonStyle(PillButton(role: .record))
+                Button { model.stopRecording() } label: { Label(tr("Stop"), systemImage: "stop.fill") }.buttonStyle(PillButton(role: .stop))
                     .help(tr("Stop recording (\(model.settings.shortcut.label))")).accessibilityLabel(tr("Stop recording"))
             }
             Lanes(model: model, panel: panel)
@@ -191,7 +190,7 @@ struct MenuBarPanel: View {
                 Text(verbatim: model.settings.shortcut.label).font(.small.weight(.medium)).opacity(0.85).accessibilityHidden(true)
             }
         }
-        .buttonStyle(PillButton(role: .record, wide: true))
+        .buttonStyle(PillButton(role: .primary, wide: true))
     }
 
     // MARK: Meetings

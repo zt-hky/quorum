@@ -11,13 +11,12 @@ enum Ink {
     /// Behind white symbols and text.
     static let fill = dynamic(Palette.fill)
     static let record = dynamic(Palette.record)
-    static let recordFill = dynamic(Palette.recordFill)
     static let warning = dynamic(Palette.warning)
     static let done = dynamic(Palette.done)
     /// For the smaller words of a page. Rows of the list keep the system's grey, which follows the selection.
     static let quiet = dynamic(Palette.quiet)
     private static let voices = Palette.voices.map(dynamic)
-    /// The dark bar of the player. What stands on it is white, or a speaker's colour from `onBar(_:)`.
+    /// What floats over the page, such as the player.
     static let bar = dynamic(Palette.bar)
     static let glowMine = dynamic(Palette.glowMine), glowTheirs = dynamic(Palette.glowTheirs)
 
@@ -27,11 +26,8 @@ enum Ink {
         return voices[(max(Int(speaker.dropFirst()) ?? 1, 1) - 1) % voices.count]
     }
 
-    /// A speaker's colour on the bar, which is dark in both appearances.
-    static func onBar(_ speaker: String) -> Color {
-        let tone = speaker == Speaker.me ? Palette.mine : Palette.voices[(max(Int(speaker.dropFirst()) ?? 1, 1) - 1) % Palette.voices.count]
-        return dynamic(.init(tone.dark, tone.dark))
-    }
+    /// The bars of a speaker's sound, which may be brighter than the name.
+    static func bars(of speaker: String) -> Color { speaker == Speaker.remote(1) ? theirs : of(speaker) }
 
     private static func dynamic(_ tone: Palette.Tone) -> Color {
         func color(_ hex: Int) -> NSColor {
@@ -78,7 +74,8 @@ func withMotion(_ change: () -> Void) { withAnimation(Motion.spring, change) }
 
 /// The buttons on glass. System glass buttons would put glass on glass.
 struct PillButton: ButtonStyle {
-    enum Role { case primary, quiet, record }
+    /// `stop` is easy to find without being loud.
+    enum Role { case primary, quiet, stop }
     var role = Role.quiet
     /// Takes the width its container offers.
     var wide = false
@@ -89,7 +86,7 @@ struct PillButton: ButtonStyle {
             .font(.strong)
             .lineLimit(1).fixedSize(horizontal: !wide, vertical: true)
             .padding(.horizontal, 14).frame(height: 32)
-            .foregroundStyle(role == .quiet ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
+            .foregroundStyle(ink)
             .background(fill, in: .capsule)
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed && !Motion.isReduced ? 0.96 : 1)
@@ -97,10 +94,18 @@ struct PillButton: ButtonStyle {
             .animation(Motion.spring, value: configuration.isPressed)
     }
 
+    private var ink: AnyShapeStyle {
+        switch role {
+        case .primary: AnyShapeStyle(.white)
+        case .stop: AnyShapeStyle(Ink.mine)
+        case .quiet: AnyShapeStyle(.primary)
+        }
+    }
+
     private var fill: AnyShapeStyle {
         switch role {
         case .primary: AnyShapeStyle(Ink.fill)
-        case .record: AnyShapeStyle(Ink.recordFill)
+        case .stop: AnyShapeStyle(Ink.mine.opacity(0.14))
         case .quiet: AnyShapeStyle(.primary.opacity(0.09))
         }
     }
@@ -172,6 +177,18 @@ extension View {
         return background(Color(nsColor: .textBackgroundColor), in: shape).clipShape(shape)
             .overlay { shape.strokeBorder(.primary.opacity(0.07)) }
             .shadow(color: .black.opacity(0.07), radius: 14, y: 4)
+    }
+
+    /// The one place on a page that is about recording: paper with a wash of the two colours of a call.
+    func washed() -> some View {
+        background { LinearGradient(colors: [Ink.glowMine.opacity(0.5), Ink.glowTheirs.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing) }.paper()
+    }
+
+    /// Floats over the page.
+    func floating(_ radius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(Ink.bar, in: shape).overlay { shape.strokeBorder(.primary.opacity(0.08)).allowsHitTesting(false) }
+            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
     }
 
     /// Small things to click are at least 24 points each way.

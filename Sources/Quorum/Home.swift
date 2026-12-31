@@ -210,13 +210,13 @@ private struct RecordCard: View {
             VStack(alignment: .leading, spacing: Space.xs) {
                 if model.isRecording {
                     LiveClock(live: model.live).font(.pageTitle)
-                    Text(model.meeting(model.recordingID)?.title ?? tr("Recording")).font(.reading).lineLimit(1).opacity(0.85)
+                    Text(model.meeting(model.recordingID)?.title ?? tr("Recording")).font(.reading).lineLimit(1).foregroundStyle(Ink.quiet)
                 } else if let call {
                     Text(call.title ?? tr("You are in a call")).font(.section).lineLimit(2)
-                    Text(call.service).font(.reading).opacity(0.85)
+                    Text(call.service).font(.reading).foregroundStyle(Ink.quiet)
                 } else {
                     Text(tr("Ready when you are")).font(.section)
-                    Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record.")).font(.detail).opacity(0.85)
+                    Text(tr("Join a call and a small card offers to record it. For a meeting in a room, press Record.")).font(.detail).foregroundStyle(Ink.quiet)
                         .frame(maxWidth: 420, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -227,16 +227,14 @@ private struct RecordCard: View {
                 button(tr("Record"), "record.circle.fill") { model.startRecording() }.help(tr("Shortcut from anywhere: \(model.settings.shortcut.label)"))
             }
         }
-        .foregroundStyle(.white)
         .padding(Space.xl)
-        .background { Bars().opacity(0.3).mask(LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black, location: 0.7), .init(color: .black, location: 0.76), .init(color: .clear, location: 0.85)], startPoint: .leading, endPoint: .trailing)).accessibilityHidden(true) }
-        .background(Ink.bar.gradient, in: .rect(cornerRadius: Radius.paper))
-        .shadow(color: .black.opacity(0.16), radius: 16, y: 6)
+        .background { Bars().opacity(0.5).mask(LinearGradient(stops: [.init(color: .clear, location: 0.6), .init(color: .black, location: 0.73), .init(color: .black, location: 0.77), .init(color: .clear, location: 0.85)], startPoint: .leading, endPoint: .trailing)).accessibilityHidden(true) }
+        .washed()
     }
 
     private func button(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Label(title, systemImage: symbol).font(.strong).padding(.horizontal, Space.s).frame(height: 34) }
-            .buttonStyle(PillButton(role: model.isRecording ? .primary : .record))
+            .buttonStyle(PillButton(role: .primary))
     }
 
     /// The sign of the app, wide.
@@ -247,8 +245,8 @@ private struct RecordCard: View {
                 for i in 0..<Int(size.width / step) {
                     let x = Double(i) * step, wave = abs(sin(Double(i) * 0.9) * cos(Double(i) * 0.37))
                     let up = 4 + wave * middle * 0.8, down = 4 + abs(cos(Double(i) * 0.7) * sin(Double(i) * 0.23 + 1)) * middle * 0.8
-                    context.fill(Path(roundedRect: CGRect(x: x, y: middle - 1.5 - up, width: 6, height: up), cornerRadius: 3), with: .color(Ink.onBar(Speaker.me)))
-                    context.fill(Path(roundedRect: CGRect(x: x, y: middle + 1.5, width: 6, height: down), cornerRadius: 3), with: .color(Ink.onBar(Speaker.remote(1))))
+                    context.fill(Path(roundedRect: CGRect(x: x, y: middle - 1.5 - up, width: 6, height: up), cornerRadius: 3), with: .color(Ink.bars(of: Speaker.me)))
+                    context.fill(Path(roundedRect: CGRect(x: x, y: middle + 1.5, width: 6, height: down), cornerRadius: 3), with: .color(Ink.bars(of: Speaker.remote(1))))
                 }
             }
             .clipShape(.rect(cornerRadius: Radius.paper))

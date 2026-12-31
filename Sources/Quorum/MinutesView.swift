@@ -25,11 +25,12 @@ struct MinutesView: View {
             minutes = edited
         }
         .frame(height: controller.height)
-        .overlay(alignment: .topLeading) {
+        .overlay {
             if let slash = controller.slash {
-                SlashMenu(state: slash, choose: controller.choose)
-                    .alignmentGuide(.leading) { _ in -slash.line.minX }
-                    .alignmentGuide(.top) { size in slash.below ? -(slash.line.maxY + 6) : size.height - (slash.line.minY - 6) }
+                GeometryReader { _ in
+                    SlashMenu(state: slash, choose: controller.choose)
+                        .offset(x: slash.line.minX, y: slash.below ? slash.line.maxY + 6 : slash.line.minY - 6 - SlashMenu.height(slash.choices.count))
+                }
             }
         }
         .overlay {
@@ -80,6 +81,9 @@ private struct DocumentText: NSViewRepresentable {
 private struct SlashMenu: View {
     let state: SlashMenuState
     let choose: (BlockChoice) -> Void
+    private static let row: CGFloat = 28, edge: CGFloat = 6
+
+    static func height(_ rows: Int) -> CGFloat { CGFloat(rows) * (row + 1) - 1 + 2 * edge }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -90,7 +94,7 @@ private struct SlashMenu: View {
                         Text(choice.title)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, Space.s).frame(height: 28)
+                    .padding(.horizontal, Space.s).frame(height: Self.row)
                     .foregroundStyle(i == state.selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                     .background(i == state.selected ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
                     .contentShape(.rect)
@@ -100,14 +104,14 @@ private struct SlashMenu: View {
             }
         }
         .font(.detail)
-        .padding(6).frame(width: 220)
+        .padding(Self.edge).frame(width: 220)
         .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: Radius.card))
         .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.primary.opacity(0.1)) }
         .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
     }
 }
 
-/// The dark bar over selected words: what Notes keeps under "Aa", one click away.
+/// The bar over selected words: what Notes keeps under "Aa", one click away.
 private struct SelectionBar: View {
     let editor: DocumentController
     static let width: CGFloat = 244
@@ -125,18 +129,15 @@ private struct SelectionBar: View {
                 .buttonStyle(.plain).help(tr("Text style")).accessibilityLabel(tr("Text style"))
                 .popover(isPresented: $formatting, arrowEdge: .bottom) { FormatPopover(editor: editor) }
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, 6).frame(width: Self.width, height: 36)
-        .background(Ink.bar, in: .rect(cornerRadius: Radius.chip))
-        .overlay { RoundedRectangle(cornerRadius: Radius.chip).strokeBorder(.white.opacity(0.14)) }
-        .shadow(color: .black.opacity(0.22), radius: 12, y: 5)
+        .floating(Radius.chip)
     }
 
     private func button(_ command: EditorCommand, _ symbol: String, _ style: RichText.Style?) -> some View {
         let isOn = style.map(editor.activeStyle.contains) == true
         return Button { editor.perform(command) } label: {
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 28)
-                .background(.white.opacity(isOn ? 0.2 : 0), in: .rect(cornerRadius: 6)).contentShape(.rect)
+                .foregroundStyle(isOn ? AnyShapeStyle(Ink.mine) : AnyShapeStyle(.primary)).background(Ink.mine.opacity(isOn ? 0.16 : 0), in: .rect(cornerRadius: 6)).contentShape(.rect)
         }
         .buttonStyle(.plain).help(command.name).accessibilityLabel(command.name).accessibilityAddTraits(isOn ? .isSelected : [])
     }

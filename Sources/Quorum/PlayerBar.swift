@@ -1,7 +1,7 @@
 import QuorumCore
 import SwiftUI
 
-/// The recording itself, as a dark bar floating over the page: a timeline of who spoke when, with the moments the user marked
+/// The recording itself, as a bar floating over the page: a timeline of who spoke when, with the moments the user marked
 /// as stars. The time moves ten times a second, so only the small views that show it read it.
 struct PlayerBar: View {
     let model: AppModel
@@ -24,15 +24,12 @@ struct PlayerBar: View {
                     ForEach([1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.speed($0)).tag($0) }
                 }
                 .pickerStyle(.inline)
-            } label: { Text(Self.speed(player.rate)).font(.detail.weight(.semibold)).foregroundStyle(.white).frame(minWidth: 32, minHeight: 24) }
+            } label: { Text(Self.speed(player.rate)).font(.detail.weight(.semibold)).frame(minWidth: 32, minHeight: 24) }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 .help(tr("Change playback speed")).accessibilityLabel(tr("Speed"))
         }
         .padding(.leading, Space.l).padding(.trailing, Space.m).frame(height: 64)
-        .background(Ink.bar, in: .rect(cornerRadius: Radius.bar, style: .continuous))
-        // Its colours are those of the dark appearance, by day too.
-        .environment(\.colorScheme, .dark)
-        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        .floating(Radius.bar)
         .padding(Space.m)
         .task(id: transcript?.turns) {
             guard let turns = transcript?.turns else { return voices = nil }
@@ -44,8 +41,8 @@ struct PlayerBar: View {
 
     private func skip(_ seconds: Double, _ symbol: String, _ title: String) -> some View {
         Button { model.player.seek(model.player.time + seconds) } label: {
-            Image(systemName: symbol).font(.title3).foregroundStyle(.white).frame(width: 40, height: 40)
-                .background(.white.opacity(0.09), in: .rect(cornerRadius: Radius.chip)).contentShape(.rect)
+            Image(systemName: symbol).font(.title3).frame(width: 40, height: 40)
+                .background(.primary.opacity(0.06), in: .rect(cornerRadius: Radius.chip)).contentShape(.rect)
         }
         .buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
@@ -57,7 +54,7 @@ private struct PlayButton: View {
     var body: some View {
         Button { player.toggle() } label: {
             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.title2).foregroundStyle(.white).frame(width: 46, height: 40)
-                .background(.white.opacity(0.16), in: .rect(cornerRadius: Radius.chip)).contentShape(.rect)
+                .background(Ink.fill, in: .rect(cornerRadius: Radius.chip)).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(player.isPlaying ? tr("Pause") : tr("Play")).help(tr("Play or pause: Space"))
     }
@@ -126,9 +123,8 @@ private struct Timeline: View {
     @ViewBuilder private func hover(_ width: CGFloat) -> some View {
         if let pointer, width > 0, meeting.duration > 0 {
             let at = min(max(pointer, 0), width)
-            Text(clock(at / width * meeting.duration)).font(.small.weight(.medium).monospacedDigit()).foregroundStyle(.white)
-                .padding(.horizontal, 8).frame(height: 22).background(Ink.bar, in: .capsule)
-                .overlay(Capsule().strokeBorder(.white.opacity(0.18)))
+            Text(clock(at / width * meeting.duration)).font(.small.weight(.medium).monospacedDigit())
+                .padding(.horizontal, 8).frame(height: 22).floating(11)
                 .fixedSize().frame(width: 0).offset(x: at, y: -28)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
@@ -164,9 +160,9 @@ private struct Pieces: View, Equatable {
                 let time = duration * (Double(i) + 0.5) / Double(count)
                 let level = max(above[i], below[i])
                 let speaker = voices.map { $0.speaker(at: time) } ?? (above[i] > below[i] ? Speaker.me : Speaker.remote(1))
-                var color = Color.white.opacity(0.28)
+                var color = Color.primary.opacity(0.22)
                 if let speaker, level >= 0.03 {
-                    if colors[speaker] == nil { colors[speaker] = Ink.onBar(speaker) }
+                    if colors[speaker] == nil { colors[speaker] = Ink.bars(of: speaker) }
                     color = colors[speaker]!
                 }
                 let height = max(level * size.height, 2.5)
@@ -193,7 +189,7 @@ private struct Ruler: View, Equatable {
                 if i % 5 == 0, x < size.width - 80 {
                     context.draw(label(Double(i) * fine), at: CGPoint(x: x, y: size.height / 2), anchor: .leading)
                 } else if i % 5 != 0, x < size.width - 48 {
-                    context.fill(Path(CGRect(x: x, y: size.height / 2 - 2.5, width: 1, height: 5)), with: .color(.white.opacity(0.22)))
+                    context.fill(Path(CGRect(x: x, y: size.height / 2 - 2.5, width: 1, height: 5)), with: .color(.primary.opacity(0.2)))
                 }
             }
             context.draw(label(duration), at: CGPoint(x: size.width, y: size.height / 2), anchor: .trailing)
@@ -202,7 +198,7 @@ private struct Ruler: View, Equatable {
     }
 
     private func label(_ time: Double) -> Text {
-        Text(clock(time)).font(.small.monospacedDigit()).foregroundStyle(.white.opacity(0.6))
+        Text(clock(time)).font(.small.monospacedDigit()).foregroundStyle(Ink.quiet)
     }
 }
 
@@ -216,8 +212,8 @@ private struct Shown: View {
         if player.meetingID == meeting.id, let shown = player.shown, meeting.duration > 0 {
             let from = min(max(shown.lowerBound / meeting.duration, 0), 1) * width
             let to = min(max(shown.upperBound / meeting.duration, 0), 1) * width
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.11))
-                .strokeBorder(.white.opacity(0.2))
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.primary.opacity(0.06))
+                .strokeBorder(.primary.opacity(0.14))
                 .frame(width: max(to - from, 10), height: 52).offset(x: from, y: 6)
                 .accessibilityHidden(true)
         }
@@ -245,13 +241,13 @@ private struct Head: View {
             let x = min(player.time / meeting.duration, 1) * width
             let speaker = voices?.speaker(at: player.time)
             ZStack(alignment: .topLeading) {
-                Capsule().fill(.white).frame(width: 2, height: 52).offset(x: x - 1, y: 6)
+                Capsule().fill(Ink.fill).frame(width: 2, height: 52).offset(x: x - 1, y: 6)
                 HStack(spacing: 4) {
                     Text(clock(player.time)).font(.small.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
                         .padding(.horizontal, 8).frame(height: 22).background(Ink.fill, in: .capsule)
                     if let speaker {
-                        Text(meeting.name(of: speaker)).font(.small.weight(.semibold)).foregroundStyle(Ink.onBar(speaker)).lineLimit(1)
-                            .padding(.horizontal, 8).frame(height: 22).background(Ink.bar, in: .capsule)
+                        Text(meeting.name(of: speaker)).font(.small.weight(.semibold)).foregroundStyle(Ink.of(speaker)).lineLimit(1)
+                            .padding(.horizontal, 8).frame(height: 22).floating(11)
                     }
                 }
                 .fixedSize()

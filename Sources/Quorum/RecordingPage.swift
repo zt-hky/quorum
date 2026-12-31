@@ -25,7 +25,7 @@ struct RecordingPage: View {
         .padding([.horizontal, .bottom], 10)
     }
 
-    /// The time, large, on the dark bar that plays the recording later; beside it both sides as they sound now.
+    /// The time, large; beside it both sides as they sound now.
     private var head: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.l) {
@@ -41,12 +41,12 @@ struct RecordingPage: View {
                             $0.titleEdited = true
                         }
                     }), placeholder: tr("Meeting name")).font(.strong)
-                    if let app = meeting.app { Text(app).font(.small).opacity(0.7) }
-                    if let before = model.meeting(meeting.continues) { Text(tr("Continues “\(before.title)”")).font(.small).opacity(0.7).lineLimit(1) }
+                    if let app = meeting.app { Text(app).font(.small).foregroundStyle(Ink.quiet) }
+                    if let before = model.meeting(meeting.continues) { Text(tr("Continues “\(before.title)”")).font(.small).foregroundStyle(Ink.quiet).lineLimit(1) }
                 }
                 .frame(minWidth: 150, maxWidth: 280, alignment: .leading)
                 LiveWave(live: model.live).frame(height: 64)
-                Button { model.stopRecording() } label: { Label(tr("Stop"), systemImage: "stop.fill") }.buttonStyle(PillButton(role: .record))
+                Button { model.stopRecording() } label: { Label(tr("Stop"), systemImage: "stop.fill") }.buttonStyle(PillButton(role: .stop))
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Space.m) {
@@ -60,12 +60,8 @@ struct RecordingPage: View {
                 }
             }
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, Space.xl).padding(.vertical, Space.l)
-        .background(Ink.bar, in: .rect(cornerRadius: Radius.paper))
-        .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
-        // White controls on the dark bar, by day as well.
-        .environment(\.colorScheme, .dark)
+        .washed()
     }
 
     private var tools: some View {
@@ -105,7 +101,7 @@ private struct LiveWave: View {
                 let age = 0.35 + 0.65 * Double(i) / Double(max(count, 1)), x = left + Double(i) * step
                 for (level, isUp, speaker) in [(mine, true, Speaker.me), (theirs, false, Speaker.remote(1))] {
                     let height = max(level * (middle - 2), bar), box = CGRect(x: x, y: isUp ? middle - 1 - height : middle + 1, width: bar, height: height)
-                    context.fill(Path(roundedRect: box, cornerRadius: bar / 2), with: level < 0.03 ? .color(.white.opacity(0.18)) : .color(Ink.onBar(speaker).opacity(age)))
+                    context.fill(Path(roundedRect: box, cornerRadius: bar / 2), with: level < 0.03 ? .color(.primary.opacity(0.16)) : .color(Ink.bars(of: speaker).opacity(age)))
                 }
             }
         }
@@ -174,7 +170,7 @@ private struct SidesHeard: View {
     private func side(_ name: String, _ levels: [Float], _ color: Color, _ isHeard: Bool) -> some View {
         HStack(spacing: Space.s) {
             Text(name).fontWeight(.medium)
-            Circle().fill(isHeard ? color : .white.opacity(0.25)).frame(width: 8, height: 8).accessibilityHidden(true)
+            Circle().fill(isHeard ? color : .primary.opacity(0.2)).frame(width: 8, height: 8).accessibilityHidden(true)
             Text(isHeard ? tr("heard") : tr("quiet")).foregroundStyle(Ink.quiet)
         }
         .lineLimit(1).fixedSize()

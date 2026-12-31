@@ -207,7 +207,7 @@
                 let said = transcript.turns.prefix(5)
                 model.liveTranscript.lines = said.enumerated().map { n, turn in
                     .init(id: n, speaker: turn.speaker == Speaker.me ? Speaker.me : n % 2 == 0 ? "s2" : "s3", t0: 700 + turn.t0, text: turn.text,
-                          settled: n == said.count - 1 ? turn.text.count / 2 : turn.text.count,
+                          settled: n == said.count - 1 ? turn.text.prefix(turn.text.count / 2).lastIndex(of: " ").map { turn.text.distance(from: turn.text.startIndex, to: $0) } ?? 0 : turn.text.count,
                           fresh: n == said.count - 1 ? turn.text.count / 4 : .max)
                 }
                 model.liveTranscript.state = .on

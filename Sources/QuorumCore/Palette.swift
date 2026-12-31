@@ -18,6 +18,7 @@ public enum Palette {
     public static let mine = Tone(0x5B4FE9, 0xA59BFF)
     public static let theirs = Tone(0xA85400, 0xFFAE5C)
     public static let voices = [theirs, Tone(0x0B7A6E, 0x4FD8C4), Tone(0xC2317E, 0xFF8AC4), Tone(0x2F7A17, 0x93DB74)]
+    /// Only the dot that says a recording runs. Buttons are violet, also those that start and stop one.
     public static let record = Tone(0xD52B2E, 0xF04A4D)
     public static let warning = Tone(0xA55200, 0xFFB35C)
     public static let done = Tone(0x1F7A3A, 0x6FD08C)
@@ -26,13 +27,12 @@ public enum Palette {
 
     // Behind white text and symbols.
     public static let fill = Tone(0x5B4FE9, 0x5F52E8)
-    public static let recordFill = Tone(0xD52B2E, 0xD52B2E)
 
     /// Bars of the waveform, which may be brighter than text: 3:1 is enough for a drawing.
     public static let theirBars = Tone(0xE07A1F, 0xFFAE5C)
 
-    /// The player floats over the page as a dark bar, by day and by night; on it the colours of the dark appearance are used.
-    public static let bar = Tone(0x1D1B29, 0x2B2939)
+    /// Bars that float over the page, such as the player: a breath of violet sets them off from white paper. Dark only at night.
+    public static let bar = Tone(0xF4F2FE, 0x2B2939)
     /// The two colours of a call as light in a corner of the window, never behind text without a page under it.
     public static let glowMine = Tone(0xC9C3FF, 0x3B3277), glowTheirs = Tone(0xFFDDB0, 0x5A3A14)
 

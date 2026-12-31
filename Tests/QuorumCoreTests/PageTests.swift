@@ -292,9 +292,11 @@ private func transcript(_ turns: [Turn]) -> Transcript {
             #expect(Palette.contrast(tone.light, Palette.paper.light) >= 4.5, "\(String(tone.light, radix: 16)) on white")
             #expect(Palette.contrast(tone.dark, Palette.paper.dark) >= 4.5, "\(String(tone.dark, radix: 16)) on dark")
         }
-        for fill in [Palette.fill, Palette.recordFill] {
-            #expect(Palette.contrast(0xFFFFFF, fill.light) >= 4.5 && Palette.contrast(0xFFFFFF, fill.dark) >= 4.5)
+        // Names, times and words also stand on the player.
+        for tone in [Palette.mine, Palette.quiet] + Palette.voices {
+            #expect(Palette.contrast(tone.light, Palette.bar.light) >= 4.5 && Palette.contrast(tone.dark, Palette.bar.dark) >= 4.5, "\(String(tone.light, radix: 16)) on the player")
         }
+        #expect(Palette.contrast(0xFFFFFF, Palette.fill.light) >= 4.5 && Palette.contrast(0xFFFFFF, Palette.fill.dark) >= 4.5)
         #expect(Palette.contrast(Palette.theirBars.light, Palette.paper.light) >= 3)
         #expect(abs(Palette.contrast(0, 0xFFFFFF) - 21) < 0.01)
     }
