@@ -367,12 +367,7 @@ extension Library {
         }
         func moved(_ run: MinutesRun, _ i: Int) -> MinutesRun {
             var run = run
-            let offset = parts[i].offset
-            func point(_ p: Minutes.Point) -> Minutes.Point { Minutes.Point(p.text, t: p.t.map { $0 + offset }) }
-            for k in run.minutes.topics.indices { run.minutes.topics[k].points = run.minutes.topics[k].points.map(point) }
-            run.minutes.decisions = run.minutes.decisions.map(point)
-            run.minutes.questions = run.minutes.questions.map(point)
-            for k in run.minutes.actions.indices { run.minutes.actions[k].t = run.minutes.actions[k].t.map { $0 + offset } }
+            run.minutes.shift(by: parts[i].offset)
             return run
         }
         var versions: [String: Int] = [:]
@@ -422,6 +417,8 @@ extension Library {
                 whole.minutes.questions += run.minutes.questions
                 whole.terms = (whole.terms ?? []) + (run.terms ?? []).filter { term in !(whole.terms ?? []).contains { $0.id == term.id } }
             }
+            // A document of the user's keeps its order and styles; then one stands below the other.
+            if runs.contains(where: { $0.minutes.blocks != nil }) { whole.minutes.body = runs.flatMap(\.minutes.body) }
             var combined = MinutesRun(providerID: whole.providerID, name: whole.name, transcriptID: joined?.id ?? whole.transcriptID,
                                       // The first of the list, which is shown while none is chosen.
                                       createdAt: parts.flatMap(\.minutes).map(\.createdAt).min()!.addingTimeInterval(-1),

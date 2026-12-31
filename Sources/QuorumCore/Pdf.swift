@@ -35,11 +35,28 @@ struct Pdf {
         switch block {
         case .title(let s): flow(Self.text(s, 18, bold: true), keep: 40)
         case .details(let s): flow(Self.text(s, 10, gray: 0.4), before: 4)
-        case .heading(let s): flow(Self.text(s, 14, bold: true), before: 18, keep: 56)
+        case .heading(let s, let large): flow(Self.text(s, large ? 16 : 14, bold: true), before: 18, keep: 56)
         case .subheading(let s): flow(Self.text(s, 11.5, bold: true), before: 10, keep: 40)
-        case .paragraph(let s): flow(Self.text(s, 10.5), before: 6)
-        case .bullet(let s): flow(Self.text(s, 10.5), before: 4, indent: 14, marker: Self.text("•", 10.5))
-        case .tasks(let tasks): table(tasks)
+        case .paragraph(let s, let indent): flow(Self.text(s, 10.5), before: 6, indent: CGFloat(indent) * 14)
+        case .bullet(let s, let indent): flow(Self.text(s, 10.5), before: 4, indent: CGFloat(indent + 1) * 14, marker: Self.text(indent % 2 == 0 ? "•" : "◦", 10.5))
+        case .numbered(let s, let number, let indent): flow(Self.text(s, 10.5), before: 4, indent: CGFloat(indent + 1) * 16, marker: Self.text("\(number).", 10.5))
+        case .quote(let s): flow(Self.text(s, 10.5, gray: 0.35), before: 8, indent: 14, bar: true)
+        case .divider:
+            if room < 24 { newPage() }
+            y -= 12
+            context.setStrokeColor(gray: 0.75, alpha: 1)
+            context.stroke(CGRect(x: margin, y: y, width: width, height: 0), width: 0.75)
+            y -= 4
+        case .table(let rows):
+            let widths = MeetingDocument.widths(rows, in: Double(width)).map { CGFloat($0) }
+            let cells = rows.enumerated().map { i, row in row.map { Self.text($0, 10, bold: i == 0) } }
+            table(header: cells.first ?? [], rows: Array(cells.dropFirst()), widths: widths)
+        case .tasks(let tasks):
+            table(header: ([""] + MeetingDocument.taskColumns).map { Self.text($0, 10, bold: true) },
+                  rows: tasks.map { task in
+                      [Self.text(MeetingDocument.box(task.done), 10), Self.text(RichText(String(repeating: "    ", count: task.indent)) + task.task, 10),
+                       Self.text(task.owner, 10), Self.text(task.due, 10)]
+                  }, widths: [24, width - 24 - 105 - 90, 105, 90])
         case .turn(let speaker, let time, let said):
             let all = NSMutableAttributedString(attributedString: Self.text(speaker, 10.5, bold: true))
             all.append(Self.text("  \(time)\n", 9, gray: 0.4))
@@ -65,16 +82,36 @@ struct Pdf {
         context.endPDFPage()
     }
 
+    /// What Core Text does not draw by itself, drawn around its lines by `put`.
+    private static let marked = NSAttributedString.Key("quorumMarked"), struck = NSAttributedString.Key("quorumStruck"),
+                       linked = NSAttributedString.Key("quorumLinked")
+
     private static func text(_ s: String, _ size: CGFloat, bold: Bool = false, gray: CGFloat = 0.1) -> NSAttributedString {
+        text(RichText(s), size, bold: bold, gray: gray)
+    }
+
+    private static func text(_ s: RichText, _ size: CGFloat, bold: Bool = false, gray: CGFloat = 0.1) -> NSAttributedString {
         var spacing: CGFloat = 2
         let style = withUnsafeBytes(of: &spacing) {
             CTParagraphStyleCreate([CTParagraphStyleSetting(spec: .lineSpacingAdjustment, valueSize: $0.count, value: $0.baseAddress!)], 1)
         }
-        return NSAttributedString(string: s, attributes: [
-            .init(kCTFontAttributeName as String): CTFontCreateWithName((bold ? "Arial-BoldMT" : "ArialMT") as CFString, size, nil),
-            .init(kCTForegroundColorAttributeName as String): CGColor(gray: gray, alpha: 1),
-            .init(kCTParagraphStyleAttributeName as String): style,
-        ])
+        let out = NSMutableAttributedString()
+        for run in s.runs {
+            let bold = bold || run.style.contains(.bold), italic = run.style.contains(.italic)
+            let font = bold ? italic ? "Arial-BoldItalicMT" : "Arial-BoldMT" : italic ? "Arial-ItalicMT" : "ArialMT"
+            let color = run.link == nil ? CGColor(gray: gray, alpha: 1) : CGColor(srgbRed: 0.02, green: 0.39, blue: 0.76, alpha: 1)
+            var attributes: [NSAttributedString.Key: Any] = [
+                .init(kCTFontAttributeName as String): CTFontCreateWithName(font as CFString, size, nil),
+                .init(kCTForegroundColorAttributeName as String): color,
+                .init(kCTParagraphStyleAttributeName as String): style,
+            ]
+            if run.style.contains(.underline) || run.link != nil { attributes[.init(kCTUnderlineStyleAttributeName as String)] = CTUnderlineStyle.single.rawValue }
+            if run.style.contains(.highlight) { attributes[marked] = true }
+            if run.style.contains(.strikethrough) { attributes[struck] = size * 0.28 }
+            if let link = run.link { attributes[linked] = link }
+            out.append(NSAttributedString(string: run.text, attributes: attributes))
+        }
+        return out
     }
 
     private static func height(_ setter: CTFramesetter, from: Int = 0, width: CGFloat, room: CGFloat = .greatestFiniteMagnitude) -> (height: CGFloat, fits: Int) {
@@ -86,12 +123,41 @@ struct Pdf {
     private func put(_ setter: CTFramesetter, from: Int, length: Int, x: CGFloat, top: CGFloat, width: CGFloat, height: CGFloat) {
         // A point of slack below, or Core Text drops the last line over a rounding error.
         let path = CGPath(rect: CGRect(x: x, y: top - height - 1, width: width, height: height + 1), transform: nil)
-        CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(location: from, length: length), path, nil), context)
+        let frame = CTFramesetterCreateFrame(setter, CFRange(location: from, length: length), path, nil)
+        var strikes: [CGRect] = []
+        let lines = CTFrameGetLines(frame) as! [CTLine]
+        var origins = [CGPoint](repeating: .zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(), &origins)
+        for (line, origin) in zip(lines, origins) {
+            let baseline = CGPoint(x: x + origin.x, y: top - height - 1 + origin.y)
+            for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+                let attributes = CTRunGetAttributes(run) as NSDictionary
+                let isMarked = attributes[Self.marked.rawValue] != nil, strike = attributes[Self.struck.rawValue] as? CGFloat
+                let link = attributes[Self.linked.rawValue] as? String
+                guard isMarked || strike != nil || link != nil else { continue }
+                var ascent: CGFloat = 0, descent: CGFloat = 0
+                let advance = CTRunGetTypographicBounds(run, CFRange(), &ascent, &descent, nil)
+                let box = CGRect(x: baseline.x + CTLineGetOffsetForStringIndex(line, CTRunGetStringRange(run).location, nil),
+                                 y: baseline.y - descent, width: advance, height: ascent + descent)
+                if isMarked {
+                    context.setFillColor(red: 1, green: 0.95, blue: 0.62, alpha: 1)
+                    context.fill(box)
+                }
+                if let strike { strikes.append(CGRect(x: box.minX, y: baseline.y + strike, width: box.width, height: 0)) }
+                if let link, let url = URL(string: link) { context.setURL(url as CFURL, for: box) }
+            }
+        }
+        // Text is drawn in the fill colour of what set it, which marking changed.
+        context.setFillColor(gray: 0.1, alpha: 1)
+        CTFrameDraw(frame, context)
+        context.setStrokeColor(gray: 0.2, alpha: 1)
+        for line in strikes { context.stroke(line, width: 0.6) }
     }
 
     /// Lays out text, over as many pages as it needs. With `keep`, a new page is started when less room than that is left
     /// for text which does not fit whole.
-    private mutating func flow(_ text: NSAttributedString, before: CGFloat = 0, indent: CGFloat = 0, keep: CGFloat = 0, marker: NSAttributedString? = nil) {
+    private mutating func flow(_ text: NSAttributedString, before: CGFloat = 0, indent: CGFloat = 0, keep: CGFloat = 0, marker: NSAttributedString? = nil,
+                               bar: Bool = false) {
         guard text.length > 0 else { return }
         let setter = CTFramesetterCreateWithAttributedString(text), width = width - indent
         if !atTop { y -= before }
@@ -106,25 +172,29 @@ struct Pdf {
             }
             if let marker, from == 0 {
                 let setter = CTFramesetterCreateWithAttributedString(marker)
-                put(setter, from: 0, length: marker.length, x: margin + 3, top: y, width: indent, height: Self.height(setter, width: indent).height)
+                put(setter, from: 0, length: marker.length, x: margin + indent - 11, top: y, width: 14, height: Self.height(setter, width: 14).height)
             }
             put(setter, from: from, length: fits, x: margin + indent, top: y, width: width, height: height)
+            if bar {
+                context.setFillColor(gray: 0.75, alpha: 1)
+                context.fill(CGRect(x: margin + 3, y: y - height, width: 2.5, height: height))
+            }
             from += fits
             y -= height
             if from < text.length { newPage() }
         }
     }
 
-    private mutating func table(_ tasks: [MeetingDocument.Task]) {
-        let widths = [24, width - 24 - 105 - 90, 105, 90], pad: CGFloat = 5
-        func cells(_ values: [String], bold: Bool) -> (setters: [(CTFramesetter, Int, CGFloat)], height: CGFloat) {
-            let setters = zip(values, widths).map { value, width in
-                let text = Self.text(value, 10, bold: bold), setter = CTFramesetterCreateWithAttributedString(text)
+    private mutating func table(header titles: [NSAttributedString], rows: [[NSAttributedString]], widths: [CGFloat]) {
+        let pad: CGFloat = 5
+        func cells(_ values: [NSAttributedString]) -> (setters: [(CTFramesetter, Int, CGFloat)], height: CGFloat) {
+            let setters = zip(values, widths).map { text, width in
+                let setter = CTFramesetterCreateWithAttributedString(text)
                 return (setter, text.length, Self.height(setter, width: width - 2 * pad).height)
             }
-            return (setters, (setters.map(\.2).max() ?? 0) + 2 * pad)
+            return (setters, max(setters.map(\.2).max() ?? 0, 12) + 2 * pad)
         }
-        let header = cells([""] + MeetingDocument.taskColumns, bold: true)
+        let header = cells(titles)
         /// A row that no page holds goes on under the header on the next one.
         func draw(_ row: (setters: [(CTFramesetter, Int, CGFloat)], height: CGFloat), isHeader: Bool) {
             var drawn = row.setters.map { _ in 0 }
@@ -159,8 +229,12 @@ struct Pdf {
             }
         }
         y -= 8
-        for (i, task) in tasks.enumerated() {
-            let row = cells([MeetingDocument.box(task.done), task.task, task.owner, task.due], bold: false)
+        if rows.isEmpty {
+            if header.height > room, !atTop { newPage() }
+            draw(header, isHeader: true)
+        }
+        for (i, values) in rows.enumerated() {
+            let row = cells(values)
             let needed = row.height + (i == 0 ? header.height : 0)
             if needed > room, !atTop {
                 newPage()

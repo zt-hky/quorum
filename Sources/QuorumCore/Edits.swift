@@ -94,65 +94,6 @@ extension Meeting {
     }
 }
 
-extension Minutes {
-    /// The lists of the minutes that take lines.
-    public enum Section: Hashable, Sendable { case decisions, actions, questions, topic(Int) }
-
-    public func count(_ section: Section) -> Int {
-        switch section {
-        case .decisions: decisions.count
-        case .actions: actions.count
-        case .questions: questions.count
-        case .topic(let n): topics.indices.contains(n) ? topics[n].points.count : 0
-        }
-    }
-
-    private subscript(points section: Section) -> [Point] {
-        get {
-            switch section {
-            case .decisions: decisions
-            case .questions: questions
-            case .topic(let n): topics.indices.contains(n) ? topics[n].points : []
-            case .actions: []
-            }
-        }
-        set {
-            switch section {
-            case .decisions: decisions = newValue
-            case .questions: questions = newValue
-            case .topic(let n): if topics.indices.contains(n) { topics[n].points = newValue }
-            case .actions: break
-            }
-        }
-    }
-
-    /// An empty line at the end, to be typed into. Returns its place.
-    @discardableResult
-    public mutating func add(to section: Section) -> Int {
-        if section == .actions { actions.append(Action(task: "")) } else { self[points: section].append(Point("")) }
-        return count(section) - 1
-    }
-
-    public mutating func remove(_ index: Int, from section: Section) {
-        guard index >= 0, index < count(section) else { return }
-        if section == .actions { actions.remove(at: index) } else { self[points: section].remove(at: index) }
-    }
-
-    /// One place up (-1) or down (1).
-    public mutating func move(_ index: Int, by step: Int, in section: Section) {
-        let to = index + step
-        guard index >= 0, index < count(section), to >= 0, to < count(section) else { return }
-        if section == .actions { actions.swapAt(index, to) } else { self[points: section].swapAt(index, to) }
-    }
-
-    /// A decision or a point that is really something to do.
-    public mutating func makeTask(_ index: Int, from section: Section) {
-        guard section != .actions, index >= 0, index < count(section) else { return }
-        let point = self[points: section].remove(at: index)
-        actions.append(Action(task: point.text, t: point.t))
-    }
-}
-
 extension Minutes.Action {
     /// The day as a date, for reminders and sorting, and as the user reads it. Days are the user's own, not Greenwich's.
     public var day: Date? {

@@ -3,7 +3,7 @@ import Foundation
 /// One place the minutes can go, as the user set it up.
 public struct Output: Codable, Hashable, Identifiable, Sendable {
     /// Parts of a meeting that can be left out of what is sent.
-    public enum Part: String, CaseIterable, Sendable { case summary, decisions, actions, topics, questions, notes, transcript }
+    public enum Part: String, Codable, CaseIterable, Sendable { case summary, decisions, actions, topics, questions, notes, transcript }
 
     /// A step of a meeting at which an output is called by itself. The names are part of the payload that others read.
     public enum Event: String, Codable, CaseIterable, Sendable {
@@ -75,6 +75,7 @@ public struct Output: Codable, Hashable, Identifiable, Sendable {
         if !sends(.actions) { minutes?.actions = [] }
         if !sends(.topics) { minutes?.topics = [] }
         if !sends(.questions) { minutes?.questions = [] }
+        minutes?.leaveOut(Set(Part.allCases.filter { !sends($0) }))
         return (meeting, minutes, sends(.transcript) || event == .transcribed ? transcript : nil)
     }
 

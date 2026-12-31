@@ -10,7 +10,7 @@
     /// `QUORUM_SNAPSHOT_ONLY=panel` draws the floating panel alone and
     /// `QUORUM_SNAPSHOT_ONLY=setup` the set-up and the settings, and `QUORUM_PANEL=<file>` walks the real panel through its states (see
     /// `PanelTour`); `QUORUM_VOICES=<folder>` writes the voiceprint of every WAV there. `QUORUM_LYRICS=<file>` times and checks the transcript page
-    /// (see `LyricsTour`).
+    /// (see `LyricsTour`), `QUORUM_EDITOR=<file>` types into the real editor of the minutes and checks what it made (see `EditorTour`).
     @MainActor
     enum Snapshots {
         static func runIfAsked(_ model: AppModel) -> Bool {
@@ -42,6 +42,10 @@
                     print(joined ? "joined: \(model.meetings.map(\.id))" : "not joined: \(model.alert ?? "")")
                     exit(joined ? 0 : 1)
                 }
+                return true
+            }
+            if let path = ProcessInfo.processInfo.environment["QUORUM_EDITOR"] {
+                EditorTour.run(report: URL(filePath: path))
                 return true
             }
             if let path = ProcessInfo.processInfo.environment["QUORUM_PANEL"] {
@@ -84,10 +88,11 @@
 
         /// The main window in every state a meeting can be in. `QUORUM_ONLY=name,name` draws just those.
         private static func shootMain(_ model: AppModel, _ file: (String) -> URL, _ only: [String]?) async {
-            func page(_ name: String, _ meeting: Meeting, _ preview: MeetingView.Preview = .init(), search: String = "", width: CGFloat = 1180) async {
+            func page(_ name: String, _ meeting: Meeting, _ preview: MeetingView.Preview = .init(), search: String = "", width: CGFloat = 1180,
+                  height: CGFloat = 780) async {
                 guard only?.contains(name) ?? true else { return }
                 let detail = MeetingView(model: model, meeting: meeting, preview: preview).id(name)
-                await shoot(MainView(model: model, preview: AnyView(detail), search: search), width, 780, file(name))
+                await shoot(MainView(model: model, preview: AnyView(detail), search: search), width, height, file(name))
             }
             func wants(_ name: String) -> Bool { only?.contains(name) ?? true }
 
@@ -139,6 +144,24 @@
                 }
                 model.settings.keywords = kept
                 await shoot(ScrollView { AIChooser(model: model, meeting: m, transcripts: transcripts, runs: model.library.minutes(m.id)).padding(28) }, 560, 600, file("chooser"))
+            }
+
+            // Minutes with every kind of block, and the editor's menus over them.
+            if ownSettings, ["blocks", "blocks-slash", "blocks-selection", "blocks-table"].contains(where: wants) {
+                let kept = model.selection
+                let blocks = EditorSamples.add(to: model)
+                model.selection = blocks.id
+                await page("blocks", blocks, height: 1650)
+                for (name, act) in [("blocks-slash", DocumentController.openSlash), ("blocks-selection", DocumentController.selectSample), ("blocks-table", DocumentController.hoverSample)] {
+                    let editor = DocumentController()
+                    let acting = Task {
+                        try? await Task.sleep(for: .seconds(0.9))
+                        if !Task.isCancelled { act(editor)() }
+                    }
+                    await page(name, blocks, .init(editor: editor))
+                    acting.cancel()
+                }
+                model.selection = kept
             }
 
             // New, with nothing set up and with everything ready.

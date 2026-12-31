@@ -120,29 +120,6 @@ private func transcript(_ turns: [Turn]) -> Transcript {
 }
 
 @Suite struct MinutesEditTests {
-    private let minutes = Minutes(title: "", summary: "", topics: [.init(title: "Plan", points: [.init("a", t: 1), .init("b")])],
-                                  decisions: [.init("one", t: 5), .init("two"), .init("three")], actions: [.init(task: "write", owner: "Minh")],
-                                  questions: [.init("who?")])
-
-    @Test func linesAreAddedRemovedAndMoved() {
-        var m = minutes
-        #expect(m.add(to: .decisions) == 3 && m.add(to: .actions) == 1 && m.add(to: .topic(0)) == 2)
-        m.remove(0, from: .questions)
-        m.move(0, by: 1, in: .decisions)
-        m.move(0, by: -1, in: .decisions)
-        m.move(2, by: 1, in: .decisions)
-        #expect(m.decisions.map(\.text) == ["two", "one", "", "three"] && m.questions.isEmpty)
-        #expect(m.actions.count == 2 && m.count(.topic(0)) == 3)
-        m.remove(9, from: .topic(4))
-        #expect(m.count(.topic(4)) == 0)
-    }
-
-    @Test func aDecisionBecomesATaskWithItsMoment() {
-        var m = minutes
-        m.makeTask(0, from: .decisions)
-        #expect(m.decisions.map(\.text) == ["two", "three"] && m.actions.last?.task == "one" && m.actions.last?.t == 5)
-    }
-
     @Test func aDayIsKeptInTheUsersOwnTimeZone() throws {
         var action = Minutes.Action(task: "x")
         // Half past midnight here: still that day in the file, wherever Greenwich is.

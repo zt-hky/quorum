@@ -258,6 +258,8 @@ struct Pipeline {
                                                          baseURL: tunnel?.baseURL, transcript: transcript, meeting: meeting, brief: brief)
                 }
                 let run = provider.isLocal ? try await onMac(stage, work) : try await work()
+                // What is being typed into the minutes that this run replaces goes to disk first, to be kept as a version.
+                NotificationCenter.default.post(name: .quorumSaves, object: nil)
                 let kept = try library.add(run, in: id)
                 model.notice { $0.read(run.terms ?? [], in: transcript, of: id, languages: settings.languages) }
                 model.update(id) { m in

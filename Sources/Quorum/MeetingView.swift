@@ -66,6 +66,8 @@ struct MeetingView: View {
         var comparing = false
         var inspector = false
         var find = ""
+        /// The minutes' editor, so that the pictures can open its menus.
+        var editor: DocumentController?
     }
 
     let model: AppModel
@@ -78,6 +80,7 @@ struct MeetingView: View {
     @State private var docs = MeetingDocs()
     @State private var notes = NotesDraft()
     @State private var sampler = VoiceSampler()
+    @State private var editor = DocumentController()
     @State private var choosing = false
     @State private var sendError: String?
     @State private var finding = false
@@ -256,7 +259,8 @@ struct MeetingView: View {
             case .minutes:
                 if let run {
                     KindMenu(model: model, meeting: meeting, run: run)
-                    MinutesView(player: model.player, minutes: Binding(get: { run.minutes }, set: { save($0, in: run) }), people: meeting.attendees(transcript))
+                    MinutesView(player: model.player, minutes: Binding(get: { run.minutes }, set: { save($0, in: run) }), people: attendees,
+                                version: "\(meeting.id) \(run.id) \(run.createdAt.timeIntervalSince1970)", editor: minutesEditor)
                 } else if job != nil {
                     VStack(alignment: .leading, spacing: Space.m) {
                         waiting(tr("The minutes are being written."))
@@ -270,6 +274,14 @@ struct MeetingView: View {
             case .notes: NotesEditor(draft: notes)
             }
         }
+    }
+
+    private var minutesEditor: DocumentController { preview.editor ?? editor }
+
+    /// Who can be given a task: everybody heard or named, each with their speaker's colour.
+    private var attendees: [Attendee] {
+        let speakers = transcript.map { Set($0.turns.map(\.speaker)) } ?? Set(meeting.speakerNames.keys)
+        return speakers.sorted().map { Attendee(name: meeting.name(of: $0), speaker: $0) }
     }
 
     /// The line above already turns; this only says what the empty place is for.
@@ -287,6 +299,10 @@ struct MeetingView: View {
             }
             // Without it, and without the picker in the middle, macOS puts what follows at the left.
             if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) } else { ToolbarItem(placement: .primaryAction) { Spacer() } }
+            if page == .minutes, run != nil, !comparing {
+                ToolbarItemGroup(placement: .primaryAction) { FormatTools(editor: minutesEditor) }
+                if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+            }
             ToolbarItem(placement: .primaryAction) { AddToMeetingMenu(model: model, meeting: meeting) }
             ToolbarItem(placement: .primaryAction) {
                 Menu {

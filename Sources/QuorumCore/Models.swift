@@ -91,9 +91,12 @@ public struct Minutes: Codable, Hashable, Sendable {
     public struct Topic: Codable, Hashable, Sendable {
         public var title: String
         public var points: [Point]
-        public init(title: String, points: [Point]) {
+        /// Things compared or figures listed, as rows of cells with the header first; nil for most subjects.
+        public var table: [[String]]?
+        public init(title: String, points: [Point], table: [[String]]? = nil) {
             self.title = title
             self.points = points
+            self.table = table
         }
     }
     public struct Action: Codable, Hashable, Sendable {
@@ -121,6 +124,8 @@ public struct Minutes: Codable, Hashable, Sendable {
     public var questions: [Point]
     /// Nil in minutes from before there were kinds.
     public var kind: MinutesKind?
+    /// The document as the user left it; nil while nobody has edited what the writer returned. Set it through `body`.
+    public var blocks: [Block]?
 
     public init(title: String, summary: String, topics: [Topic] = [], decisions: [Point] = [], actions: [Action] = [],
                 questions: [Point] = [], kind: MinutesKind? = nil) {

@@ -43,14 +43,15 @@ public enum MinutesWriter {
     /// The same as a JSON schema, for servers that hold the model to one. As text, because the model writes the fields in this order.
     static func schema(_ brief: Brief) -> String {
         let text = #"{"type":"string"}"#, maybe = #"{"type":["string","null"]}"#
-        func object(_ fields: [(String, String)]) -> String {
+        func object(_ fields: [(String, String)], optional: [(String, String)] = []) -> String {
             let names = fields.map { "\"\($0.0)\"" }.joined(separator: ",")
+            let fields = fields + optional
             return #"{"type":"object","properties":{\#(fields.map { "\"\($0.0)\":\($0.1)" }.joined(separator: ","))},"required":[\#(names)]}"#
         }
         func list(_ item: String) -> String { #"{"type":"array","items":\#(item)}"# }
         let point = object([("text", text), ("t", maybe)])
         var fields = [
-            ("title", text), ("summary", text), ("topics", list(object([("title", text), ("points", list(point))]))), ("decisions", list(point)),
+            ("title", text), ("summary", text), ("topics", list(object([("title", text), ("points", list(point))], optional: [("table", list(list(text)))]))), ("decisions", list(point)),
             ("actions", list(object([("task", text), ("owner", maybe), ("due", maybe), ("dueDate", maybe), ("t", maybe)]))), ("questions", list(point)),
         ]
         if brief.asksTerms { fields.append(("terms", list(object([("term", text), ("heard", text)])))) }
@@ -69,6 +70,7 @@ public enum MinutesWriter {
             "- A machine heard the transcript, so words may be wrong. Correct obvious mishearings from the context; leave names and numbers alone.",
             "- \"t\" is the time at the start of the line that says it, copied as it is.",
             "- decisions holds only what everybody settled on, not proposals. actions holds only tasks that somebody took or was given.",
+            "- Only when the talk compared several things by the same aspects or listed figures, add to that topic \"table\": rows of text cells, the first row naming the columns.",
             "- A list with nothing in it is [].",
         ]
         if brief.asksTerms {
@@ -186,9 +188,22 @@ public enum MinutesWriter {
                 return .init(s, t: time(d["t"]))
             }
         }
+        // A table that is not one is left out; the points still say what was said.
+        func table(_ v: Any?) -> [[String]]? {
+            guard let rows = v as? [[Any]] else { return nil }
+            var cells: [[String]] = []
+            for row in rows {
+                guard !row.contains(where: { $0 is [Any] || $0 is [String: Any] }) else { return nil }
+                let row = row.map { ($0 as? String ?? ($0 as? NSNumber)?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+                if row.contains(where: { !$0.isEmpty }) { cells.append(row) }
+            }
+            let columns = cells.map(\.count).max() ?? 0
+            guard cells.count > 1, (2...6).contains(columns) else { return nil }
+            return cells.prefix(21).map { $0 + Array(repeating: "", count: columns - $0.count) }
+        }
         let topics = (object["topics"] as? [[String: Any]] ?? []).compactMap { d -> Minutes.Topic? in
             let list = points(d["points"])
-            return string(d["title"]).map { .init(title: $0, points: list) }
+            return string(d["title"]).map { .init(title: $0, points: list, table: table(d["table"])) }
         }
         let actions = (object["actions"] as? [[String: Any]] ?? []).compactMap { d in
             string(d["task"]).map { Minutes.Action(task: $0, owner: string(d["owner"]), due: string(d["due"]), dueDate: day(d["dueDate"]), t: time(d["t"])) }
@@ -245,18 +260,8 @@ public enum Markdown {
             guard !lines.isEmpty else { return }
             out += ["## \(title)", ""] + lines + [""]
         }
-        func bullet(_ p: Minutes.Point) -> String { "- \(text(p.text))\(stamp(p.t))" }
 
-        if let m = minutes {
-            section(tr("Summary"), m.summary.isEmpty ? [] : [text(m.summary)])
-            section(tr("Decisions"), m.decisions.map(bullet))
-            section(tr("To do"), m.actions.map { a in
-                let who = [a.owner, a.due.map { tr("due \($0)") }].compactMap { $0 }.joined(separator: ", ")
-                return "- [\(a.done ? "x" : " ")] \(text(a.task))\(who.isEmpty ? "" : " (\(text(who)))")\(stamp(a.t))"
-            })
-            section(tr("Topics"), m.topics.flatMap { ["### \(text($0.title))", ""] + $0.points.map(bullet) + [""] })
-            section((m.kind ?? .general).questions, m.questions.map(bullet))
-        }
+        if let m = minutes { out += body(m.body, flavor: flavor) }
         let notes = meeting.notes.trimmingCharacters(in: .whitespacesAndNewlines)
         section(tr("Notes"), notes.isEmpty ? [] : [text(notes)])
         if let transcript, !transcript.turns.isEmpty {
@@ -268,6 +273,82 @@ public enum Markdown {
             }
         }
         return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+    }
+
+    /// The blocks of the minutes, a blank line between everything but the items of one list.
+    public static func body(_ blocks: [Minutes.Block], flavor: Flavor = .plain) -> [String] {
+        var out: [String] = [], inList = false
+        let shown = blocks.filter { !$0.isBlank }
+        for (block, number) in zip(shown, Minutes.Block.numbers(shown)) {
+            if inList, !block.kind.isList { out.append("") }
+            inList = block.kind.isList
+            let pad = String(repeating: "    ", count: block.indent)
+            let stamp = stamp(block.t)
+            func line(_ mark: String, _ next: String) -> String {
+                pad + mark + inline(block.text, flavor).replacingOccurrences(of: "\n", with: (flavor == .notion ? "<br>" : "\\\n" + pad + next))
+            }
+            switch block.kind {
+            case .title: out += [line("# ", "") + stamp, ""]
+            case .heading: out += [line("## ", "") + stamp, ""]
+            case .subheading: out += [line("### ", "") + stamp, ""]
+            case .paragraph: out += [inline(block.text, flavor).replacingOccurrences(of: "\n", with: flavor == .notion ? "<br>" : "\n") + stamp, ""]
+            case .quote: out += [line("> ", "> ") + stamp, ""]
+            case .divider: out += ["---", ""]
+            case .bullet: out.append(line("- ", "  ") + stamp)
+            case .numbered: out.append(line("\(number). ", "   ") + stamp)
+            case .task:
+                let who = [block.owner, block.due.map { tr("due \($0)") }].compactMap { $0 }.joined(separator: ", ")
+                let words = who.isEmpty ? "" : " (\(flavor == .notion ? escape(who) : who))"
+                out.append(line("- [\(block.done ? "x" : " ")] ", "      ") + words + stamp)
+            case .table: out += table(block.rows, flavor) + [""]
+            }
+        }
+        if inList { out.append("") }
+        return out
+    }
+
+    private static func table(_ rows: [[RichText]], _ flavor: Flavor) -> [String] {
+        let columns = rows.map(\.count).max() ?? 0
+        func row(_ cells: [String]) -> String { "| " + cells.joined(separator: " | ") + " |" }
+        var out = rows.map { cells in
+            row((0..<columns).map { i in
+                guard i < cells.count else { return "" }
+                var text = inline(cells[i], flavor)
+                if flavor == .plain { text = text.replacingOccurrences(of: "|", with: "\\|") }
+                return text.replacingOccurrences(of: "\n", with: "<br>")
+            })
+        }
+        if !out.isEmpty { out.insert(row(Array(repeating: "---", count: columns)), at: 1) }
+        return out
+    }
+
+    /// Text with its styles as marks. Notion's Markdown has tags of its own for underline and marking.
+    private static func inline(_ text: RichText, _ flavor: Flavor) -> String {
+        var out = ""
+        for run in text.runs {
+            var words = flavor == .notion ? escape(run.text) : run.text
+            guard !run.style.isEmpty || run.link != nil else {
+                out += words
+                continue
+            }
+            // Marks must touch the words they are about.
+            let lead = words.prefix(while: \.isWhitespace)
+            words.removeFirst(lead.count)
+            var tail = ""
+            while words.last?.isWhitespace == true { tail.insert(words.removeLast(), at: tail.startIndex) }
+            if !words.isEmpty {
+                if run.style.contains(.strikethrough) { words = "~~\(words)~~" }
+                if run.style.contains(.italic) { words = "*\(words)*" }
+                if run.style.contains(.bold) { words = "**\(words)**" }
+                if run.style.contains(.underline) { words = "<u>\(words)</u>" }
+                if run.style.contains(.highlight) { words = flavor == .notion ? "<span color=\"yellow_bg\">\(words)</span>" : "<mark>\(words)</mark>" }
+                if let link = run.link {
+                    words = "[\(words)](\(link.replacingOccurrences(of: " ", with: "%20").replacingOccurrences(of: ")", with: "%29")))"
+                }
+            }
+            out += lead + words + tail
+        }
+        return out
     }
 
     /// "2027-01-05" to its parts; nil for anything that is not a real day.
@@ -297,7 +378,7 @@ public enum Markdown {
     public static func escape(_ s: String) -> String {
         var out = ""
         for c in s {
-            if "\\<>*_`$[]~".contains(c) { out.append("\\") }
+            if "\\<>*_`$[]~|{}^".contains(c) { out.append("\\") }
             out.append(c)
         }
         return out

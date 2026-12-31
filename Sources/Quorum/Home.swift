@@ -39,7 +39,7 @@ final class OpenTasks {
     func finish(_ item: Item, in library: Library) throws {
         guard var run = library.minutes(item.meeting).first(where: { $0.id == item.run }), run.minutes.actions.indices.contains(item.index),
               run.minutes.actions[item.index].task == item.action.task else { return items.removeAll { $0.id == item.id } }
-        run.minutes.actions[item.index].done = true
+        run.minutes.finish(item.index)
         try library.save(run, in: item.meeting)
         items.removeAll { $0.id == item.id }
     }

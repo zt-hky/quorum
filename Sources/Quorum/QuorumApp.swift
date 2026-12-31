@@ -31,6 +31,7 @@ struct QuorumApp: App {
                 Button(delegate.model.isRecording ? tr("Stop recording") : tr("Record meeting")) { delegate.model.toggleRecording() }.keyboardShortcut("r")
             }
             MeetingFileCommands(model: delegate.model)
+            FormatCommands(model: delegate.model)
             CommandGroup(after: .appSettings) { Button(tr("Set up Quorum…")) { delegate.model.openSetup() } }
             CommandMenu(tr("Playback")) {
                 Button(delegate.model.player.isPlaying ? tr("Pause") : tr("Play")) { delegate.model.player.toggle() }.keyboardShortcut(.space, modifiers: [])

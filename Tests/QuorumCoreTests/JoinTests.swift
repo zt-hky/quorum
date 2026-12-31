@@ -247,6 +247,19 @@ private func leftovers(_ library: Library) -> [String] {
         #expect(library.stored().count == 3 && leftovers(library) == [])
     }
 
+    @Test func editedMinutesKeepTheirDocument() throws {
+        let library = try temporaryLibrary()
+        let a = try record(library, "A"), b = try record(library, "B", at: 1)
+        var first = minutes("A", at: 0.5)
+        first.minutes.body = [.init(.heading, "Mine"), .init(.quote, RichText(runs: [.init("said", .bold)]), t: 0.5), .init(.task, "call", t: 0.5)]
+        try library.add(first, in: a.id)
+        try library.add(minutes("B", at: 0.5), in: b.id)
+        try library.commit(library.prepareJoin([a.id, b.id]), trash: Bin().take)
+        let joined = try #require(library.minutes(a.id).first).minutes
+        #expect(joined.blocks?.prefix(3).map(\.kind) == [.heading, .quote, .task] && joined.blocks?[1].text.runs.first?.style == .bold)
+        #expect(joined.blocks?.compactMap(\.t).max() == 1.5 && joined.actions.map(\.t) == [0.5, 1.5])
+    }
+
     @Test func aCrashBeforeTheSwapLosesNothing() throws {
         let library = try temporaryLibrary()
         let a = try record(library, "A"), b = try record(library, "B", at: 1)

@@ -93,8 +93,6 @@ struct SectionTitle: View {
 struct EditableText: View {
     @Binding var text: String
     var placeholder = ""
-    /// A line that was just added opens ready to type.
-    var isNew = false
     @State private var draft: String?
     @State private var hovering = false
     @FocusState private var focused: Bool
@@ -107,11 +105,7 @@ struct EditableText: View {
                 .onAppear { focused = true }
                 .onChange(of: focused) { if !focused { commit() } }
                 .onSubmit(commit)
-                .onExitCommand {
-                    // A new line nobody typed into must not stay behind.
-                    if isNew, text.isEmpty { text = "" }
-                    self.draft = nil
-                }
+                .onExitCommand { self.draft = nil }
                 .onDisappear(perform: commit)
         } else {
             Button { draft = text } label: {
@@ -126,14 +120,12 @@ struct EditableText: View {
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
-            .onAppear { if isNew, text.isEmpty { draft = "" } }
             .accessibilityHint(tr("Click to edit"))
         }
     }
 
     private func commit() {
-        // An empty line is given back even unchanged, so that who owns it can take it away.
-        if let draft, draft != text || draft.isEmpty { text = draft }
+        if let draft, draft != text { text = draft }
         draft = nil
     }
 }
@@ -178,14 +170,5 @@ struct MoreMenu<Items: View>: View {
         .focused($focused)
         .opacity(shown || focused ? 1 : 0)
         .accessibilityLabel(tr("More"))
-    }
-}
-
-extension Binding {
-    /// One element of a list. A row may be asked once more after its line was taken away; it then reads `gone` instead of
-    /// reaching past the end.
-    func safe<Element>(_ index: Int, _ gone: Element) -> Binding<Element> where Value == [Element] {
-        Binding<Element>(get: { wrappedValue.indices.contains(index) ? wrappedValue[index] : gone },
-                         set: { if wrappedValue.indices.contains(index) { wrappedValue[index] = $0 } })
     }
 }

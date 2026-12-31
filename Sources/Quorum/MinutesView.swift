@@ -1,248 +1,304 @@
+import AppKit
 import QuorumCore
 import SwiftUI
 
-/// The minutes as a document that is edited where it stands: lines are added, changed, taken away and moved, tasks are ticked
-/// and get an owner and a day, and every line that has a moment plays it.
+/// The minutes as one document, written in as in Apple Notes: headings, lists, tasks with an owner and a day, quotes, tables,
+/// and a '/' for more. Every line that has a moment plays it.
 struct MinutesView: View {
     let player: Player
     @Binding var minutes: Minutes
     /// Who was in the meeting, to choose owners from.
-    var people: [String] = []
+    var people: [Attendee] = []
     /// Off where versions are only read, side by side.
     var editable = true
-    /// The line just added, which opens ready to type.
-    @State private var fresh: Slot?
-
-    private struct Slot: Equatable { var section: Minutes.Section, index: Int }
+    /// Says which version of which minutes this is, so that another one replaces the text.
+    var version = ""
+    /// The page's, for its buttons and menus.
+    var editor: DocumentController?
+    @State private var own = DocumentController()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xxl) {
-            if editable {
-                EditableText(text: $minutes.summary, placeholder: tr("Summary")).font(.lead).lineSpacing(6)
-            } else {
-                Text(minutes.summary).font(.lead).lineSpacing(6)
+        let controller = editor ?? own, gutter: CGFloat = editable ? 30 : 0
+        DocumentText(controller: controller, blocks: minutes.body, version: version, player: player, people: people, editable: editable, gutter: gutter) { blocks in
+            var edited = minutes
+            edited.body = blocks
+            minutes = edited
+        }
+        .frame(height: controller.height)
+        .overlay(alignment: .topLeading) {
+            if let slash = controller.slash {
+                SlashMenu(state: slash, choose: controller.choose)
+                    .alignmentGuide(.leading) { _ in -slash.line.minX }
+                    .alignmentGuide(.top) { size in slash.below ? -(slash.line.maxY + 6) : size.height - (slash.line.minY - 6) }
             }
-            if !minutes.decisions.isEmpty { section(tr("Decisions"), "checkmark.seal.fill", Ink.done, .decisions) { points(.decisions, $minutes.decisions) } }
-            if !minutes.actions.isEmpty {
-                section(tr("To do"), "checklist", Ink.mine, .actions) {
-                    ForEach(minutes.actions.indices, id: \.self) { i in
-                        TaskRow(player: player, action: $minutes.actions.safe(i, .init(task: "")), people: people, editable: editable, isNew: fresh == Slot(section: .actions, index: i),
-                                remove: { remove(i, .actions) }) { menu(.actions, i, minutes.actions[i].t) }
-                    }
+        }
+        .overlay {
+            if let rect = controller.selectionRect, controller.slash == nil {
+                GeometryReader { area in
+                    SelectionBar(editor: controller)
+                        .fixedSize()
+                        .position(x: min(max(rect.midX, SelectionBar.width / 2), area.size.width - SelectionBar.width / 2), y: max(rect.minY - 26, -12))
                 }
             }
-            if !minutes.questions.isEmpty { section((minutes.kind ?? .general).questions, "questionmark.circle.fill", Ink.theirs, .questions) { points(.questions, $minutes.questions) } }
-            ForEach(minutes.topics.indices, id: \.self) { i in
-                VStack(alignment: .leading, spacing: 13) {
-                    HStack(spacing: Space.s) {
-                        Image(systemName: "text.bubble.fill").foregroundStyle(Ink.quiet).imageScale(.medium).accessibilityHidden(true)
-                        if editable {
-                            EditableText(text: Binding(get: { minutes.topics.indices.contains(i) ? minutes.topics[i].title : "" }, set: { rename(i, $0) }), placeholder: tr("Topic"),
-                                         isNew: fresh == Slot(section: .topic(i), index: -1))
-                        } else {
-                            Text(minutes.topics[i].title)
-                        }
-                        if editable { add(.topic(i)) }
-                    }
-                    .font(.section).accessibilityAddTraits(.isHeader)
-                    points(.topic(i), $minutes.topics.safe(i, .init(title: "", points: [])).points)
-                }
-            }
-            if editable {
-                Menu {
-                    Button(tr("Decision")) { append(.decisions) }
-                    Button(tr("Task")) { append(.actions) }
-                    Button(tr("Open question")) { append(.questions) }
-                    Button(tr("Topic")) {
-                        minutes.topics.append(.init(title: "", points: []))
-                        fresh = Slot(section: .topic(minutes.topics.count - 1), index: -1)
-                    }
-                } label: { Label(tr("Add to the minutes"), systemImage: "plus") }
-                    .menuStyle(.button).buttonStyle(.borderless).fixedSize().foregroundStyle(Ink.quiet)
-            }
         }
-        .font(.reading).lineSpacing(4)
-    }
-
-    private func section(_ title: String, _ symbol: String, _ color: Color, _ section: Minutes.Section, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: Space.s) {
-                SectionTitle(title, symbol, color)
-                if editable { add(section) }
-            }
-            content()
-        }
-    }
-
-    /// The small plus after a heading.
-    private func add(_ section: Minutes.Section) -> some View {
-        Button { append(section) } label: { Image(systemName: "plus").font(.detail.weight(.semibold)).foregroundStyle(Ink.quiet).target() }
-            .buttonStyle(.plain).help(tr("Add a line")).accessibilityLabel(tr("Add a line"))
-    }
-
-    private func append(_ section: Minutes.Section) {
-        withMotion { fresh = Slot(section: section, index: minutes.add(to: section)) }
-    }
-
-    private func remove(_ index: Int, _ section: Minutes.Section) {
-        fresh = nil
-        withMotion { minutes.remove(index, from: section) }
-    }
-
-    /// A topic keeps its name unless it is empty altogether, then it goes.
-    private func rename(_ topic: Int, _ title: String) {
-        fresh = nil
-        guard minutes.topics.indices.contains(topic) else { return }
-        if !title.isEmpty { minutes.topics[topic].title = title } else if minutes.topics[topic].points.isEmpty { minutes.topics.remove(at: topic) }
-    }
-
-    private func points(_ section: Minutes.Section, _ list: Binding<[Minutes.Point]>) -> some View {
-        ForEach(list.wrappedValue.indices, id: \.self) { i in
-            PointRow(player: player, point: list.safe(i, .init("")), editable: editable, isNew: fresh == Slot(section: section, index: i), remove: { remove(i, section) }) {
-                menu(section, i, list.wrappedValue[i].t)
-            }
-        }
-    }
-
-    /// What can be done with a line, for its "…" and its context menu.
-    @ViewBuilder private func menu(_ section: Minutes.Section, _ index: Int, _ time: Double?) -> some View {
-        if let time { Button(tr("Play from \(clock(time))"), systemImage: "play") { player.play(from: time) } }
-        if section != .actions { Button(tr("Make it a task"), systemImage: "checklist") { withMotion { minutes.makeTask(index, from: section) } } }
-        Divider()
-        Button(tr("Move up"), systemImage: "arrow.up") { withMotion { minutes.move(index, by: -1, in: section) } }.disabled(index == 0)
-        Button(tr("Move down"), systemImage: "arrow.down") { withMotion { minutes.move(index, by: 1, in: section) } }.disabled(index >= minutes.count(section) - 1)
-        Divider()
-        Button(tr("Delete"), systemImage: "trash", role: .destructive) { remove(index, section) }
+        .padding(.horizontal, -gutter)
+        .focusedSceneValue(\.minutesEditor, editable ? controller : nil)
     }
 }
 
-/// One line of a list. The pointer on it lights its moment and shows its menu.
-private struct PointRow<Items: View>: View {
+private struct DocumentText: NSViewRepresentable {
+    let controller: DocumentController
+    let blocks: [Minutes.Block]
+    let version: String
     let player: Player
-    @Binding var point: Minutes.Point
+    let people: [Attendee]
     let editable: Bool
-    let isNew: Bool
-    let remove: () -> Void
-    @ViewBuilder let items: Items
-    @State private var hovering = false
+    let gutter: CGFloat
+    let save: ([Minutes.Block]) -> Void
+
+    func makeCoordinator() -> DocumentController { controller }
+
+    func makeNSView(context _: Context) -> EditorTextView {
+        let view = EditorTextView.make(gutter: gutter, editable: editable)
+        controller.attach(view)
+        return view
+    }
+
+    func updateNSView(_ view: EditorTextView, context _: Context) {
+        controller.player = player
+        if controller.attendees != people {
+            controller.attendees = people
+            view.needsDisplay = true
+        }
+        controller.take(blocks, key: version, save: save)
+    }
+
+    static func dismantleNSView(_ view: EditorTextView, coordinator: DocumentController) { coordinator.detach(view) }
+}
+
+/// The blocks to choose from after a '/', the chosen one lit; typing narrows them down.
+private struct SlashMenu: View {
+    let state: SlashMenuState
+    let choose: (BlockChoice) -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 11) {
-            Circle().fill(.tertiary).frame(width: 5, height: 5).frame(width: 18).offset(y: -3).accessibilityHidden(true)
-            if editable {
-                EditableText(text: Binding(get: { point.text }, set: { if $0.isEmpty { remove() } else { point.text = $0 } }), placeholder: tr("New line"), isNew: isNew)
-            } else {
-                Text(point.text).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(state.choices.enumerated()), id: \.element) { i, choice in
+                Button { choose(choice) } label: {
+                    HStack(spacing: Space.s) {
+                        Image(systemName: choice.symbol).frame(width: 20).foregroundStyle(i == state.selected ? AnyShapeStyle(.white) : AnyShapeStyle(Ink.quiet))
+                        Text(choice.title)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, Space.s).frame(height: 28)
+                    .foregroundStyle(i == state.selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    .background(i == state.selected ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(i == state.selected ? .isSelected : [])
             }
-            Spacer(minLength: 0)
-            if let t = point.t { TimeChip(time: t, player: player, lit: hovering) }
         }
-        .lineTools(editable, $hovering) { items }
+        .font(.detail)
+        .padding(6).frame(width: 220)
+        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: Radius.card))
+        .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.primary.opacity(0.1)) }
+        .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
     }
 }
 
-private struct TaskRow<Items: View>: View {
-    let player: Player
-    @Binding var action: Minutes.Action
-    let people: [String]
-    let editable: Bool
-    let isNew: Bool
-    let remove: () -> Void
-    @ViewBuilder let items: Items
-    @State private var hovering = false
-    @State private var dating = false
-    @State private var naming = false
+/// The dark bar over selected words: what Notes keeps under "Aa", one click away.
+private struct SelectionBar: View {
+    let editor: DocumentController
+    static let width: CGFloat = 244
+    @State private var formatting = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 9) {
-            Button { withMotion { action.done.toggle() } } label: {
-                Image(systemName: action.done ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(action.done ? AnyShapeStyle(Ink.done) : AnyShapeStyle(Ink.quiet))
-                    .target()
-            }
-            .buttonStyle(.plain).disabled(!editable).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 6 }
-            .accessibilityLabel(action.done ? tr("Done") : tr("Not done")).accessibilityHint(action.task)
-            VStack(alignment: .leading, spacing: 5) {
-                Group {
-                    if editable {
-                        EditableText(text: Binding(get: { action.task }, set: { if $0.isEmpty { remove() } else { action.task = $0 } }), placeholder: tr("New task"), isNew: isNew)
-                    } else {
-                        Text(action.task).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .strikethrough(action.done).foregroundStyle(action.done ? AnyShapeStyle(Ink.quiet) : AnyShapeStyle(.primary))
-                if editable {
-                    HStack(spacing: Space.s) {
-                        owner
-                        due
-                    }
-                } else if action.owner != nil || action.due != nil {
-                    Text([action.owner, action.due].compactMap(\.self).joined(separator: " · ")).font(.detail).foregroundStyle(Ink.quiet)
-                }
-            }
-            Spacer(minLength: 0)
-            if let t = action.t { TimeChip(time: t, player: player, lit: hovering) }
+        HStack(spacing: 2) {
+            button(.bold, "bold", .bold)
+            button(.italic, "italic", .italic)
+            button(.underline, "underline", .underline)
+            button(.strikethrough, "strikethrough", .strikethrough)
+            button(.highlight, "highlighter", .highlight)
+            button(.link, "link", nil)
+            Button { formatting = true } label: { Text(verbatim: "Aa").font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 28).contentShape(.rect) }
+                .buttonStyle(.plain).help(tr("Text style")).accessibilityLabel(tr("Text style"))
+                .popover(isPresented: $formatting, arrowEdge: .bottom) { FormatPopover(editor: editor) }
         }
-        .lineTools(editable, $hovering) { items }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 6).frame(width: Self.width, height: 36)
+        .background(Ink.bar, in: .rect(cornerRadius: Radius.chip))
+        .overlay { RoundedRectangle(cornerRadius: Radius.chip).strokeBorder(.white.opacity(0.14)) }
+        .shadow(color: .black.opacity(0.22), radius: 12, y: 5)
     }
 
-    /// Who does it: somebody from the meeting, or a name typed in.
-    private var owner: some View {
-        Menu {
-            ForEach(people, id: \.self) { name in
-                Toggle(name, isOn: Binding(get: { action.owner == name }, set: { action.owner = $0 ? name : nil }))
+    private func button(_ command: EditorCommand, _ symbol: String, _ style: RichText.Style?) -> some View {
+        let isOn = style.map(editor.activeStyle.contains) == true
+        return Button { editor.perform(command) } label: {
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 28)
+                .background(.white.opacity(isOn ? 0.2 : 0), in: .rect(cornerRadius: 6)).contentShape(.rect)
+        }
+        .buttonStyle(.plain).help(command.name).accessibilityLabel(command.name).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Styles, marks and lists, as Notes has them under "Aa".
+struct FormatPopover: View {
+    let editor: DocumentController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                mark(.bold, "bold", .bold)
+                mark(.italic, "italic", .italic)
+                mark(.underline, "underline", .underline)
+                mark(.strikethrough, "strikethrough", .strikethrough)
+                mark(.highlight, "highlighter", .highlight)
+                mark(.link, "link", nil)
             }
+            .padding(.bottom, Space.xs)
             Divider()
-            Button(tr("Somebody else…")) { naming = true }
-            if action.owner != nil { Button(tr("Nobody")) { action.owner = nil } }
-        } label: {
-            Label(action.owner ?? tr("Owner"), systemImage: "person").labelGap(4).chip()
+            style(.title, Font.title.weight(.bold), .title)
+            style(.heading, Font.title2.weight(.bold), .heading)
+            style(.subheading, Font.title3.weight(.semibold), .subheading)
+            style(.body, Font.body, .paragraph)
+            Divider()
+            style(.checklist, .body, .task)
+            style(.bulleted, .body, .bullet)
+            style(.numbered, .body, .numbered)
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .foregroundStyle(Ink.quiet).opacity(action.owner != nil || hovering || naming ? 1 : 0)
-        .accessibilityLabel(action.owner.map { tr("Owner: \($0)") } ?? tr("Choose an owner"))
-        .popover(isPresented: $naming, arrowEdge: .bottom) {
-            TextField(tr("Name"), text: Binding(get: { action.owner ?? "" }, set: { action.owner = $0.isEmpty ? nil : $0 }))
-                .textFieldStyle(.roundedBorder).onSubmit { naming = false }.frame(width: 200).padding(Space.m)
+        .padding(Space.s).frame(width: 232)
+    }
+
+    private func mark(_ command: EditorCommand, _ symbol: String, _ style: RichText.Style?) -> some View {
+        let isOn = style.map(editor.activeStyle.contains) == true
+        return Button { editor.run(command) } label: {
+            Image(systemName: symbol).frame(width: 32, height: 28)
+                .background(isOn ? AnyShapeStyle(Ink.mine.opacity(0.18)) : AnyShapeStyle(.primary.opacity(0.06)), in: .rect(cornerRadius: 6))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain).help(command.name).accessibilityLabel(command.name).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func style(_ command: EditorCommand, _ font: Font, _ kind: Minutes.Block.Kind) -> some View {
+        Button { editor.run(command) } label: {
+            HStack {
+                Text(command.name).font(font)
+                Spacer()
+                if editor.activeKind == kind { Image(systemName: "checkmark").font(.detail.weight(.semibold)).foregroundStyle(Ink.mine) }
+            }
+            .padding(.horizontal, Space.s).frame(minHeight: 28).contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(editor.activeKind == kind ? .isSelected : [])
+    }
+}
+
+/// The buttons of the minutes in the toolbar, as in Notes: styles, a checklist, a table.
+struct FormatTools: View {
+    let editor: DocumentController
+    @State private var formatting = false
+
+    var body: some View {
+        Button { formatting = true } label: { Label(tr("Text style"), systemImage: "textformat") }
+            .help(tr("Text style"))
+            .popover(isPresented: $formatting, arrowEdge: .bottom) { FormatPopover(editor: editor) }
+        Button { editor.run(.checklist) } label: { Label(tr("Checklist"), systemImage: "checklist") }.help(tr("Checklist"))
+        Button { editor.run(.table) } label: { Label(tr("Table"), systemImage: "tablecells") }.help(tr("Table"))
+    }
+}
+
+/// A name or an address typed in a popover.
+struct NameField: View {
+    @State var name: String
+    var prompt = tr("Name")
+    let commit: (String) -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(prompt, text: $name)
+            .textFieldStyle(.roundedBorder).focused($focused).onSubmit { commit(name) }
+            .frame(width: 240).padding(Space.m)
+            .onAppear { focused = true }
+    }
+}
+
+/// By when: a day from the calendar, or words such as "before the freeze".
+struct DueEditor: View {
+    @State var action: Minutes.Action
+    let change: (Minutes.Action) -> Void
+    let done: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            DatePicker(tr("Date"), selection: Binding(get: { action.day ?? .now }, set: { action.day = $0 }), displayedComponents: .date)
+                .datePickerStyle(.graphical).labelsHidden()
+            TextField(tr("Or in words"), text: Binding(get: { action.due ?? "" }, set: { text in
+                // Words of the user's own say no day a reminder could use.
+                action.due = text.isEmpty ? nil : text
+                action.dueDate = nil
+            })).textFieldStyle(.roundedBorder).onSubmit(done)
+            HStack {
+                Button(tr("No date")) {
+                    action.day = nil
+                    done()
+                }
+                Spacer()
+                Button(tr("Done"), action: done).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(Space.l).frame(width: 260)
+        .onChange(of: action) { change(action) }
+    }
+}
+
+extension FocusedValues {
+    private struct EditorKey: FocusedValueKey { typealias Value = DocumentController }
+    var minutesEditor: DocumentController? {
+        get { self[EditorKey.self] }
+        set { self[EditorKey.self] = newValue }
+    }
+}
+
+/// The Format menu, for the minutes being written in.
+struct FormatCommands: Commands {
+    let model: AppModel
+    @FocusedValue(\.minutesEditor) private var editor
+
+    var body: some Commands {
+        // Read here, so that the menu changes with the language.
+        let _ = model.settings.appLanguage
+        CommandMenu(tr("Format")) {
+            items([.title, .heading, .subheading, .body])
+            Divider()
+            items([.checklist, .bulleted, .numbered, .table])
+            Divider()
+            items([.bold, .italic, .underline, .strikethrough, .highlight, .link])
+            Divider()
+            items([.tick, .moveUp, .moveDown])
+            Divider()
+            items([.pastePlain, .find])
         }
     }
 
-    /// By when: a day from the calendar, or words such as "before the freeze".
-    private var due: some View {
-        Button { dating = true } label: {
-            Label(action.due ?? tr("Date"), systemImage: "calendar").labelGap(4).chip()
-        }
-        .buttonStyle(.plain).foregroundStyle(Ink.quiet).opacity(action.due != nil || hovering || dating ? 1 : 0)
-        .accessibilityLabel(action.due.map { tr("Due: \($0)") } ?? tr("Choose a date"))
-        .popover(isPresented: $dating, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: Space.m) {
-                DatePicker(tr("Date"), selection: Binding(get: { action.day ?? .now }, set: { action.day = $0 }), displayedComponents: .date)
-                    .datePickerStyle(.graphical).labelsHidden()
-                TextField(tr("Or in words"), text: Binding(get: { action.due ?? "" }, set: { text in
-                    // Words of the user's own say no day a reminder could use.
-                    action.due = text.isEmpty ? nil : text
-                    action.dueDate = nil
-                })).textFieldStyle(.roundedBorder).onSubmit { dating = false }
-                HStack {
-                    Button(tr("No date")) {
-                        action.day = nil
-                        dating = false
-                    }
-                    Spacer()
-                    Button(tr("Done")) { dating = false }.keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding(Space.l).frame(width: 260)
+    private func items(_ commands: [EditorCommand]) -> some View {
+        ForEach(commands, id: \.self) { command in
+            Button(command.name) { editor?.perform(command) }
+                .keyboardShortcut(command.keyboardShortcut)
+                .disabled(editor?.isFocused != true)
         }
     }
 }
 
-private extension View {
-    /// The "…" of a line, in the margin beside it so that the times keep their edge, and the same things on a right click.
-    /// The pointer counts as on the line while it is on the way to the "…".
-    func lineTools(_ editable: Bool, _ hovering: Binding<Bool>, @ViewBuilder items: () -> some View) -> some View {
-        let menu = items()
-        return overlay(alignment: .topTrailing) { if editable { MoreMenu(shown: hovering.wrappedValue) { menu }.offset(x: 30) } }
-            .padding(.trailing, 32).contentShape(.rect).onHover { hovering.wrappedValue = $0 }.padding(.trailing, -32)
-            .contextMenu { if editable { menu } }
+private extension EditorCommand {
+    /// The shortcut as SwiftUI says it, to show it in the menu.
+    var keyboardShortcut: KeyboardShortcut? {
+        guard let shortcut else { return nil }
+        let key: KeyEquivalent = self == .moveUp ? .upArrow : self == .moveDown ? .downArrow : KeyEquivalent(shortcut.key)
+        var modifiers: SwiftUI.EventModifiers = []
+        if shortcut.modifiers.contains(.command) { modifiers.insert(.command) }
+        if shortcut.modifiers.contains(.shift) { modifiers.insert(.shift) }
+        if shortcut.modifiers.contains(.option) { modifiers.insert(.option) }
+        if shortcut.modifiers.contains(.control) { modifiers.insert(.control) }
+        return KeyboardShortcut(key, modifiers: modifiers)
     }
 }
