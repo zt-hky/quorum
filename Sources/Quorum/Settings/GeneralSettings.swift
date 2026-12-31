@@ -1,0 +1,201 @@
+import QuorumCore
+import SwiftUI
+
+struct GeneralSettings: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Form {
+            Section {
+                LanguagePicker(model: model)
+                LoginSwitch(model: model)
+                ShortcutField(model: model)
+            }
+            Section(tr("When a call starts")) {
+                Toggle(isOn: $model.settings.detectCalls) { CardLabel() }
+                ExtensionRows(model: model)
+                Toggle(isOn: $model.settings.readTabs) {
+                    Text(tr("Take names from browser tabs"))
+                    Text(tr("Safari, Chrome and browsers built on Chrome. macOS asks the first time."))
+                }
+                Toggle(isOn: Permissions.calendarSwitch(model)) {
+                    Text(tr("Take names from Calendar"))
+                    Text(tr("Names a recording after the event that is on."))
+                }
+            }
+            Section(tr("While recording")) {
+                Toggle(isOn: $model.settings.liveTranscript) {
+                    Text(tr("Live transcript"))
+                    Text(tr("Shows the words while they are said. A light model (\(size(model.models.wanted(.live).bytes))) listens along on this Mac and steps back when the Mac is busy, hot or saving its battery."))
+                }
+            }
+            PanelSettings(model: model)
+            Section {
+                LabeledContent {
+                    Button(tr("Set up again…"), action: model.openSetup)
+                } label: {
+                    Text(tr("Set-up"))
+                    Text(tr("Check the sound, the models and how calls are noticed."))
+                }
+            }
+        }.formStyle(.grouped)
+    }
+}
+
+private struct CardLabel: View {
+    var body: some View {
+        Text(tr("Show a card when I join a call"))
+        Text(tr("In the browser, Teams, Zoom, Slack, FaceTime, Zalo… Quorum sees that the microphone is in use and hears nothing until you record."))
+    }
+}
+
+private struct LoginSwitch: View {
+    let model: AppModel
+    @State private var isOn = LoginItem.isOn
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Text(tr("Open Quorum at login"))
+            Text(tr("So the card can appear whenever you join a call."))
+        }
+        .onChange(of: isOn) { isOn = LoginItem.set(isOn, model) }
+    }
+}
+
+/// The two switches of the set-up; Settings has them among others.
+struct CallSwitches: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Toggle(isOn: $model.settings.detectCalls) { CardLabel() }
+        LoginSwitch(model: model)
+    }
+}
+
+// MARK: - Shortcut
+
+/// Click, press the new keys, done.
+private struct ShortcutField: View {
+    @Bindable var model: AppModel
+    @State private var listening: Any?
+    @State private var problem: String?
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                if model.settings.shortcut != .standard, listening == nil { Button(tr("Reset")) { take(.standard) }.buttonStyle(.link) }
+                Button { listening == nil ? listen() : stop() } label: {
+                    Text(listening == nil ? model.settings.shortcut.label : tr("Press the keys…")).monospacedDigit().frame(minWidth: 96)
+                }
+                .accessibilityLabel(tr("Shortcut to record and stop")).accessibilityValue(model.settings.shortcut.label).accessibilityHint(tr("Click, then press the new keys"))
+            }
+        } label: {
+            Text(tr("Shortcut to record and stop"))
+            if let problem { Text(problem).foregroundStyle(Ink.warning) } else if HotKey.isTaken {
+                Text(tr("Another app has taken this shortcut. Choose a different one.")).foregroundStyle(Ink.warning)
+            } else { Text(tr("Works in every app.")) }
+        }
+        .onDisappear(perform: stop)
+    }
+
+    private func listen() {
+        problem = nil
+        HotKey.pause()
+        listening = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated { press(event) }
+            return nil
+        }
+    }
+
+    private func stop() {
+        guard let listening else { return }
+        NSEvent.removeMonitor(listening)
+        self.listening = nil
+        HotKey.resume()
+    }
+
+    private func press(_ event: NSEvent) {
+        let flags = event.modifierFlags, code = Int(event.keyCode)
+        let modifiers = [(NSEvent.ModifierFlags.control, Shortcut.Modifiers.control), (.option, .option), (.shift, .shift), (.command, .command)]
+            .reduce(into: Shortcut.Modifiers()) { if flags.contains($1.0) { $0.insert($1.1) } }
+        // Escape alone gives up.
+        if code == 53, modifiers.isEmpty { return stop() }
+        let key = Shortcut.name(ofKey: code) ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? ""
+        let new = Shortcut(code: code, modifiers: modifiers, key: key)
+        guard new.isUsable else { return problem = tr("Add ⌃ or ⌘, so that the shortcut does not get in the way of typing.") }
+        stop()
+        take(new)
+    }
+
+    private func take(_ new: Shortcut) {
+        if HotKey.use(new) {
+            model.settings.shortcut = new
+            problem = nil
+        } else { problem = tr("\(new.label) is taken by macOS or another app.") }
+    }
+}
+
+// MARK: - Browser extension
+
+/// The names of the people in web calls: a switch, how to add the extension, and what it sees.
+struct ExtensionRows: View {
+    let model: AppModel
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { model.settings.meetNames }, set: { on in
+            model.settings.meetNames = on
+            if on { model.installExtension() }
+        })) {
+            Text(tr("Speaker names in web calls"))
+            Text(tr("A browser extension tells Quorum who is speaking in Google Meet, Microsoft Teams and Zoom. Works in Chrome, Dia, Arc, Edge and Brave."))
+        }
+        if model.settings.meetNames {
+            if model.meet.isConnected { ExtensionStatus(meet: model.meet) } else {
+                LabeledContent {
+                    Button(tr("Show folder")) { NSWorkspace.shared.activateFileViewerSelecting([model.extensionFolder]) }
+                } label: {
+                    Text(tr("Add it to your browser"))
+                    Text(tr("Open chrome://extensions, turn on Developer mode, then drag the folder “Quorum for Google Meet” onto that page."))
+                }
+            }
+        }
+    }
+}
+
+/// One line on what the extension sees, and everything about it that can be sent along with a report.
+private struct ExtensionStatus: View {
+    let meet: MeetLink
+
+    var body: some View {
+        let health = meet.health
+        let knowsMe = health.map { meet.knowsName(in: $0.service) } ?? false
+        // A problem of a call that is over says little about the next one, except for an old extension.
+        let problem = health?.problem(knowsMe: knowsMe).flatMap { meet.call != nil || $0 == .oldExtension ? $0 : nil }
+        LabeledContent {
+            if let health {
+                Button(tr("Copy diagnosis")) {
+                    let app = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(health.diagnosis(app: app, browser: meet.browser, knowsMe: knowsMe), forType: .string)
+                }
+                .help(tr("Numbers and versions only, no names and nothing said"))
+            }
+        } label: { Verdict(isGood: problem == nil, text: line(health, problem)) }
+    }
+
+    private func line(_ health: CallHealth?, _ problem: CallHealth.Problem?) -> String {
+        if problem == .oldExtension { return tr("The extension in your browser is an old one. Reload it once at chrome://extensions.") }
+        guard let health, meet.call != nil else {
+            return health?.version.map { tr("Extension \($0) connected") } ?? tr("Extension connected")
+        }
+        switch problem {
+        case .noPeople: return tr("\(health.service): no participants found. The page may have changed; copy the diagnosis and report it.")
+        case .noNames: return tr("\(health.service): the names on the page cannot be read. Copy the diagnosis and report it.")
+        case .noSelf: return tr("\(health.service): your own name was not found. Open the participants panel or your account menu once.")
+        case .noVoices: return tr("\(health.service): no sign yet of who speaks. Turn on captions in the call, or keep its tab in sight.")
+        case .oldExtension, nil:
+            let speaking = meet.speaking.isEmpty ? tr("nobody speaking") : tr("\(meet.speaking.joined(separator: ", ")) speaking")
+            return tr("\(health.service): \(meet.people.count) people seen, \(speaking)")
+        }
+    }
+}

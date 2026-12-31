@@ -1,0 +1,1 @@
+[{"id":"7C53A2BF-4E69-4E12-A332-0ED15BC9AD60","name":"Lan","samples":[{"meeting":"2026-12-30-100640-ab12","seconds":24,"speaker":"s1","vector":[0.99503714,0.09950372,0,0]}]},{"id":"71472A50-8ED4-4DD0-8216-45ABDCC12698","name":"Minh","samples":[{"meeting":"2026-12-30-100640-ab12","seconds":18,"speaker":"s2","vector":[0,0.99503714,0.09950372,0]}]}]

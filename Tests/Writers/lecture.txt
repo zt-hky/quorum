@@ -1,0 +1,45 @@
+# kind: lecture
+# title: Buổi 6
+# date: 2026-10-21T13:30:00+07:00
+# names: Thầy Sơn, Sơn
+# facts: 256 | 16 | 4 KB, 4KB, 4 kilobyte, 4096 | 95%, 95 phần trăm, 95 percent | 100 nano, 100 ns, 100ns | 2/11, 2 tháng 11, 2026-11-02 | 20%, 20 phần trăm | 1968 | 12 bit, 12-bit
+# terms: page table | TLB | virtual memory | page fault | thrashing | working set | Linux | huge page
+# owner: 
+# never: 8 KB | 90%
+[00:03] Thầy Sơn: Rồi, chào các em, chúng ta bắt đầu buổi 6. Hôm trước mình đã học về process và thread, hôm nay mình sang phần rất quan trọng của môn hệ điều hành, đó là virtual memory, bộ nhớ ảo.
+[00:19] Thầy Sơn: Trước hết các em trả lời thầy một câu. Máy của các em có 16 gigabyte RAM. Các em mở Chrome, mở Visual Studio, mở game, tổng cộng nó xin tới 25 gigabyte. Tại sao máy vẫn chạy được?
+[00:36] Sinh viên 1: Dạ vì nó có swap ạ.
+[00:39] Thầy Sơn: Swap là một phần. Còn gì nữa? Không ai à. Cái thứ hai là, xin không có nghĩa là dùng. Một chương trình nó xin 1 gigabyte, nhưng mà nó mới ghi vào 10 megabyte, thì hệ điều hành chỉ cấp thật 10 megabyte thôi. Cái này gọi là demand paging, cấp phát theo nhu cầu.
+[01:02] Thầy Sơn: Thế thì ý tưởng của virtual memory là thế này. Mỗi process nó tưởng là nó có cả một không gian địa chỉ riêng, bắt đầu từ không. Địa chỉ mà chương trình dùng gọi là virtual address, địa chỉ ảo. Còn địa chỉ thật trên thanh RAM gọi là physical address, địa chỉ vật lý. Ở giữa có một phần cứng tên là MMU, memory management unit, nó dịch từ ảo sang vật lý.
+[01:31] Thầy Sơn: Tại sao phải làm phức tạp như thế? Có ba lý do. Các em ghi lại nhé. Một là isolation, cách ly, process này không đọc được bộ nhớ của process kia. Hai là tiện cho người lập trình, không phải lo chương trình nằm ở đâu trong RAM. Ba là dùng được nhiều hơn RAM thật.
+[01:53] Thầy Sơn: Rồi, dịch thế nào. Nếu mà dịch từng byte một thì cái bảng nó to bằng cả bộ nhớ, đúng không. Cho nên người ta chia bộ nhớ thành từng khối, gọi là page, trang. Kích thước phổ biến nhất là 4 KB, tức là 4096 byte. Trên RAM thì cái khối đấy gọi là frame, khung.
+[02:15] Thầy Sơn: Với page 4 KB thì các em cần 12 bit để chỉ vị trí bên trong page, vì hai mũ mười hai bằng 4096. 12 bit thấp đó gọi là offset, nó không thay đổi khi dịch. Phần còn lại ở trên gọi là virtual page number. Cái mà MMU dịch chỉ là cái page number thôi.
+[02:38] Thầy Sơn: Cái bảng để tra gọi là page table, bảng trang. Mỗi process có một cái page table riêng. Mỗi dòng trong bảng gọi là page table entry, nó chứa số frame, cộng với mấy cái bit điều khiển: present bit cho biết trang có đang ở trong RAM không, dirty bit cho biết đã bị ghi hay chưa, rồi quyền đọc, ghi, thực thi.
+[03:04] Sinh viên 2: Thầy ơi, thế cái page table nó nằm ở đâu ạ?
+[03:08] Thầy Sơn: Câu hỏi rất hay. Nó nằm ở trong RAM. Và đấy chính là vấn đề. Vì nếu page table nằm trong RAM thì mỗi lần đọc một biến, em phải đọc RAM hai lần, một lần để tra bảng, một lần để đọc dữ liệu. Thế là chậm gấp đôi.
+[03:26] Thầy Sơn: Với hệ thống 64 bit thì còn tệ hơn, vì cái bảng quá lớn nên người ta phải chia thành bốn cấp, gọi là multi-level page table. Tức là để dịch một địa chỉ thì phải đọc RAM bốn lần, cộng một lần đọc dữ liệu là năm.
+[03:45] Thầy Sơn: Giải pháp là gì? Là cache. Người ta làm một cái cache nhỏ, cực nhanh, nằm trong CPU, chỉ để nhớ những lần dịch gần đây. Tên nó là TLB, translation lookaside buffer. Cái này chắc chắn thi nhé, các em đánh dấu vào.
+[04:04] Thầy Sơn: Mình làm một ví dụ tính toán. Giả sử một lần đọc RAM mất 100 nano giây, TLB hit thì coi như là không mất thời gian, và page table một cấp. Nếu TLB hit rate là 95%, thì trung bình một lần truy cập mất bao lâu?
+[04:23] Sinh viên 3: Dạ 105 nano giây ạ.
+[04:26] Thầy Sơn: Đúng rồi, em giải thích cho cả lớp đi.
+[04:29] Sinh viên 3: Dạ thì 95 phần trăm là mất 100, còn 5 phần trăm thì phải đọc hai lần là 200. Cộng lại là 95 cộng 10 bằng 105 ạ.
+[04:40] Thầy Sơn: Chính xác. Công thức này gọi là effective access time. So với không có TLB là 200, thì mình gần như không mất gì cả. Đấy là lý do vì sao TLB nhỏ, trong bài này thầy cho là 256 entry, mà vẫn hiệu quả. Nó hiệu quả vì chương trình có tính locality, tức là hay truy cập lại những chỗ gần nhau.
+[05:06] Sinh viên 2: Thầy ơi, 256 entry nhân 4 KB thì chỉ có 1 megabyte thôi, thế chương trình dùng nhiều hơn 1 megabyte thì sao ạ?
+[05:15] Thầy Sơn: Giỏi. Cái em vừa tính gọi là TLB reach. Đúng là chỉ có 1 megabyte. Nên với những chương trình như database, dùng hàng chục gigabyte, thì TLB miss rất nhiều. Cách giải quyết là dùng huge page, trang lớn, 2 megabyte thay vì 4 KB. Linux có hỗ trợ, các em nào sau này làm database thì sẽ gặp.
+[05:41] Thầy Sơn: Nhưng mà huge page cũng có nhược điểm, đó là internal fragmentation, tức là em chỉ cần 10 KB nhưng mà nó cấp cả 2 megabyte thì lãng phí.
+[05:53] Thầy Sơn: Rồi, sang phần tiếp theo, page fault. Khi chương trình truy cập một trang mà present bit bằng không, thì MMU báo lỗi cho hệ điều hành, đấy là page fault. Lưu ý là page fault không phải là lỗi của chương trình nhé. Nhiều bạn hay nhầm với segmentation fault.
+[06:13] Thầy Sơn: Các bước xử lý page fault, các em ghi đúng thứ tự cho thầy. Bước một, hệ điều hành kiểm tra địa chỉ có hợp lệ không, không hợp lệ thì mới là segmentation fault. Bước hai, tìm một frame trống, nếu không có thì phải đuổi một trang ra. Bước ba, đọc trang từ đĩa vào frame. Bước bốn, cập nhật page table. Bước năm, chạy lại cái lệnh vừa bị lỗi.
+[06:42] Sinh viên 1: Thầy ơi, đuổi trang nào ra thì hệ điều hành chọn thế nào ạ?
+[06:47] Thầy Sơn: Đấy là page replacement, thuật toán thay thế trang. Có mấy cái: FIFO, vào trước ra trước, đơn giản nhưng mà kém. Optimal là đuổi cái trang lâu nhất nữa mới dùng tới, tốt nhất nhưng mà không làm được vì phải biết tương lai. LRU, least recently used, đuổi trang lâu nhất chưa được dùng, là gần đúng của optimal.
+[07:14] Thầy Sơn: Trong thực tế thì LRU chính xác rất tốn, nên là Linux dùng một dạng gần đúng, với hai danh sách active và inactive. Cái chi tiết của Linux thì không thi, các em biết thôi.
+[07:28] Thầy Sơn: Cuối cùng là một hiện tượng, gọi là thrashing. Khi mà tổng số trang các process cần nhiều hơn RAM, thì hệ thống cứ đuổi trang này ra rồi lại phải đọc nó vào ngay, CPU thì ngồi chờ đĩa. Máy treo cứng, đèn ổ cứng nháy liên tục, các em chắc là gặp rồi.
+[07:49] Thầy Sơn: Năm 1968, Peter Denning đưa ra khái niệm working set, tức là tập các trang mà một process thực sự cần trong một khoảng thời gian. Nếu tổng working set của mọi process lớn hơn RAM thì phải tạm dừng bớt process đi, chứ không phải là cho thêm process vào.
+[08:11] Sinh viên 3: Thầy ơi, thế thêm RAM có hết thrashing không ạ?
+[08:15] Thầy Sơn: Có, thêm RAM là cách đơn giản nhất. Hoặc là đóng bớt Chrome.
+[08:21] Thầy Sơn: Rồi, tóm lại buổi hôm nay các em cần nhớ: một là vì sao cần virtual memory, hai là cách dịch địa chỉ với page table, ba là TLB và cách tính effective access time, bốn là năm bước xử lý page fault, năm là thrashing và working set.
+[08:41] Thầy Sơn: Về bài tập. Bài tập lớn số 2 là viết một chương trình mô phỏng ba thuật toán thay thế trang: FIFO, LRU với Optimal, đếm số page fault của mỗi cái. Viết bằng C hoặc Python đều được. Hạn nộp là ngày 2 tháng 11, nộp trên hệ thống, không nhận qua email. Bài này tính 20% điểm môn học.
+[09:07] Sinh viên 2: Dạ thầy ơi, làm nhóm được không ạ?
+[09:10] Thầy Sơn: Được, nhóm tối đa ba người. Nhớ ghi tên đầy đủ.
+[09:15] Sinh viên 1: Thế thi giữa kỳ thì vào tuần nào ạ?
+[09:18] Thầy Sơn: Thi giữa kỳ thì thầy chưa có lịch chính thức, phòng đào tạo chưa trả lời. Khoảng giữa tháng 11. Có lịch thì thầy báo lên nhóm lớp.
+[09:30] Thầy Sơn: Trước buổi sau các em đọc trước chương 10 trong sách, phần file system. Thôi, hôm nay dừng ở đây, chào các em.

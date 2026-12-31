@@ -1,0 +1,71 @@
+# kind: oneOnOne
+# title: Ngọc / Phong
+# date: 2026-10-08T16:00:00+07:00
+# names: Ngọc, Phong
+# facts: 8,5, 8.5 | 15/12, 15 tháng 12, 2026-12-15 | 12% | 3 tháng, ba tháng | 60 triệu, 60 million | 4 giờ, bốn giờ, 4 tiếng, bốn tiếng
+# terms: senior | promotion | design doc | on-call | AWS | code review
+# owner: Phong = design doc, billing | Ngọc = HR, ngân sách, budget, on-call, Dũng
+# never: Quang | 20%
+[00:02] Ngọc: Phong ngồi đi em. Dạo này thế nào, tuần vừa rồi có mệt không?
+[00:08] Phong: Dạ cũng hơi mệt chị ạ. Tuần rồi em on-call mà đúng đợt cái payment gateway nó chập chờn, em bị gọi dậy hai đêm liền, một đêm là hai giờ sáng, một đêm là bốn rưỡi.
+[00:21] Ngọc: Ừ chị có thấy trên PagerDuty. Thế em có nghỉ bù chưa?
+[00:26] Phong: Dạ chưa, tại vì em thấy cái sprint này cũng đang gấp.
+[00:31] Ngọc: Không được, cái này phải nghỉ. Em nghỉ bù thứ sáu tuần này đi, chị duyệt luôn. Cái sprint thì để chị nói với anh Dũng dời một cái story sang sprint sau.
+[00:43] Phong: Dạ vâng, thế thì em cảm ơn chị. Em cũng muốn nói luôn về chuyện on-call, là em thấy cái rotation của mình có bốn người thôi, nên là cứ bốn tuần là tới lượt, mà cái alert thì nhiều cái là noise. Em đếm tuần vừa rồi có 63 cái alert, mà thực sự phải làm gì đó thì chỉ có 7 cái.
+[01:08] Ngọc: 63 mà có 7 cái là thật thôi à?
+[01:11] Phong: Vâng. Phần còn lại là kiểu CPU lên 80 phần trăm trong một phút xong nó tự xuống.
+[01:18] Ngọc: Thế em có đề xuất gì không?
+[01:20] Phong: Em nghĩ là mình dành ra một buổi để dọn lại mấy cái alert rule. Em sẵn sàng làm, nhưng mà em cần khoảng bốn tiếng, mà trong sprint thì chưa có chỗ cho nó.
+[01:32] Ngọc: Ok, bốn tiếng thì được, em cứ làm trong sprint tới, chị sẽ thêm vào. Còn chuyện thêm người vào rotation thì chị phải nói chuyện với anh Dũng, để hai team gộp on-call lại, như vậy là được tám người. Chị sẽ hỏi anh ấy trong tuần này.
+[01:50] Phong: Dạ, tám người thì đỡ hơn nhiều.
+[01:53] Ngọc: Rồi, giờ mình nói về cái chính nhé. Lần trước mình có nói chuyện là em muốn lên senior. Chị đã đọc cái self review của em, em tự cho mình 8,5 trên 10 về mảng technical.
+[02:07] Phong: Dạ, em có hơi tự tin quá không chị?
+[02:10] Ngọc: Không, chị thấy là hợp lý. Về technical thì chị cũng đồng ý, em xử lý cái migration sang AWS rất là tốt, giảm được 12% chi phí hạ tầng, cái đấy là con số thật, chị đã đưa vào báo cáo cho anh giám đốc.
+[02:26] Phong: Vâng, cái đấy thì em cũng tự hào.
+[02:29] Ngọc: Nhưng mà cái chị thấy còn thiếu để promotion lên senior, đó là cái ảnh hưởng ra ngoài phạm vi task của em. Tức là em làm phần của em rất tốt, nhưng mà mọi người trong team chưa học được nhiều từ em. Ví dụ là code review, em approve rất nhanh, nhưng mà em ít khi để lại comment giải thích.
+[02:52] Phong: Dạ, cái đấy em công nhận. Em thấy là nhiều khi comment nhiều quá thì sợ mấy bạn mới tự ái.
+[03:00] Ngọc: Chị hiểu. Nhưng mà thật ra các bạn ấy lại muốn được góp ý. Hôm trước Thảo nói với chị là bạn ấy rất muốn được anh Phong review kỹ hơn.
+[03:11] Phong: Ồ thế ạ. Em không biết đấy.
+[03:14] Ngọc: Ừ. Thế nên là cái đầu tiên chị muốn em làm, đó là mỗi tuần chọn một cái pull request, review thật kỹ, viết ra lý do. Không cần nhiều, một cái thôi.
+[03:27] Phong: Dạ được chị, em làm được.
+[03:30] Ngọc: Cái thứ hai là design doc. Cấp senior thì phải viết được một cái design doc mà team khác đọc và làm theo được. Em chưa có cái nào cả.
+[03:41] Phong: Vâng. Em đang có ý định viết cho cái phần tách billing service ra khỏi monolith. Cái đấy thì liên quan tới cả team finance với team mobile.
+[03:52] Ngọc: Cái billing đấy hay đấy. Em viết đi. Bao giờ thì có bản nháp đầu tiên?
+[03:58] Phong: Em nghĩ là hai tuần, tức là ngày 22 tháng 10.
+[04:03] Ngọc: Ok, ngày 22 tháng 10 em gửi chị bản nháp, chị đọc trước rồi mình gửi cho mọi người sau.
+[04:10] Phong: Dạ vâng.
+[04:12] Ngọc: Về timeline thì đợt xét promotion tiếp theo hồ sơ phải nộp trước ngày 15 tháng 12. Tức là mình có hơn hai tháng. Chị nói thật là chưa chắc chắn đâu nhé, chị không hứa được, vì cái này còn phải qua hội đồng. Nhưng mà nếu mà em làm được hai cái đấy thì chị sẽ đề cử em.
+[04:34] Phong: Dạ em hiểu ạ. Thế nếu mà đợt này không được thì sao chị?
+[04:39] Ngọc: Thì đợt sau là tháng sáu. Nhưng mà mình cứ tập trung cho đợt này đã.
+[04:45] Phong: Vâng.
+[04:47] Ngọc: Em có lo lắng gì không? Chị thấy em hơi ngập ngừng.
+[04:52] Phong: Dạ thì, em nói thật với chị là có một bên họ offer em. Em chưa có ý định đi, nhưng mà mức lương thì họ trả 60 triệu, mà cái đấy thì cao hơn hiện tại của em khá nhiều.
+[05:09] Ngọc: Ừ, chị cảm ơn em đã nói thẳng. Em có thể cho chị biết là bao giờ em phải trả lời họ không?
+[05:16] Phong: Dạ họ cho em tới cuối tháng này.
+[05:19] Ngọc: Ok. Chị không thể hứa ngay một con số, vì chị phải hỏi HR. Nhưng mà để chị nói chuyện với HR về ngân sách lương trong tuần sau, xem là có thể điều chỉnh trước đợt promotion không. Chị sẽ trả lời em trước ngày 20 tháng 10.
+[05:38] Phong: Dạ vâng, em cảm ơn chị. Thật ra thì với em không chỉ là tiền đâu ạ. Em muốn được làm mấy cái liên quan tới kiến trúc nhiều hơn, chứ mấy tháng nay em toàn fix bug thôi.
+[05:52] Ngọc: Cái đấy chị ghi nhận. Thế thì cái billing service là đúng cái em cần rồi, vì nếu design doc được duyệt thì em sẽ lead cái đấy luôn.
+[06:02] Phong: Thật ạ? Thế thì em thích quá.
+[06:05] Ngọc: Ừ, nhưng mà phải được duyệt đã nhé. Mà để làm cái đấy thì em phải bỏ bớt cái gì đó ra. Em đang giữ những gì?
+[06:14] Phong: Em đang giữ cái payment gateway, cái notification service, với lại cái tool nội bộ để import data cho bên sales.
+[06:23] Ngọc: Cái tool cho sales thì chuyển cho Thảo đi. Bạn ấy cũng đang cần một cái gì đó để tự làm từ đầu tới cuối.
+[06:31] Phong: Dạ được, thế để em bàn giao cho Thảo. Em cần khoảng một tuần, em sẽ viết tài liệu với ngồi cùng bạn ấy hai buổi.
+[06:40] Ngọc: Ok, vậy bàn giao xong trước ngày 17 tháng 10 nhé.
+[06:44] Phong: Vâng, 17 tháng 10.
+[06:47] Ngọc: Còn về học tập thì sao? Đợt trước em nói là muốn thi cái chứng chỉ AWS Solutions Architect.
+[06:54] Phong: Dạ, em có học được khoảng một nửa rồi, nhưng mà dạo này bận quá nên em tạm dừng. Em nghĩ là ba tháng nữa em mới thi được.
+[07:04] Ngọc: Ừ, không sao, cái đấy không gấp. Công ty có hỗ trợ lệ phí thi, em cứ đăng ký rồi gửi hóa đơn cho HR. Nhưng mà chị nghĩ là em nên ưu tiên cái design doc trước.
+[07:17] Phong: Vâng, em cũng nghĩ thế. Em để cái thi đấy sang năm.
+[07:22] Ngọc: Ok. Thế còn về chị thì sao? Em có góp ý gì cho chị không? Chị nên làm gì khác đi?
+[07:30] Phong: Dạ… em thấy thì mọi thứ cũng ổn. Có một cái nhỏ là, mấy cái quyết định về priority ấy, nhiều khi giữa sprint thì chị đổi, mà em chỉ biết khi mà em thấy trên board. Nếu mà chị nhắn một câu trước thì em đỡ bị bất ngờ.
+[07:47] Ngọc: À, cái đấy đúng, chị xin lỗi. Từ giờ nếu mà đổi priority giữa sprint thì chị sẽ nhắn vào channel của team trước, kèm lý do.
+[07:58] Phong: Dạ vâng, thế thì tốt quá.
+[08:01] Ngọc: Còn gì nữa không em?
+[08:03] Phong: Dạ em có hỏi thêm một chuyện, là chuyện làm việc remote. Em muốn xin làm ở nhà hai ngày một tuần, tại vì nhà em mới có em bé, vợ em chăm một mình cũng vất.
+[08:16] Ngọc: Ô, chúc mừng em nhé! Chị không biết đấy. Cái này thì theo policy là một ngày một tuần thôi, hai ngày thì phải xin riêng. Để chị xem lại đã, chưa trả lời được ngay, nhưng mà chị ủng hộ.
+[08:32] Phong: Dạ em cảm ơn chị.
+[08:34] Ngọc: Ok, thế thì tóm lại nhé. Em nghỉ bù thứ sáu này. Em gửi bản nháp design doc billing ngày 22 tháng 10, bàn giao tool sales cho Thảo trước ngày 17. Mỗi tuần review kỹ một pull request. Còn chị thì nói chuyện với anh Dũng về on-call, với HR về lương, và trả lời em trước ngày 20.
+[08:58] Phong: Dạ đúng rồi ạ.
+[09:00] Ngọc: Lần tới mình gặp vào ngày 22 luôn nhé, vẫn bốn giờ chiều.
+[09:05] Phong: Vâng ạ. Em cảm ơn chị nhiều.
+[09:08] Ngọc: Ừ, về nghỉ ngơi đi em. Cho chị gửi lời hỏi thăm hai mẹ con.

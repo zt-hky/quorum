@@ -1,0 +1,25 @@
+{
+  "id": "demo-2",
+  "title": "Weekly data sync",
+  "titleEdited": false,
+  "startedAt": "2026-12-29T07:30:00Z",
+  "duration": 66.67710977055535,
+  "app": "Google Meet",
+  "state": "recorded",
+  "notes": "",
+  "speakerNames": {
+    "s1": "Lan",
+    "s2": "Minh"
+  },
+  "recognised": [
+    "s2"
+  ],
+  "transcriptID": "cohere-2",
+  "minutesID": "ollama",
+  "transcriptPicked": false,
+  "minutesPicked": false,
+  "problems": [
+    "No speech model is ready. Download one in Settings."
+  ],
+  "sent": []
+}

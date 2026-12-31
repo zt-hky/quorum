@@ -1,0 +1,23 @@
+{
+  "id": "demo-3",
+  "title": "Chốt lịch cutover Airflow",
+  "titleEdited": false,
+  "startedAt": "2026-12-30T03:00:00Z",
+  "duration": 61.58403939203986,
+  "app": "Google Meet",
+  "state": "recorded",
+  "notes": "",
+  "speakerNames": {
+    "s1": "Lan",
+    "s2": "Minh"
+  },
+  "recognised": [
+    "s2"
+  ],
+  "transcriptID": "cohere-2",
+  "minutesID": "ollama",
+  "transcriptPicked": false,
+  "minutesPicked": false,
+  "problems": [],
+  "sent": []
+}

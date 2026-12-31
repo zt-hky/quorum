@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+  A Google Meet call as the open source readers of 2026 describe it: tiles with data-participant-id and data-tile-media-id, names in
+  span.notranslate, the sound meter jsname="QgSmzd" with its three bars (wanderingstan/openmeetings #142), the controls only the
+  user's own tile has (Natively meet-dom.ts), the People list (Attendee), live captions (sanand0/tools meetcaptions) and the call_end icon (TranscripTonic).
+-->
+<html lang="en">
+<head>
+<title>Meet – Weekly sync</title>
+<style>
+  [data-participant-id] { width: 200px; height: 120px }
+  [jsname="QgSmzd"] { display: flex; width: 20px; height: 20px }
+</style>
+</head>
+<body>
+<i class="google-material-icons" aria-hidden="true">call_end</i>
+<div id="grid"></div>
+<script>
+  const grid = document.querySelector("#grid");
+  const tiles = new Map(), timers = new Map();
+  let next = 0, packet = 0;
+  const sim = window.sim = {
+    add(key, name, { self = false, of } = {}) {
+      const id = of ? tiles.get(of).dataset.participantId : `spaces/x/devices/${++next}`;
+      const tile = document.createElement("div");
+      tile.dataset.participantId = id;
+      tile.dataset.tileMediaId = of ? `${id}/presentation` : id;
+      tile.innerHTML = `<div class="LBDzPb"><div jsname="QgSmzd" class="IisKdb GF8M7d gjg47c"><div class="UBNDXc"></div><div class="HPxjXe"></div><div class="DwvCqe"></div></div></div>
+        <div class="XEazBc"><i class="google-symbols notranslate" aria-hidden="true">keep</i><span class="notranslate"></span></div>
+        ${self ? '<div jsname="nsKqzb"><button aria-label="Backgrounds and effects"><i class="google-symbols">visual_effects</i></button></div>' : ""}`;
+      tile.querySelector("span.notranslate").textContent = name;
+      grid.append(tile);
+      tiles.set(key, tile);
+    },
+    // The bars move several times a second while somebody speaks.
+    speak(key, on) {
+      clearInterval(timers.get(key));
+      const meter = tiles.get(key).querySelector('[jsname="QgSmzd"]');
+      meter.classList.toggle("gjg47c", !on);
+      let step = 0;
+      if (on) timers.set(key, setInterval(() => {
+        step++;
+        meter.className = `IisKdb GF8M7d ${["HX2H7x", "OgVlix", "wEsLMx"][step % 3]}`;
+        meter.children[1].style.backgroundPositionX = `${-(step % 5) * 4}px`;
+      }, 130));
+    },
+    mute(key) { tiles.get(key).querySelector('[jsname="QgSmzd"]').classList.add("FTMc0c"); },
+    hover(key) { const t = tiles.get(key); t.classList.toggle("iPFm3e"); t.querySelector(".XEazBc").classList.toggle("Lh7Mue"); },
+    rename(key, name) { tiles.get(key).querySelector("span.notranslate").textContent = name; },
+    remove(key) { sim.speak(key, false); tiles.get(key).remove(); tiles.delete(key); },
+    leave() {
+      for (const key of [...tiles.keys()]) sim.remove(key);
+      document.querySelector(".google-material-icons").remove();
+    },
+    openPanel(names) {
+      document.body.insertAdjacentHTML("beforeend", '<div role="list" aria-label="Participants"></div>');
+      for (const name of names) {
+        const row = document.createElement("div");
+        row.setAttribute("role", "listitem");
+        row.setAttribute("aria-label", name);
+        document.querySelector('[role="list"]').append(row);
+      }
+    },
+    caption(name, text) {
+      let region = document.querySelector('[role="region"]');
+      if (!region) {
+        document.body.insertAdjacentHTML("beforeend", '<div role="region" tabindex="0" aria-label="Captions"></div>');
+        region = document.querySelector('[role="region"]');
+      }
+      let block = region.lastElementChild;
+      if (block?.querySelector(".NWpY1d").textContent !== name) {
+        region.insertAdjacentHTML("beforeend", '<div class="nMcdL"><div><img src="data:,"><span class="NWpY1d"></span></div><div class="ygicle"></div></div>');
+        block = region.lastElementChild;
+        block.querySelector(".NWpY1d").textContent = name;
+      }
+      block.querySelector(".ygicle").textContent += text;
+    },
+    // The contributing sources heard now. Only a server that mixes a call fills getContributingSources(), so the fixture answers
+    // for the receiver of a real connection.
+    sources: new Set(),
+  };
+  const connection = new RTCPeerConnection();
+  connection.addTransceiver("audio");
+  const [receiver] = connection.getReceivers();
+  receiver.getContributingSources = () => [101, 102, 103].map((source) => ({
+    source, timestamp: sim.sources.has(source) ? ++packet : 0, audioLevel: sim.sources.has(source) ? 0.3 : 0,
+  }));
+  connection.getStats();
+  sim.add("me", "Ky Nguyen", { self: true });
+  sim.add("lan", "Lan Anh");
+  sim.add("duy", "Duy Tran");
+</script>
+</body>
+</html>

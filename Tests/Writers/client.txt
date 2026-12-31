@@ -1,0 +1,78 @@
+# kind: general
+# title: Google Meet call
+# date: 2026-12-02T14:00:00+07:00
+# names: Trâm | Đức | Sarah | Kiên
+# facts: 480 triệu, 480 million | 30%, 30 phần trăm | 10/01, 10/1, 10 tháng 1, 2027-01-10, January 10 | 1.500, 1,500, 1500 | 50 triệu, 50 million | 99,5, 99.5 | 18/12, 18 tháng 12, 2026-12-18, December 18
+# terms: ERP | API | SAP | UAT | go-live | barcode
+# owner: Đức = báo giá, đề xuất, hợp đồng, phụ lục, proposal | Kiên = API, SAP, sandbox, tài liệu | Sarah = mẫu, barcode, file, list, danh sách, SKU, scanner | Trâm = kế toán, hợp đồng, tài chính, demo, lịch, kho
+# never: 500 triệu | 25%
+[00:02] Đức: Chào chị Trâm, chào chị Sarah, bên em có em là Đức, với bạn Kiên bên kỹ thuật.
+[00:09] Trâm: Chào hai em. Chị Trâm đây, còn đây là chị Sarah, chị ấy là operations manager, chị ấy hiểu tiếng Việt nhưng mà nói thì tiếng Anh là chính nhé.
+[00:19] Sarah: Hi everyone. Yes, my Vietnamese is, một chút thôi. I will speak English if that's okay.
+[00:26] Đức: Dạ không sao ạ. Hôm nay mình đi vào cái báo giá lần hai cho hệ thống quản lý kho, với lại chốt timeline. Em chia sẻ màn hình nhé.
+[00:37] Đức: So với bản đầu thì tổng là 480 triệu, đã gồm triển khai và đào tạo, chưa gồm VAT. Bản đầu là 520 triệu, bên em bỏ phần module dự báo nhu cầu ra như chị yêu cầu.
+[00:54] Trâm: Ừ, 480 triệu. Thế phần bảo trì thì sao em?
+[00:58] Đức: Bảo trì thì năm đầu miễn phí, từ năm thứ hai là 50 triệu một năm.
+[01:04] Trâm: 50 triệu một năm thì được. Nhưng mà cái đợt thanh toán thì chị thấy là ứng trước 50 phần trăm là hơi cao. Bên chị thường là 30 phần trăm.
+[01:15] Đức: Dạ, thường thì bên em lấy 50 phần trăm vì có phần license phải trả trước.
+[01:21] Trâm: Chị hiểu, nhưng mà kế toán bên chị không duyệt được 50. Em xem thế nào.
+[01:28] Đức: Thế thì em đề xuất là 30 phần trăm khi ký, 40 phần trăm khi xong UAT, còn 30 phần trăm sau khi go-live một tháng. Chị thấy được không?
+[01:40] Trâm: 30, 40, 30. Ok, cái đấy được. Chị đồng ý.
+[01:45] Đức: Dạ vâng, thế mình chốt 30, 40, 30 nhé. Em sẽ sửa lại hợp đồng theo cái này.
+[01:51] Sarah: Can I ask about the integration? Our finance team uses SAP, and the warehouse data must go there every day. In your proposal I only see one line about that.
+[02:03] Kiên: Yes, chị Sarah. Em nói tiếng Việt cho nhanh nhé, có gì anh Đức dịch giúp. Bên em sẽ làm một cái API để đẩy phiếu nhập, phiếu xuất sang SAP, chạy mỗi 15 phút, chứ không phải mỗi ngày một lần.
+[02:19] Sarah: Every 15 minutes is good. But who does the work on the SAP side? Because our SAP partner charges for every change.
+[02:28] Kiên: Phía SAP thì em chỉ cần họ mở cho em một cái user với quyền gọi mấy cái BAPI chuẩn thôi, không cần viết gì thêm. Nhưng mà em cần có môi trường sandbox để test. Bên chị có sandbox không ạ?
+[02:43] Trâm: Chị không chắc. Chị phải hỏi lại bên đối tác SAP. Hình như là có nhưng mà dữ liệu cũ lắm rồi.
+[02:51] Kiên: Dạ vâng, cái này quan trọng, vì nếu không có sandbox thì em không test được trước khi UAT. Em sẽ gửi chị một cái tài liệu API ghi rõ là bên em cần quyền gì, để chị chuyển cho bên SAP.
+[03:05] Trâm: Ok em gửi chị trong tuần này nhé.
+[03:08] Kiên: Dạ, thứ sáu này em gửi ạ.
+[03:11] Sarah: Another question from my side, the scanners. We have about 40 handheld scanners, they are quite old, Android 8 I think. Will your app work on them?
+[03:22] Kiên: Android 8 thì app bên em vẫn chạy được, nhưng mà em phải thử với cái đầu đọc barcode của máy đấy. Chị cho em mượn một cái máy được không?
+[03:33] Sarah: Sure, I can send you one scanner tomorrow. And also our barcode, we have two formats, the old one is Code 39, and the new one is QR. We are changing but it's not finished.
+[03:46] Kiên: Thế thì app phải đọc được cả hai. Cái đấy thì không sao ạ, bên em hỗ trợ cả hai. Chị gửi em mấy cái mẫu tem nhé.
+[03:55] Sarah: Okay, I will send the scanner and the sample labels tomorrow.
+[04:00] Đức: Dạ tốt quá. Về số lượng thì hiện kho của mình có bao nhiêu mã hàng ạ?
+[04:06] Sarah: Around 1,500 SKUs in the main warehouse. The second warehouse in Bình Dương is smaller, maybe 400.
+[04:14] Đức: 1.500 với 400. Thế lần này mình triển khai cả hai kho luôn hay là một kho trước ạ?
+[04:21] Trâm: Chị thì muốn cả hai luôn cho xong.
+[04:24] Sarah: Trâm, I'm a bit worried about that. If something goes wrong, we stop both warehouses. I prefer to start with the main warehouse, then Bình Dương one month later.
+[04:36] Trâm: Ừ, cũng đúng. Đức, thế làm hai đợt thì có tốn thêm tiền không?
+[04:42] Đức: Dạ không chị, tổng vẫn thế, chỉ là bên em cử người xuống Bình Dương thêm một lần, cái đấy bên em chịu.
+[04:50] Trâm: Ok thế thì làm hai đợt. Kho chính trước, Bình Dương sau một tháng.
+[04:56] Đức: Dạ, em ghi lại là triển khai hai đợt. Về timeline thì nếu mà ký hợp đồng trong tuần sau, thì UAT bắt đầu ngày 18 tháng 12, và go-live kho chính là ngày 10 tháng 1.
+[05:11] Sarah: January 10, is that a Sunday?
+[05:14] Đức: Vâng, chủ nhật ạ, để thứ hai là mình chạy luôn, đỡ ảnh hưởng.
+[05:19] Sarah: Good, Sunday is better for us. But please remember, from January 25 we are very busy because of Tết. After that date no changes in the system, please.
+[05:31] Đức: Dạ vâng. Thế thì kho Bình Dương phải để sau Tết. Tết năm nay là mùng sáu tháng hai, nên là em nghĩ khoảng cuối tháng hai mình làm Bình Dương.
+[05:44] Trâm: Cuối tháng hai thì ok, ngày cụ thể mình tính sau.
+[05:49] Trâm: À, còn chuyện kiểm kê đầu kỳ. Trước khi go-live thì phải kiểm kê lại toàn bộ kho đúng không?
+[05:56] Kiên: Dạ đúng rồi chị, số tồn phải đúng thì mới đưa vào hệ thống được. Theo kinh nghiệm bên em thì 1.500 mã mất khoảng hai ngày, với sáu người.
+[06:07] Sarah: Two days without shipping is difficult. Can we do it on the weekend? Saturday and Sunday, January 9 and 10?
+[06:15] Kiên: Được ạ, nhưng mà như thế thì chủ nhật phải xong trước ba giờ chiều để em import dữ liệu.
+[06:22] Sarah: Okay. I will arrange six people for that weekend.
+[06:26] Trâm: Thế mấy bạn kho có được đào tạo trước không?
+[06:30] Đức: Dạ có, trong báo giá có hai buổi đào tạo, mỗi buổi ba tiếng. Em đề xuất là tuần đầu tháng một, một buổi cho quản lý kho, một buổi cho nhân viên.
+[06:42] Trâm: Ok. Mà Đức này, về SLA. Trong hợp đồng em ghi là uptime 99 phần trăm. Chị thấy hơi thấp, 99 phần trăm là một tháng chết hơn bảy tiếng đấy.
+[06:55] Đức: Dạ, thế chị muốn bao nhiêu ạ?
+[06:58] Trâm: Ít nhất là 99,5.
+[07:01] Kiên: 99,5 thì được anh Đức ạ, hệ thống hiện tại của mình đang chạy trên 99,8.
+[07:07] Đức: Vâng, thế thì em sửa thành 99,5 phần trăm. Còn nếu mà không đạt thì bên em trừ vào phí bảo trì, theo điều khoản cũ.
+[07:16] Trâm: Ok. Còn dữ liệu thì để ở đâu em?
+[07:20] Kiên: Dạ server đặt ở Việt Nam, trung tâm dữ liệu ở Hồ Chí Minh, backup mỗi đêm, giữ 30 ngày.
+[07:28] Sarah: And who can see our data? I mean from your company.
+[07:32] Kiên: Chỉ có hai người trong team vận hành thôi ạ, và mỗi lần truy cập là có log.
+[07:38] Sarah: Can you put that in the contract?
+[07:41] Đức: Dạ được, em sẽ thêm một cái phụ lục về bảo mật dữ liệu.
+[07:46] Trâm: Chị còn một cái lăn tăn, là nếu sau này bên chị đổi ERP, tức là không dùng SAP nữa, thì có phải làm lại không?
+[07:55] Kiên: Phần kết nối thì phải làm lại, nhưng mà phần kho thì vẫn giữ nguyên. Chi phí thì tùy ERP mới là cái gì, em chưa nói trước được.
+[08:05] Trâm: Ừ, thế thì để sau. Cái đấy chưa chắc.
+[08:09] Đức: Dạ vâng. Thế thì em tóm lại nhé. Tổng giá 480 triệu, thanh toán 30, 40, 30, uptime 99,5. Triển khai hai đợt, kho chính go-live ngày 10 tháng 1, Bình Dương sau Tết. Em sẽ gửi lại hợp đồng bản sửa vào thứ sáu, tức là mùng 4.
+[08:30] Trâm: Ok, gửi sớm để chị còn trình giám đốc tài chính ký. Chị sẽ cố lấy chữ ký trước ngày 10 tháng 12.
+[08:39] Sarah: And before we sign, can we see a demo with our own products? Not the sample data.
+[08:46] Đức: Dạ được chứ ạ. Chị gửi em cái danh sách khoảng 50 mã hàng, em chuẩn bị demo, thứ ba tuần sau mình demo được không ạ?
+[08:55] Sarah: Tuesday is fine, 10 o'clock. I will send the list of 50 SKUs together with the scanner.
+[09:02] Đức: Vâng, mười giờ sáng thứ ba, mùng 8.
+[09:06] Trâm: Ok, thế nhé. Cảm ơn hai em.
+[09:09] Đức: Dạ em cảm ơn chị Trâm, thank you Sarah.
+[09:12] Sarah: Thank you, bye bye.

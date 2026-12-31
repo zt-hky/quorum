@@ -1,0 +1,50 @@
+<!doctype html>
+<!--
+  Zoom's web client: thumbnail frames of the speaker bar, the talking one with --active, and the large frame that repeats a speaker
+  (EnviousWispr, observed 2026-10-28), the name in .video-avatar__avatar-footer (Vexa zoom-capture), and the participants panel
+  with "(Host, me)" and the speaking icon that replaces the microphone while a person talks (openmeetings, verified 2026-10-16).
+-->
+<html lang="en">
+<body>
+<div class="footer__leave-btn-container"><button>Leave</button></div>
+<div class="speaker-active-container__video-frame"><div class="video-avatar__avatar"><div class="video-avatar__avatar-footer"><span role="none">Duy Tran</span></div></div></div>
+<div id="bar"></div>
+<div id="panel"></div>
+<script>
+  // The meeting page's own configuration (Amazon LMA zoom-injection.js).
+  window.MeetingConfig = { userName: "" };
+  const tiles = new Map();
+  const sim = window.sim = {
+    add(key, name) {
+      const frame = document.createElement("div");
+      frame.className = "speaker-bar-container__video-frame";
+      frame.innerHTML = '<div class="video-avatar__avatar"><div class="video-avatar__avatar-footer"><span role="none"></span></div></div>';
+      frame.querySelector("span").textContent = name;
+      document.querySelector("#bar").append(frame);
+      tiles.set(key, frame);
+    },
+    speak(key, on) { tiles.get(key).classList.toggle("speaker-bar-container__video-frame--active", on); },
+    openPanel(names) {
+      document.querySelector("#panel").innerHTML = '<div id="participants-ul" role="list" aria-label="Participants list"></div>';
+      for (const name of names) {
+        const row = document.createElement("div");
+        row.className = "participants-li";
+        row.setAttribute("role", "listitem");
+        row.setAttribute("aria-label", `${name},computer audio unmuted,video off`);
+        row.innerHTML = '<span><span class="participants-item__display-name"></span><span class="participants-item__name-label"></span></span><svg></svg>';
+        row.querySelector(".participants-item__display-name").textContent = name.replace(/ \(.*\)$/, "");
+        row.querySelector(".participants-item__name-label").textContent = name.match(/\(.*\)$/)?.[0] ?? "";
+        document.querySelector("#participants-ul").append(row);
+      }
+    },
+    talk(index, on) {
+      const icon = document.querySelectorAll(".participants-li")[index].lastElementChild;
+      icon.outerHTML = on ? '<span class="participants-icon__voip-speaking-icon"></span>' : "<svg></svg>";
+    },
+    leave() { document.body.replaceChildren(); },
+  };
+  sim.add("lan", "Lan Anh");
+  sim.add("duy", "Duy Tran");
+</script>
+</body>
+</html>

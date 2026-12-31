@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Quorum speaker names",
+  "version": "1.2.0",
+  "description": "Tells the Quorum app on this Mac who is speaking in your call in Google Meet, Microsoft Teams or Zoom. Nothing is sent anywhere else.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoqhN+zYxr9vXITz9+D8EvCUIPEETUs42NmuKVUvmn2lVBDmqLVRtGIZ3FH5fRGpSuyyYlvmW4anRsVSSUI7yehOt1spbTYSuG2Elgw5mfXRIe62gTu14qUE+NgxmQ1gMW7OaLPNEaLA02VE7ZF1H7Z8mmCUM569v4fpaW8AoBOd8BeFwIXm3fXPbdg8xDy5tD9030+qimOx96O/PupXnKUCKfh5grBM5KD32oOWtfctZG4mI3u9EZZZT4nO9SQfzNNRmw7Npeq6czB4ZnQxEdvruz/VC1jjldRN1Q6Aj80SqshRgckaDPqnBp89RA/3kiAlW9Hgk88m23J3wWe4kZwIDAQAB",
+  "minimum_chrome_version": "116",
+  "icons": { "128": "icon.png" },
+  "permissions": ["nativeMessaging", "scripting"],
+  "host_permissions": [
+    "https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*",
+    "https://*.zoom.us/wc/*", "https://*.zoom.com/wc/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*",
+        "https://*.zoom.us/wc/*", "https://*.zoom.com/wc/*"
+      ],
+      "js": ["page.js"], "run_at": "document_start", "all_frames": true, "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*",
+        "https://*.zoom.us/wc/*", "https://*.zoom.com/wc/*"
+      ],
+      "js": ["services.js", "call.js"], "run_at": "document_idle", "all_frames": true
+    }
+  ]
+}

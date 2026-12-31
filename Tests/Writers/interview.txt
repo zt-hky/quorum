@@ -1,0 +1,69 @@
+# kind: interview
+# title: Phỏng vấn Backend Engineer, Đặng Hoài Nam
+# date: 2026-09-23T10:00:00+07:00
+# names: Hoài Nam, Nam | Hạnh | Bảo
+# facts: 6 năm, sáu năm | 20.000, 20,000, 20 nghìn, 20k | 1,2 giây, 1.2 giây, 1.2s, 1,2s | 180 | 45 triệu | 30 ngày | 5 người, năm người, 5 engineer
+# terms: Go | PostgreSQL | Redis | idempotency | Kubernetes | microservice
+# owner: Hạnh = kết quả, email, phản hồi, thư | Nam = GitHub, link, repo
+# never: Java | 50 triệu
+[00:04] Hạnh: Chào Nam, em nghe rõ chị không?
+[00:07] Hoài Nam: Dạ em chào chị, em nghe rõ ạ.
+[00:10] Hạnh: Chị là Hạnh, chị phụ trách tuyển dụng, còn đây là anh Bảo, tech lead của team payment. Hôm nay mình nói chuyện khoảng bốn mươi lăm phút, anh Bảo sẽ hỏi về technical là chính. Trước hết em giới thiệu về bản thân một chút nhé.
+[00:27] Hoài Nam: Dạ vâng. Em tên là Đặng Hoài Nam, em làm backend được 6 năm rồi. Hai năm đầu em làm ở một công ty outsource, chủ yếu là viết PHP. Bốn năm gần đây thì em làm ở một công ty ví điện tử, em viết Go, database thì dùng PostgreSQL với Redis.
+[00:47] Bảo: Ở công ty ví điện tử thì em phụ trách phần nào?
+[00:51] Hoài Nam: Dạ em ở team transaction, tức là phần xử lý giao dịch nạp tiền, rút tiền, chuyển tiền. Team em có 5 người, em là người lâu nhất nên em cũng hay review code với lại hướng dẫn mấy bạn mới.
+[01:06] Bảo: Traffic thì khoảng bao nhiêu em?
+[01:09] Hoài Nam: Bình thường thì khoảng hai nghìn request một giây, còn những đợt sale lớn thì lên tới 20.000 request một giây, nhưng mà cái đấy là cả đọc cả ghi.
+[01:21] Bảo: Ok. Em kể cho anh nghe về một vấn đề khó nhất mà em từng xử lý đi.
+[01:27] Hoài Nam: Dạ, em nghĩ là cái vụ trừ tiền hai lần. Hồi đó là khoảng giữa năm ngoái, có một số khách hàng họ phản ánh là chuyển tiền một lần mà bị trừ hai lần. Số lượng thì không nhiều, em nhớ là 180 giao dịch trong một tuần, nhưng mà với ví điện tử thì một cái cũng là nghiêm trọng rồi.
+[01:50] Bảo: Nguyên nhân là gì?
+[01:52] Hoài Nam: Nguyên nhân là do mobile app nó retry khi mà timeout. Server thì thật ra đã xử lý xong rồi, nhưng mà response về chậm, nên là app nó gửi lại, và bên em lúc đó thì không có idempotency key, nên là nó tạo ra hai giao dịch.
+[02:10] Bảo: Thế em sửa thế nào?
+[02:13] Hoài Nam: Dạ em thêm idempotency key do client tạo ra, em lưu nó trong PostgreSQL với một cái unique constraint, cùng transaction với cái ghi sổ. Tức là nếu mà request thứ hai tới với cùng key thì insert sẽ fail, và em trả về kết quả của cái đầu tiên.
+[02:33] Bảo: Sao em không dùng Redis cho cái key đấy?
+[02:36] Hoài Nam: Lúc đầu em cũng có nghĩ tới Redis, vì nó nhanh hơn. Nhưng mà nếu Redis mà nó mất dữ liệu, ví dụ là nó failover mà chưa kịp replicate, thì cái key mất, và mình lại bị trừ tiền hai lần. Với tiền thì em muốn cái key và cái giao dịch phải nằm trong cùng một transaction. Em chấp nhận chậm hơn vài mili giây.
+[02:59] Bảo: Tốt, câu trả lời đấy anh thích. Sau đó thì sao, còn bị nữa không?
+[03:04] Hoài Nam: Dạ không, từ hồi release tới giờ là không có trường hợp nào nữa. Còn 180 giao dịch kia thì bên em viết script để hoàn tiền, em phải ngồi đối chiếu với bên kế toán mất ba ngày.
+[03:18] Bảo: Ok. Giờ anh hỏi về performance nhé. Em nói trong CV là em giảm latency của API lịch sử giao dịch. Cụ thể là thế nào?
+[03:28] Hoài Nam: Dạ vâng. Cái API đấy thì p99 là 1,2 giây, tại vì cái bảng transaction nó có hơn hai tỷ dòng, mà query thì sort theo thời gian. Em làm ba việc. Một là partition cái bảng theo tháng. Hai là em đổi cái pagination từ offset sang cursor. Ba là em thêm cái covering index. Sau đấy thì p99 xuống còn 90 mili giây.
+[03:55] Bảo: Trong ba cái đấy thì cái nào có tác dụng nhất?
+[03:59] Hoài Nam: Em nghĩ là cái cursor pagination. Vì với offset thì người dùng cuộn xuống càng sâu thì nó càng chậm, database vẫn phải đọc hết mấy dòng ở trước.
+[04:11] Bảo: Em có đo từng cái một không, hay là em làm cả ba rồi mới đo?
+[04:16] Hoài Nam: Dạ, thật ra thì em làm partition trước, đo thì thấy giảm được một ít, còn hai cái sau thì em release cùng một lúc. Nên là nếu nói chính xác thì em không tách riêng được, em suy ra từ cái query plan thôi.
+[04:32] Bảo: Ok, em nói thật như vậy là tốt. Thế còn về Kubernetes, em có kinh nghiệm không?
+[04:38] Hoài Nam: Dạ em dùng ở mức là deploy ứng dụng, viết Helm chart, xem log, chỉnh resource limit. Còn dựng cluster với quản lý network thì bên em có team SRE làm, em chưa làm bao giờ.
+[04:52] Bảo: Ừ, bên anh thì mỗi team tự lo cái phần deploy của mình, nhưng mà cluster thì cũng có team platform. Nên là cái đấy không vấn đề gì. Bên anh hiện có 14 cái microservice, team payment giữ ba cái.
+[05:09] Hoài Nam: Dạ. Em hỏi một chút là giữa mấy cái service thì bên anh giao tiếp bằng gì ạ?
+[05:15] Bảo: Chủ yếu là gRPC, còn event thì qua Kafka. Em dùng Kafka chưa?
+[05:21] Hoài Nam: Dạ em dùng rồi, em có viết cái outbox pattern để bắn event sau khi ghi giao dịch.
+[05:28] Bảo: À hay. Thế nếu consumer nhận trùng một event thì em xử lý sao?
+[05:33] Hoài Nam: Thì cũng tương tự ạ, mỗi event có một ID, consumer lưu lại cái ID đã xử lý, thấy trùng thì bỏ qua. Em luôn giả định là at least once.
+[05:45] Bảo: Ok. Giờ có một tình huống thế này. Em đang trực, ba giờ chiều, tự nhiên tỉ lệ lỗi của API thanh toán tăng lên 15 phần trăm. Em làm gì đầu tiên?
+[05:58] Hoài Nam: Dạ đầu tiên thì em xem là có ai vừa deploy cái gì không, nếu có thì em rollback trước rồi tìm nguyên nhân sau. Nếu không thì em xem lỗi nó tập trung ở đâu, ở một đối tác ngân hàng hay là tất cả. Nếu chỉ một ngân hàng thì em tắt cái ngân hàng đấy đi, cho người dùng chọn cách khác. Đồng thời em báo vào channel incident để mọi người biết.
+[06:26] Bảo: Em có viết postmortem bao giờ chưa?
+[06:29] Hoài Nam: Dạ có ạ, cái vụ trừ tiền hai lần là em viết. Bên em theo kiểu blameless, tức là không đổ lỗi cho cá nhân.
+[06:38] Bảo: Ok, phần của anh thì thế là đủ. À còn một cái, em có cái code nào public để anh xem thêm không?
+[06:46] Hoài Nam: Dạ em có một cái thư viện nhỏ trên GitHub, là cái rate limiter viết bằng Go, được khoảng ba trăm sao. Em sẽ gửi link cho chị Hạnh sau buổi này ạ.
+[06:58] Bảo: Ok, em gửi trong hôm nay nhé.
+[07:01] Hoài Nam: Dạ vâng.
+[07:03] Hạnh: Chị hỏi thêm mấy câu nhé. Vì sao em muốn chuyển việc?
+[07:08] Hoài Nam: Dạ, thật ra thì công ty hiện tại cũng tốt, nhưng mà sản phẩm thì nó ổn định rồi, em ít được làm cái mới. Em muốn tìm một chỗ mà đang xây từ đầu, để em học được nhiều hơn về thiết kế hệ thống.
+[07:23] Hạnh: Ừ, bên chị thì đang làm cái cổng thanh toán cho merchant ở ba nước, Việt Nam, Thái Lan với Indonesia, nên là việc mới thì nhiều. Em dùng tiếng Anh thế nào? Vì là team ở Thái thì họp bằng tiếng Anh hết.
+[07:39] Hoài Nam: Dạ em đọc viết thì thoải mái, nói thì em nói được nhưng mà không nhanh. Em có họp với đối tác Singapore mỗi tuần một lần.
+[07:49] Bảo: Let me just try quickly in English. Could you tell me what you would improve first in your current system, if you had one month?
+[07:57] Hoài Nam: Yes. I think I would improve the monitoring. Right now we have many dashboards, but when something is wrong, we don't know which one to look at. I would define the SLO for the three most important flows, and make the alert only for that.
+[08:15] Bảo: Good. That's clear, thank you.
+[08:18] Hạnh: Ok em. Về mức lương thì em mong muốn thế nào?
+[08:22] Hoài Nam: Dạ em mong muốn là 45 triệu, gross ạ.
+[08:26] Hạnh: 45 triệu gross. Ok, chị ghi nhận, cái này trong khoảng của vị trí. Còn nếu mà được nhận thì bao giờ em đi làm được?
+[08:35] Hoài Nam: Dạ em phải báo trước 30 ngày theo hợp đồng, nên là sớm nhất thì là đầu tháng mười một.
+[08:43] Hạnh: Ok em. Em có câu hỏi gì cho anh chị không?
+[08:47] Hoài Nam: Dạ em muốn hỏi là hai tháng đầu tiên thì anh Bảo kỳ vọng em làm được gì ạ?
+[08:53] Bảo: Tháng đầu thì anh muốn em nắm được luồng thanh toán và tự release được một thay đổi nhỏ. Tháng thứ hai thì em sẽ nhận phần tích hợp một ngân hàng của Thái Lan, có người đi cùng.
+[09:07] Hoài Nam: Dạ em hiểu rồi ạ. Em không còn câu hỏi nào nữa.
+[09:11] Hạnh: Ok, thế thì bên chị sẽ gửi email kết quả cho em trước thứ sáu tuần sau, tức là ngày 2 tháng 10. Nếu mà qua thì còn một vòng nữa với chị giám đốc kỹ thuật.
+[09:24] Hoài Nam: Dạ vâng, em cảm ơn chị Hạnh, cảm ơn anh Bảo ạ.
+[09:28] Bảo: Cảm ơn em, chào em nhé.
+[09:31] Hạnh: Rồi, em ấy out rồi. Anh Bảo thấy sao?
+[09:35] Bảo: Anh thấy ổn, phần tiền nong em ấy nghĩ rất kỹ. Kubernetes thì hơi mỏng nhưng mà học được. Anh nghiêng về cho qua vòng sau, nhưng mà để anh xem cái GitHub đã rồi anh trả lời em.
+[09:49] Hạnh: Ok anh, thế anh cho em biết trước thứ hai nhé.

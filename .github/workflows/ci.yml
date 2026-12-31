@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Tests, app and screens
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tests
+        run: scripts/test.sh
+      - name: Build
+        run: scripts/build-app.sh --debug
+      # The app draws its own screens from the made-up meetings in Tests/Demo.
+      - name: Screens
+        run: |
+          for language in en vi; do
+            cp -R "Tests/Demo/$language" "$RUNNER_TEMP/demo-$language"
+            open -g -n -W dist/Quorum.app \
+              --env QUORUM_ROOT="$RUNNER_TEMP/demo-$language" --env QUORUM_SNAPSHOT="$RUNNER_TEMP/screens/$language" \
+              --args -AppleLanguages "($language)"
+          done
+          test -s "$RUNNER_TEMP/screens/en/minutes.png" && test -s "$RUNNER_TEMP/screens/vi/minutes.png"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 14

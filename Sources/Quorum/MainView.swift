@@ -1,0 +1,47 @@
+import QuorumCore
+import SwiftUI
+
+/// The window: meetings on the left, one meeting on the right. `Sidebar.swift` and `MeetingView.swift` hold the two sides.
+struct MainView: View {
+    @Bindable var model: AppModel
+    /// Shown instead of the selected meeting, and typed into the search; only the snapshots use them.
+    var preview: AnyView?
+    var search = ""
+    @State private var deleting: Meeting?
+
+    var body: some View {
+        NavigationSplitView {
+            Sidebar(model: model, deleting: $deleting, search: search).navigationSplitViewColumnWidth(min: 240, ideal: 290, max: 380)
+        } detail: {
+            if let preview {
+                preview
+            } else if let meeting = model.meeting(model.selection) {
+                MeetingView(model: model, meeting: meeting).id(meeting.id)
+            } else {
+                EmptyLibrary(model: model)
+            }
+        }
+        .id(model.settings.appLanguage)
+        .tint(Ink.fill)
+        .dropDestination(for: URL.self) { urls, _ in model.importFiles(urls) }
+        .overlay(alignment: .top) { ImportProgress(model: model) }
+        .sheet(isPresented: preview == nil ? $model.showsSetup : .constant(false)) { SetupSheet(model: model) }
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .alert("Quorum", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
+            Button(tr("Close")) {}
+        } message: { Text(model.alert ?? "") }
+        .alert(tr("Send this meeting?"), isPresented: Binding(get: { model.linkRequest != nil }, set: { if !$0 { model.linkRequest = nil } }), presenting: model.linkRequest) { request in
+            Button(tr("Send")) { model.follow(request) }
+            Button(tr("Don't send"), role: .cancel) {}
+        } message: { request in
+            Text(tr("A link wants to send “\(model.meeting(request.id)?.title ?? "")” to \(request.services.joined(separator: ", ")). You did not switch that on in Settings."))
+        }
+        .confirmationDialog(tr("Delete “\(deleting?.title ?? "")”?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button(tr("Delete meeting"), role: .destructive) { deleting.map { model.delete($0.id) } }
+        } message: { Text(tr("The audio, transcripts and minutes move to the Trash.")) }
+        // Somebody who does not see the red dot hears that it is on, and that it went off.
+        .onChange(of: model.isRecording) {
+            AccessibilityNotification.Announcement(model.isRecording ? tr("Recording started") : tr("Recording stopped")).post()
+        }
+    }
+}

@@ -1,0 +1,69 @@
+# kind: standup
+# title: Data team hằng ngày
+# date: 2026-11-17T09:15:00+07:00
+# names: Tuấn, Hương, Khoa, Linh, Vy
+# facts: 14 | 2,3 triệu, 2.3 triệu, 2,3 million | DE-482 | 45 phút | 11 phút | 14:00, 14h, 2 giờ chiều, hai giờ chiều | 0.8.3 | 37 | 4,1 triệu, 4.1 triệu | DE-490
+# terms: Airflow | dbt | Snowflake | Kafka | backfill | Metabase
+# owner: Khoa = backfill, ngày 14 | Linh = Metabase, dashboard | Hương = consumer, Kafka, partition, DE-490 | Vy = test, dbt | Tuấn = quyền, access, warehouse, Hải
+# never: Minh | Trang | 15 phút
+[00:03] Tuấn: Rồi, chào cả nhà, mình bắt đầu nhé. Hôm nay thứ ba, mình đi nhanh thôi, mười phút. Ai trước nào, Khoa trước đi.
+[00:14] Khoa: Vâng. Hôm qua em xử lý cái ticket DE-482, cái job load đơn hàng từ Kafka xuống Snowflake bị fail đêm chủ nhật. Nguyên nhân là schema bên order service đổi, họ thêm cái field discount type mà không báo mình, nên cái dbt model stg orders nó vỡ. Em fix xong rồi, deploy lên production lúc năm giờ chiều qua.
+[00:41] Tuấn: Ừ, thế dữ liệu có mất không em?
+[00:44] Khoa: Dạ mất thì không mất, vì Kafka vẫn giữ bảy ngày. Nhưng mà bị thiếu trong Snowflake là khoảng 2,3 triệu dòng của ngày 14 tháng 11. Hôm nay em sẽ chạy backfill cho ngày 14, em định chạy vào buổi trưa cho đỡ tranh warehouse với mấy bạn analyst.
+[01:06] Tuấn: 2,3 triệu dòng thì chạy bao lâu?
+[01:09] Khoa: Em chạy thử trên staging thì hết 45 phút, trên production chắc nhanh hơn một chút.
+[01:16] Tuấn: Ok, thế trưa nay em chạy nhé, xong thì nhắn vào channel data alerts cho mọi người biết. Có gì block không?
+[01:24] Khoa: Dạ có một cái, em không có quyền resume cái warehouse transform XL. Hiện em phải nhờ anh Hải bên platform, mà anh ấy hôm nay nghỉ.
+[01:35] Tuấn: À, cái đấy để anh. Anh sẽ xin quyền cho em, anh nhắn chị trưởng nhóm platform ngay sau buổi này. Trước mười một giờ em phải có quyền rồi đấy, không có thì gọi anh.
+[01:48] Khoa: Vâng, em cảm ơn anh.
+[01:50] Tuấn: Hương đi em.
+[01:52] Hương: Dạ, em thì hôm qua em làm tiếp phần consumer mới cho cái topic payment events. Em viết xong phần chính, unit test pass hết, còn cái integration test thì đang chập chờn, chạy mười lần thì fail hai lần. Em nghi là do cái container Kafka trong CI nó khởi động chậm.
+[02:14] Hương: Hôm nay em sẽ sửa cái đó, rồi tạo pull request. Em muốn nhờ anh Khoa review giúp em.
+[02:21] Khoa: Ok, chiều nay anh xem được, sau khi backfill xong.
+[02:25] Hương: Vâng. Với lại em có một chuyện muốn hỏi cả nhà là số partition. Hiện giờ topic payment events có 12 partition, mà bên payment họ bảo là đợt sale tháng mười hai traffic có thể gấp ba. Em không biết là có nên tăng lên không.
+[02:43] Tuấn: Tăng partition thì cái thứ tự message theo key nó bị xáo đấy, em có dùng thứ tự không?
+[02:49] Hương: Dạ có, em dedupe theo payment ID, nên là nếu message của cùng một payment mà rơi vào hai partition khác nhau thì em phải xử lý lại chỗ đó.
+[03:00] Khoa: Hay là mình tạo topic mới, payment events v2, 36 partition, xong rồi cho producer ghi song song một thời gian, sau đó mình mới chuyển consumer sang.
+[03:12] Hương: Cách đấy an toàn hơn, nhưng mà phải nhờ bên payment sửa producer, em không chắc là họ có thời gian trước tháng mười hai.
+[03:20] Tuấn: Thôi cái này mình chưa quyết hôm nay. Hương viết lại hai phương án thành một cái ticket, ghi rõ ưu nhược điểm, rồi thứ năm mình họp riêng với bên payment. Đừng tăng partition vội nhé.
+[03:34] Hương: Vâng, em tạo ticket DE-490 luôn hôm nay.
+[03:38] Tuấn: Tốt. Linh nào.
+[03:41] Linh: Em chào mọi người. Em thì hôm qua em ngồi với bạn bên marketing về cái dashboard campaign performance trên Metabase. Họ phàn nàn là nó load lâu quá, mở lên mất gần 40 giây.
+[03:55] Linh: Em xem thì thấy cái query chính nó quét nguyên bảng fact ad spend, không có filter theo ngày. Em sửa lại, thêm cái clustering key theo ngày với lại cho default filter là 30 ngày gần nhất, thì còn khoảng ba giây.
+[04:10] Tuấn: Ô ngon đấy. Từ 40 giây xuống ba giây.
+[04:13] Linh: Vâng. Nhưng mà em phát hiện ra một vấn đề khác, đó là con số chi phí quảng cáo của Facebook trên dashboard với cái số trong file mà marketing họ tự export thì nó lệch nhau 4,1 triệu đồng trong tháng mười. Em nghĩ là do múi giờ, Facebook trả về theo giờ của ad account, mà mình thì mình convert hết sang UTC.
+[04:36] Tuấn: Lệch 4,1 triệu trên tổng bao nhiêu?
+[04:39] Linh: Trên tổng hơn 900 triệu, nên là không lớn, nhưng mà họ vẫn hỏi.
+[04:44] Tuấn: Không lớn nhưng mà phải giải thích được. Em kiểm tra cái giả thuyết múi giờ, rồi trả lời họ trước thứ tư nhé, tức là ngày mai.
+[04:53] Linh: Vâng, mai em trả lời họ. Hôm nay em sẽ deploy cái dashboard mới trước, em nhờ mọi người đừng động vào cái Metabase từ 14:00 đến 14:30, em restart nó để lên version mới.
+[05:06] Khoa: Hai giờ chiều à? Có ảnh hưởng gì tới mấy cái alert không?
+[05:10] Linh: Mấy cái alert gửi qua email thì sẽ dừng trong nửa tiếng đó. Em sẽ báo trước lên channel.
+[05:17] Tuấn: Ok. Vy, tới em.
+[05:20] Vy: Dạ vâng. Em thì vẫn đang làm cái migration từ dbt Core bản cũ lên bản mới. Hôm qua em nâng cái package dbt utils lên 0.8.3, thì có 37 cái test bị fail. Em xem qua thì phần lớn là do cái macro surrogate key nó đổi cách xử lý null, nên là cái hash nó ra khác.
+[05:43] Tuấn: 37 cái test à. Thế nghĩa là key nó khác hoàn toàn so với cái cũ?
+[05:48] Vy: Dạ, với những dòng nào có null thì key khác. Mà cái đấy thì ảnh hưởng tới mấy cái incremental model, tại vì nó merge theo key đó. Nếu mình lên luôn thì sẽ bị duplicate.
+[06:00] Khoa: Có một cái biến để giữ behavior cũ đấy em, trong dbt project yml, tên nó là surrogate key treat nulls as empty strings. Em set nó bằng true là nó chạy như cũ.
+[06:13] Vy: À thế à, em không biết. Thế thì để em thử ngay. Nếu mà được thì hôm nay em xử lý xong 37 cái test này.
+[06:21] Tuấn: Ừ em thử cách của Khoa trước. Mình thống nhất là giữ behavior cũ nhé, không full refresh lại mấy cái bảng incremental, vì cái bảng event nó to lắm, refresh lại tốn cả ngày.
+[06:35] Vy: Vâng. Còn một cái nữa ạ, là thời gian chạy cái pipeline buổi sáng. Từ hôm em tách cái model customer 360 ra thành ba phần thì nó giảm được 11 phút, giờ là xong lúc sáu giờ kém mười.
+[06:49] Tuấn: Giảm 11 phút, tuyệt vời. Cái này em viết mấy dòng vào wiki để mọi người học theo nhé.
+[06:56] Vy: Dạ để cuối tuần em viết.
+[06:59] Tuấn: Ok. Phần anh thì hôm qua anh họp với finance cả buổi. Họ muốn có báo cáo doanh thu theo ngày trước chín giờ sáng, hiện giờ mình đang cam kết là mười giờ. Anh bảo là để team xem đã, chưa hứa gì.
+[07:15] Khoa: Chín giờ thì cũng được anh, nếu mà pipeline xong lúc sáu giờ kém mười thì mình còn dư ba tiếng.
+[07:22] Tuấn: Ừ nhưng mà những hôm Kafka lag thì sao? Tuần trước có hôm tới chín rưỡi mới xong. Anh muốn mình có alert trước đã, tức là nếu tới bảy giờ mà chưa xong thì phải có người biết. Cái này mình bàn sau, chưa giao cho ai cả.
+[07:40] Hương: Em thấy mình nên có một cái lịch on-call, chứ giờ sáng ra ai thấy thì người đó làm.
+[07:46] Tuấn: Đúng rồi, cái on-call đấy cũng phải bàn. Để thứ sáu retro mình đưa vào.
+[07:52] Linh: Anh Tuấn ơi, thứ sáu em xin nghỉ buổi chiều nhé, em đi khám răng.
+[07:57] Tuấn: Ok em. Thế thì retro mình đẩy lên buổi sáng, mười giờ sáng thứ sáu. Mọi người ổn không?
+[08:03] Khoa: Ổn anh.
+[08:04] Hương: Em ổn ạ.
+[08:05] Vy: Dạ được ạ.
+[08:07] Tuấn: Rồi, vậy retro là mười giờ sáng thứ sáu. Tóm lại thì hôm nay Khoa chạy backfill buổi trưa, anh lo cái quyền warehouse. Hương sửa integration test rồi tạo ticket so sánh hai phương án partition. Linh deploy Metabase lúc 14:00. Vy thử cái biến kia để fix test. Còn gì nữa không?
+[08:29] Khoa: À, anh Tuấn, cái Airflow ấy, hôm trước mình nói là nâng version, thế có làm trong tháng này không?
+[08:36] Tuấn: Không, Airflow thì để sang tháng một. Từ giờ tới hết sale tháng mười hai mình freeze, không nâng cấp hạ tầng gì hết. Cái này chốt rồi nhé, anh đã nói với bên platform.
+[08:49] Khoa: Vâng, em rõ rồi.
+[08:51] Hương: Thế cái consumer của em thì có tính là hạ tầng không anh? Em định release tuần sau.
+[08:57] Tuấn: Cái đấy là feature, vẫn release được, nhưng mà phải trước ngày 27 tháng 11. Sau ngày đó thì chỉ hotfix thôi.
+[09:06] Hương: Dạ vâng, em sẽ cố release trước ngày 27.
+[09:10] Tuấn: Ok, thế thôi. Cảm ơn cả nhà, làm việc thôi.
+[09:14] Linh: Cảm ơn anh, bye mọi người.

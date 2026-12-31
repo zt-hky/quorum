@@ -1,0 +1,5 @@
+"NSMicrophoneUsageDescription" = "Quorum ghi giọng của bạn trong cuộc họp.";
+"NSAudioCaptureUsageDescription" = "Quorum ghi tiếng của những người khác trong cuộc họp trực tuyến.";
+"NSCalendarsFullAccessUsageDescription" = "Quorum lấy tên cuộc họp đang diễn ra để đặt tên bản ghi.";
+"NSAppleEventsUsageDescription" = "Quorum xem tab trên trình duyệt để biết tên cuộc họp, và lưu biên bản vào Ghi chú khi bạn yêu cầu.";
+"NSRemindersFullAccessUsageDescription" = "Quorum thêm các việc cần làm của cuộc họp vào Lời nhắc.";

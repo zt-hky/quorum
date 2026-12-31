@@ -1,0 +1,29 @@
+name: Release
+
+# A tag v<version> builds the DMG and publishes it. The version comes from Resources/Info.plist and must match.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
+        run: test "v$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)" = "$GITHUB_REF_NAME"
+      - run: scripts/test.sh
+      - run: scripts/package.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          # A name without the version, so releases/latest/download/Quorum.dmg always works.
+          mv Quorum-*.dmg Quorum.dmg
+          shasum -a 256 Quorum.dmg > Quorum.dmg.sha256
+          gh release create "$GITHUB_REF_NAME" Quorum.dmg Quorum.dmg.sha256 --title "Quorum ${GITHUB_REF_NAME#v}" --generate-notes

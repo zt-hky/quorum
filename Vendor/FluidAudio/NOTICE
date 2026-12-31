@@ -1,0 +1,12 @@
+Parts of FluidAudio (https://github.com/FluidInference/FluidAudio), Copyright FluidInference, licensed under the Apache License 2.0,
+which is in LICENSE beside this file. Taken from version 0.18.8, revision 7e73ea3099706a21cf06e478c4440d1e9cdd0830. That revision has no
+NOTICE file of its own for these parts.
+
+Changed for Quorum: all files were rewritten to hold only what two models need.
+- LogMel.swift            from Shared/AudioMelSpectrogram.swift and ASR/Cohere/CoherePipeline.swift (CohereMelSpectrogram)
+- CohereNano.swift        from ASR/Cohere/CoherePipeline.swift and CohereAsrConfig.swift: Cohere Transcribe 2 Nano, one window, no word times
+- Nemotron3.swift         from Diarizer/Nemotron3: the preset "fast128" on whole recordings
+
+The models themselves are downloaded, not part of Quorum:
+- FluidInference/cohere-transcribe-2.0-nano-coreml, Apache License 2.0, from CohereLabs/cohere-transcribe-2.0-nano
+- FluidInference/nemotron-3-diarization-coreml, OpenMDW License 1.1, from nvidia/Nemotron-3-Diarization
