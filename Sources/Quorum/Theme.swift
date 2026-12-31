@@ -2,8 +2,8 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-/// The two sides of a call keep their colour everywhere: violet is the user, amber everybody else. Told-apart speakers of the
-/// other side get their own. The numbers live in `Palette`, where a test holds them to 4.5:1 against the page.
+/// The window is black, white and grey; colour belongs to who speaks, and red to recording. Speakers keep their colour everywhere:
+/// slate is the user, and everybody else has a soft tone. The numbers live in `Palette`, where a test holds them to 4.5:1 on the page.
 enum Ink {
     static let mine = dynamic(Palette.mine)
     /// The others as a drawing: bars and dots. Their names are written with `of(_:)`.
@@ -11,6 +11,9 @@ enum Ink {
     /// Behind white symbols and text.
     static let fill = dynamic(Palette.fill)
     static let record = dynamic(Palette.record)
+    static let recordFill = dynamic(Palette.recordFill)
+    /// Behind what is chosen, and behind what the pointer is on.
+    static let chosen = Color.primary.opacity(0.08), hover = Color.primary.opacity(0.045)
     static let warning = dynamic(Palette.warning)
     static let done = dynamic(Palette.done)
     /// For the smaller words of a page. Rows of the list keep the system's grey, which follows the selection.
@@ -63,7 +66,13 @@ enum Radius {
 }
 
 enum Motion {
-    static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #if DEBUG
+        /// A window nobody sees gets no frames, and what moves there would never arrive.
+        static var isStill = false
+        static var isReduced: Bool { isStill || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #else
+        static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    #endif
     /// The one spring of the app. With "Reduce motion" things change in place.
     static var spring: Animation? { isReduced ? nil : .snappy(duration: 0.25) }
 }
@@ -72,8 +81,8 @@ func withMotion(_ change: () -> Void) { withAnimation(Motion.spring, change) }
 
 /// The buttons on glass. System glass buttons would put glass on glass.
 struct PillButton: ButtonStyle {
-    /// `stop` is easy to find without being loud.
-    enum Role { case primary, quiet, stop }
+    /// `record` starts a recording or ends it, `primary` is what goes on from here.
+    enum Role { case record, primary, quiet }
     var role = Role.quiet
     /// Takes the width its container offers.
     var wide = false
@@ -94,17 +103,16 @@ struct PillButton: ButtonStyle {
 
     private var ink: AnyShapeStyle {
         switch role {
-        case .primary: AnyShapeStyle(.white)
-        case .stop: AnyShapeStyle(Ink.mine)
+        case .record, .primary: AnyShapeStyle(.white)
         case .quiet: AnyShapeStyle(.primary)
         }
     }
 
     private var fill: AnyShapeStyle {
         switch role {
+        case .record: AnyShapeStyle(Ink.recordFill)
         case .primary: AnyShapeStyle(Ink.fill)
-        case .stop: AnyShapeStyle(Ink.mine.opacity(0.14))
-        case .quiet: AnyShapeStyle(.primary.opacity(0.09))
+        case .quiet: AnyShapeStyle(.primary.opacity(0.07))
         }
     }
 }
@@ -171,7 +179,7 @@ extension View {
     /// A quiet chip: a word with a count, a name to pick, an owner.
     func chip(selected: Bool = false) -> some View {
         font(.detail).lineLimit(1).padding(.horizontal, 10).frame(minHeight: 24)
-            .background(selected ? AnyShapeStyle(Ink.mine.opacity(0.16)) : AnyShapeStyle(.primary.opacity(0.06)), in: .capsule)
+            .background(Color.primary.opacity(selected ? 0.12 : 0.055), in: .capsule)
             .contentShape(.capsule)
     }
 }

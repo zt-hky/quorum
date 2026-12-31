@@ -243,6 +243,9 @@ final class TranscriptPane: NSView {
             laidSize = bounds.size
             if column.width != columnWidth, let content { show(content) }
             if layout_?.width != textWidth { breakLines() }
+            // The column moves with the width even when it stays as wide, and what was drawn at its old place would stay beside it.
+            turnsView.forgetElements()
+            turnsView.needsDisplay = true
         }
         reflow()
         fade()

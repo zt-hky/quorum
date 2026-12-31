@@ -234,7 +234,7 @@ private struct RecordCard: View {
 
     private func button(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Label(title, systemImage: symbol).font(.strong).padding(.horizontal, Space.s).frame(height: 34) }
-            .buttonStyle(PillButton(role: .primary))
+            .buttonStyle(PillButton(role: .record))
     }
 
     /// The sign of the app, wide.

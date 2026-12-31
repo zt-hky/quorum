@@ -1,7 +1,9 @@
 #if DEBUG
+    import AppKit
     import CoreML
     import Foundation
     import QuorumCore
+    import SwiftUI
     import TranscribeCpp
     import os
 
@@ -20,6 +22,8 @@
                 case "detect": try detect(folder: args[0], backend: args.count > 1 && args[1] == "metal" ? .metal : .cpu)
                 case "voices": try voices(folder: args[0], units: args.count > 1 ? args[1] : "all")
                 case "live": try live(model: args[0], mic: args[1], system: args[2], speed: args.count > 3 ? Double(args[3])! : 1)
+                case "soak": try MainActor.assumeIsolated { try soak(model: args[0], mic: args[1], system: args[2], hours: Double(args[3])!, speed: Double(args[4])!) }
+                case "words": MainActor.assumeIsolated { words(hours: Double(args[0])!) }
                 case "check": try check()
                 case "renew": MainActor.assumeIsolated { renew(whileRecording: args.first == "recording") }
                 case "record": MainActor.assumeIsolated { record() }
@@ -176,6 +180,108 @@
                   "firstTextP95": part(0.95, end.first),
                   "words": end.board.lines.reduce(0) { $0 + $1.text.split(separator: " ").count }, "changedAfterShown": end.changed, "states": end.states, "names": end.names])
             total("live", since: start, audio: length)
+        }
+
+        /// The words of a live transcript as on the page of the recording and as in the panel.
+        @MainActor private static func liveWindow(_ live: LiveTranscript) -> NSWindow {
+            struct Screen: View {
+                let live: LiveTranscript
+                var body: some View {
+                    HStack {
+                        LiveWords(lines: live.lines, names: [:]).frame(width: 600)
+                        LiveWords(lines: live.lines, names: [:], size: .card).frame(width: 300)
+                    }
+                }
+            }
+            let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 920, height: 700), styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = NSHostingView(rootView: Screen(live: live))
+            return window
+        }
+
+        /// Points of text below what each scroll view in `view` shows.
+        @MainActor private static func below(_ view: NSView) -> [Double] {
+            if let scroll = view as? NSScrollView, let page = scroll.documentView { return [(page.frame.height - scroll.contentView.bounds.maxY).rounded()] }
+            return view.subviews.flatMap(below)
+        }
+
+        /// Made-up words of a call of `hours` in a window on the screen, many times faster than anybody speaks: does the end stay in sight,
+        /// and what does it cost when there are thousands of lines?
+        @MainActor private static func words(hours: Double) {
+            let live = LiveTranscript(), window = liveWindow(live), start = Cost.now
+            NSApplication.shared.setActivationPolicy(.accessory)
+            window.orderFrontRegardless()
+            var board = LiveBoard(), t = 0.0, n = 0, slowest = 0.0, lost = 0, last = start
+            while t < hours * 3600 {
+                let mine = n / 3 % 2 == 0, said = (0..<(5 + n * 7 % 23)).map { "từ\(($0 * 31 + n) % 997)" }
+                for part in 1...4 {
+                    let words = said.prefix(said.count * part / 4).joined(separator: " ")
+                    board.put(words, mine: mine, speaker: mine ? Speaker.me : "s\(1 + n / 6 % 3)", t0: t, t1: t + Double(part), ended: part == 4)
+                    live.lines = board.lines
+                    let before = Cost.now.wall
+                    RunLoop.main.run(until: .now + 0.02)
+                    slowest = max(slowest, Cost.now.wall - before - 0.02)
+                }
+                (t, n) = (t + 5, n + 1)
+                guard n % 120 == 0 else { continue }
+                RunLoop.main.run(until: .now + 1)
+                let now = Cost.now, left = below(window.contentView!)
+                if left.contains(where: { $0 > 24 }) { lost += 1 }
+                emit(["minute": Int(t / 60), "lines": live.lines.count, "below": left, "footprintMB": now.footprint.rounded(), "slowestDrawMS": (slowest * 1000).rounded(),
+                      "cpuShare": (now.cpu - last.cpu) / (now.wall - last.wall), "isVisible": window.occlusionState.contains(.visible)])
+                (slowest, last) = (0, now)
+            }
+            emit(["survived": hours, "lines": live.lines.count, "lost": lost])
+            total("words", since: start, audio: hours * 3600)
+        }
+
+        /// The live transcript of a very long call, with the words drawn as on the page and in the panel, in a window nobody sees. The two
+        /// files are played over and over, each time cut at another sample. Every ten minutes of the call one side falls silent without a
+        /// word, and every half hour the words are switched off and on. A crash ends it; one line a minute tells what it costs.
+        @MainActor private static func soak(model: String, mic: String, system: String, hours: Double, speed: Double) throws {
+            let tracks = [true: try Wav.read(URL(filePath: mic)), false: try Wav.read(URL(filePath: system))]
+            let whole = tracks.values.map(\.count).min()!, start = Cost.now, step = sampleRate / 10
+            let clock: @Sendable () -> Double = { (ProcessInfo.processInfo.systemUptime - start.wall) * speed }
+            let live = LiveTranscript(), setup = LiveEngine.Setup(model: URL(filePath: model), languages: ["vi", "en"], fixer: KeywordFixer([]), people: [])
+            func begin() -> LiveFeed { live.start(setup, clock: clock, speaking: { _, _ in nil }, named: { _, _ in }) }
+            NSApplication.shared.setActivationPolicy(.prohibited)
+            Motion.isStill = true
+            let window = liveWindow(live)
+            (window.alphaValue, window.ignoresMouseEvents) = (0, true)
+            window.orderBack(nil)
+
+            var feed = begin(), at = 0, last = start, slowest = 0.0, states: [String: Int] = [:], words = 0
+            while Double(at) < hours * 3600 * Double(sampleRate) {
+                let second = at / sampleRate, round = at / whole
+                for (mine, samples) in tracks {
+                    let isGone = second % 600 < 8 && (second / 600) % 2 == (mine ? 0 : 1), from = at % whole + round * 137
+                    if !isGone, from < samples.count { feed.put(Array(samples[from..<min(from + step, samples.count)]), mine: mine, at: Double(at) / Double(sampleRate)) }
+                }
+                at += step
+                if at % (sampleRate * 1800) == 0 {
+                    live.stop()
+                    RunLoop.main.run(until: .now + 1)
+                    feed = begin()
+                }
+                let wait = (Double(at) / Double(sampleRate) - clock()) / speed, before = Cost.now.wall
+                if wait > 0 { RunLoop.main.run(until: .now + wait) }
+                window.contentView!.layoutSubtreeIfNeeded()
+                slowest = max(slowest, Cost.now.wall - before - max(wait, 0))
+                guard at % (sampleRate * 60) == 0 else { continue }
+                let now = Cost.now
+                states["\(live.state)", default: 0] += 1
+                words = live.lines.reduce(0) { $0 + $1.text.split(separator: " ").count }
+                emit(["minute": at / sampleRate / 60, "lines": live.lines.count, "words": words, "state": "\(live.state)", "footprintMB": now.footprint.rounded(), "below": below(window.contentView!),
+                      "cpuShare": (now.cpu - last.cpu) / (now.wall - last.wall), "slowestDrawMS": (slowest * 1000).rounded(), "late": (clock() - Double(at) / Double(sampleRate)).rounded()])
+                (last, slowest) = (now, 0)
+            }
+            live.stop()
+            RunLoop.main.run(until: .now + 2)
+            if let path = ProcessInfo.processInfo.environment["QUORUM_PICTURE"], let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: picture)
+                try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: path))
+            }
+            emit(["survived": hours, "lines": live.lines.count, "words": words, "states": states])
+            total("soak", since: start, audio: hours * 3600)
         }
 
         /// A real recording of 50 seconds in the library at `QUORUM_ROOT`, during which both devices break. Prints numbers only and deletes
