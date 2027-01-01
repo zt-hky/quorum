@@ -3,7 +3,13 @@ import PackageDescription
 
 let package = Package(
     name: "Quorum",
-    platforms: [.macOS("14.4")],
+    platforms: [.macOS("14.4"), .iOS("26.0")],
+    // For the app in `ios`, which is an Xcode project.
+    products: [
+        .library(name: "QuorumCore", targets: ["QuorumCore"]),
+        .library(name: "TranscribeCpp", targets: ["TranscribeCpp"]),
+        .library(name: "NeuralSpeech", targets: ["NeuralSpeech"]),
+    ],
     targets: [
         .binaryTarget(
             name: "CTranscribe",

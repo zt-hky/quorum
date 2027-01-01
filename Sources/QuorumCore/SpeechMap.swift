@@ -99,6 +99,17 @@ public struct SpeechMap: Sendable {
         return zip(cuts, cuts.dropFirst()).filter { $0 < $1 }.map { $0..<$1 }
     }
 
+    /// The same, with nothing longer than a model hears at once: a stretch without a pause is cut where it is quietest.
+    public func phrases(of audio: [Int16], longest: Double) -> [Range<Int>] {
+        let most = Int(longest * Double(sampleRate))
+        func cut(_ part: Range<Int>) -> [Range<Int>] {
+            guard part.count > most else { return [part] }
+            let middle = Self.quietest(audio, in: part.lowerBound + part.count / 3..<part.upperBound - part.count / 3)
+            return cut(part.lowerBound..<middle) + cut(middle..<part.upperBound)
+        }
+        return phrases().flatMap(cut)
+    }
+
     /// Cuts the shortened audio into parts of about `seconds`, at joints where possible, else at the quietest 0.1 s nearby.
     public func parts(of audio: [Int16], seconds: Double) -> [Range<Int>] {
         let size = Int(seconds * Double(sampleRate)), slack = min(size / 3, sampleRate * 60)

@@ -3,3 +3,4 @@
 "NSCalendarsFullAccessUsageDescription" = "Quorum lấy tên cuộc họp đang diễn ra để đặt tên bản ghi.";
 "NSAppleEventsUsageDescription" = "Quorum xem tab trên trình duyệt để biết tên cuộc họp, và lưu biên bản vào Ghi chú khi bạn yêu cầu.";
 "NSRemindersFullAccessUsageDescription" = "Quorum thêm các việc cần làm của cuộc họp vào Lời nhắc.";
+"NSLocalNetworkUsageDescription" = "Quorum kết nối tới AI trong mạng của bạn khi bạn chọn dùng.";

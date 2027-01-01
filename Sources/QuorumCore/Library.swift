@@ -103,11 +103,20 @@ public struct Library: Sendable {
         return m
     }
 
+    /// Into the trash, which an iPhone does not have.
+    public static func discard(_ url: URL) throws {
+        #if os(macOS)
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        #else
+            try FileManager.default.removeItem(at: url)
+        #endif
+    }
+
     /// Where the attachment of an email of this meeting is made.
     public static func mailFolder(_ id: String) -> URL { FileManager.default.temporaryDirectory.appending(path: "quorum-mail-\(id)") }
 
     public func delete(_ id: String) throws {
-        try FileManager.default.trashItem(at: folder(id), resultingItemURL: nil)
+        try Self.discard(folder(id))
         // Copies with the text of the meeting, made to be handed over.
         for copy in [outboxFile(id), Self.mailFolder(id)] { try? FileManager.default.removeItem(at: copy) }
     }

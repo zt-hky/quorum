@@ -270,9 +270,11 @@ private func text(_ words: [SpokenWord]) -> String { words.map(\.text).joined(se
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let table = try #require(NSDictionary(contentsOf: root.appending(path: "Resources/Localization/vi.lproj/Localizable.strings")) as? [String: String])
         var used: Set<String> = []
-        let files = FileManager.default.enumerator(at: root.appending(path: "Sources"), includingPropertiesForKeys: nil)
-        while let file = files?.nextObject() as? URL {
-            if file.pathExtension == "swift" { used.formUnion(Self.keys(in: try String(contentsOf: file, encoding: .utf8))) }
+        for folder in ["Sources", "ios"] {
+            let files = FileManager.default.enumerator(at: root.appending(path: folder), includingPropertiesForKeys: nil)
+            while let file = files?.nextObject() as? URL {
+                if file.pathExtension == "swift" { used.formUnion(Self.keys(in: try String(contentsOf: file, encoding: .utf8))) }
+            }
         }
         #expect(used.count > 200)
         #expect(used.subtracting(table.keys).sorted() == [])

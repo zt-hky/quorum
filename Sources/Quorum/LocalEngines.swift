@@ -465,6 +465,34 @@ enum LocalSpeech {
         return zip(tracks, heard).map { track, pieces in pieces.flatMap { track.map.original($0.words) } }
     }
 
+    #if os(iOS)
+        /// A whole recording with the model of the live transcript: iOS lets an app in the background use the Neural Engine, but not the GPU.
+        static func transcribe(_ audio: [Int16], _ map: SpeechMap, model: URL, languages: [String], token: CancellationToken, progress: Progress) throws -> [SpokenWord] {
+            let model = try phrases(model, token), parts = map.phrases(of: audio, longest: 30)
+            func hear(_ part: Range<Int>, _ language: String?) throws -> [SpokenWord] {
+                try Loops.hear(audio, part) { piece in
+                    try Task.checkCancellation()
+                    let text = try model.text(of: Array(piece), in: language)
+                    return (Turns.words(of: text, t0: 0, t1: Double(piece.count) / Double(sampleRate)), false)
+                }
+            }
+            func text(_ words: [SpokenWord]) -> String { words.map(\.text).joined(separator: " ") }
+            let only = languages.count == 1 ? languages[0] : nil
+            var heard: [[SpokenWord]] = []
+            for part in parts {
+                heard.append(try hear(part, only))
+                progress(Double(part.upperBound) / Double(max(audio.count, 1)))
+            }
+            // As above: short pieces, and pieces in a language nobody speaks here, are heard again in the main one.
+            if languages.count > 1, let main = TextLanguage.main(heard.map(text), of: languages) {
+                for (i, part) in parts.enumerated() where !TextLanguage.fits(text(heard[i]), part.count < sampleRate * 5 / 2 ? [main] : languages) {
+                    heard[i] = try hear(part, main)
+                }
+            }
+            return map.original(heard.flatMap(\.self))
+        }
+    #endif
+
     private static func words(_ t: TranscribeCpp.Transcript) -> [SpokenWord] {
         guard t.words.isEmpty else {
             return t.words.compactMap {

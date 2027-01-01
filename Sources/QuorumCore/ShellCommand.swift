@@ -1,5 +1,6 @@
 import Foundation
 
+#if os(macOS)
 /// Runs the user's own command with the minutes: JSON on stdin, file paths in the environment.
 public enum ShellCommand {
     public static func run(_ command: String, json: Data, markdown: String, title: String, more: [String: String] = [:], limit: Duration = .seconds(600)) async throws {
@@ -49,3 +50,4 @@ public enum ShellCommand {
         }
     }
 }
+#endif

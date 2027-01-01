@@ -1,5 +1,9 @@
-import AppKit
 import NaturalLanguage
+#if os(macOS)
+    import AppKit
+#else
+    import UIKit
+#endif
 
 /// Tells names, products, acronyms and jargon from the words everybody uses. There is no word list: macOS has the English words (and those
 /// of other languages people speak in the meetings), and what can be a Vietnamese syllable follows from how those are built.
@@ -15,10 +19,18 @@ public enum Terms {
 
     /// Whether macOS knows the word as somebody would write it in the middle of a sentence. "airflow" and "billing" are words, "dbt" is none.
     @MainActor static func isKnown(_ word: String, _ languages: [String], besidesEnglish: Bool = true) -> Bool {
-        let checker = NSSpellChecker.shared
-        return Set(languages + (besidesEnglish ? ["en"] : [])).subtracting(["vi"]).filter(checker.availableLanguages.contains).contains { language in
-            checker.checkSpelling(of: word, startingAt: 0, language: language, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
-        }
+        let languages = Set(languages + (besidesEnglish ? ["en"] : [])).subtracting(["vi"])
+        #if os(macOS)
+            let checker = NSSpellChecker.shared
+            return languages.filter(checker.availableLanguages.contains).contains { language in
+                checker.checkSpelling(of: word, startingAt: 0, language: language, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
+            }
+        #else
+            let checker = UITextChecker(), all = NSRange(location: 0, length: word.utf16.count)
+            return languages.compactMap { language in UITextChecker.availableLanguages.first { $0.hasPrefix(language) } }.contains { language in
+                checker.rangeOfMisspelledWord(in: word, range: all, startingAt: 0, wrap: false, language: language).location == NSNotFound
+            }
+        #endif
     }
 
     /// Whether a word is one of the languages of the meetings, for `KeywordFixer`, which works off the main actor. The spell checker does

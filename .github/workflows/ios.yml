@@ -1,0 +1,31 @@
+name: iPhone
+
+on:
+  push:
+    branches: [main, ios]
+    paths: [ios/**, Sources/QuorumCore/**, Sources/Quorum/L*.swift, Sources/Quorum/Keychain.swift, Sources/Quorum/Downsampler.swift, Vendor/**, Package.swift, scripts/ios.sh, .github/workflows/ios.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App and screens
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and screens
+        run: scripts/ios.sh screens "$RUNNER_TEMP/screens"
+        env:
+          QUORUM_TRY: 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens-iphone
+          path: ${{ runner.temp }}/screens
+          retention-days: 14

@@ -1,0 +1,298 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		5F2EB0B6A4E73E5463C4CF77 /* Downsampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD7DCC65AF93940409205CF /* Downsampler.swift */; };
+		8FA7798F0C997BB2C40E4F9B /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC694FD98EEA46764F98323C /* Keychain.swift */; };
+		1AA622647CA940B40CDCC77C /* LiveEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3692790CCA601EB55540A905 /* LiveEngine.swift */; };
+		9DAEC4217BF6F36727AB46A8 /* LiveTranscript.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E8FD543E46E71EB4D28F3C /* LiveTranscript.swift */; };
+		0C740976E80CB4D9885873CF /* LocalEngines.swift in Sources */ = {isa = PBXBuildFile; fileRef = B020A14AB416499F490B03DB /* LocalEngines.swift */; };
+		D4BDDCA4B661F446CDB77D88 /* silero-vad-v6.2-F32.gguf in Resources */ = {isa = PBXBuildFile; fileRef = 8ED31ABCCA156AEBB2FEC180 /* silero-vad-v6.2-F32.gguf */; };
+		4F1C9AD6A6C38FB538CD4421 /* SelfCheck in Resources */ = {isa = PBXBuildFile; fileRef = 913DCED4CA9B6C8DA061ED5F /* SelfCheck */; };
+		FE89728280710D1A6F357417 /* THIRD-PARTY-LICENSES.md in Resources */ = {isa = PBXBuildFile; fileRef = AF8735C94D3C39C1CF1E1091 /* THIRD-PARTY-LICENSES.md */; };
+		CCCDFF9F75521B8B2D8E345E /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9517515D9F4680B229AF4A70 /* Localizable.strings */; };
+		643A4477DA638A611A8FC6C6 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E17AA824E61A022101CBC205 /* InfoPlist.strings */; };
+		F1A0886FD471657EC72BCC0E /* QuorumCore in Frameworks */ = {isa = PBXBuildFile; productRef = FBF92E700BEF0BDA072A8D4A /* QuorumCore */; };
+		640FEA4AE9E47B7898659931 /* TranscribeCpp in Frameworks */ = {isa = PBXBuildFile; productRef = 9FFA18EC6ACB8ED543EA10A6 /* TranscribeCpp */; };
+		CB45EA507E8A9642AA44E2F0 /* NeuralSpeech in Frameworks */ = {isa = PBXBuildFile; productRef = 57DC6BB042E9DD4DD0394306 /* NeuralSpeech */; };
+
+		CFD7DCC65AF93940409205CF /* Downsampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Downsampler.swift; path = ../Sources/Quorum/Downsampler.swift; sourceTree = "<group>"; };
+		BC694FD98EEA46764F98323C /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Keychain.swift; path = ../Sources/Quorum/Keychain.swift; sourceTree = "<group>"; };
+		3692790CCA601EB55540A905 /* LiveEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveEngine.swift; path = ../Sources/Quorum/LiveEngine.swift; sourceTree = "<group>"; };
+		E3E8FD543E46E71EB4D28F3C /* LiveTranscript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveTranscript.swift; path = ../Sources/Quorum/LiveTranscript.swift; sourceTree = "<group>"; };
+		B020A14AB416499F490B03DB /* LocalEngines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalEngines.swift; path = ../Sources/Quorum/LocalEngines.swift; sourceTree = "<group>"; };
+		8ED31ABCCA156AEBB2FEC180 /* silero-vad-v6.2-F32.gguf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "silero-vad-v6.2-F32.gguf"; path = "../Resources/silero-vad-v6.2-F32.gguf"; sourceTree = "<group>"; };
+		913DCED4CA9B6C8DA061ED5F /* SelfCheck */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "SelfCheck"; path = "../Resources/SelfCheck"; sourceTree = "<group>"; };
+		AF8735C94D3C39C1CF1E1091 /* THIRD-PARTY-LICENSES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = "THIRD-PARTY-LICENSES.md"; path = "../Vendor/TranscribeCpp/THIRD-PARTY-LICENSES.md"; sourceTree = "<group>"; };
+		077C47C299EBACDEEEB06951 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = ../Resources/Localization/en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		CB703A4751970DA6E02AD5D2 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = ../Resources/Localization/vi.lproj/Localizable.strings; sourceTree = "<group>"; };
+		3B134A1519C16327617BF483 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = ../Resources/Localization/vi.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		7D1043473D55BFA90E8530D3 /* Quorum.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Quorum.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		59BD0A3FF43B32849B319E64 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+
+		6B387CED110858DCBCDA36ED /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+
+		B28B7AF69320201D1CF206EB = {
+			isa = PBXGroup;
+			children = (
+				6B387CED110858DCBCDA36ED /* App */,
+				1465F0D5689E092E86009941 /* Shared with the Mac */,
+				FE327CA3B2E41EE1F9D34690 /* Resources */,
+				59BD0A3FF43B32849B319E64 /* Info.plist */,
+				80954D5FD238747FE0F042C8 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1465F0D5689E092E86009941 /* Shared with the Mac */ = {
+			isa = PBXGroup;
+			children = (
+				CFD7DCC65AF93940409205CF,
+				BC694FD98EEA46764F98323C,
+				3692790CCA601EB55540A905,
+				E3E8FD543E46E71EB4D28F3C,
+				B020A14AB416499F490B03DB,
+			);
+			name = "Shared with the Mac";
+			sourceTree = "<group>";
+		};
+		FE327CA3B2E41EE1F9D34690 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				8ED31ABCCA156AEBB2FEC180,
+				913DCED4CA9B6C8DA061ED5F,
+				AF8735C94D3C39C1CF1E1091,
+				9517515D9F4680B229AF4A70,
+				E17AA824E61A022101CBC205,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		80954D5FD238747FE0F042C8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7D1043473D55BFA90E8530D3 /* Quorum.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9517515D9F4680B229AF4A70 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				077C47C299EBACDEEEB06951 /* en */,
+				CB703A4751970DA6E02AD5D2 /* vi */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		E17AA824E61A022101CBC205 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				3B134A1519C16327617BF483 /* vi */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+
+		0E8A3AD980EC179856012B7E /* Quorum */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 249C8CF6444489AEAEFA7097;
+			buildPhases = (
+				BCE16DD0260827ECF338C787,
+				7561BFB015D8F536760CB671,
+				0189424A5A60FED329FA868E,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6B387CED110858DCBCDA36ED /* App */,
+			);
+			name = Quorum;
+			packageProductDependencies = (
+				FBF92E700BEF0BDA072A8D4A,
+				9FFA18EC6ACB8ED543EA10A6,
+				57DC6BB042E9DD4DD0394306,
+			);
+			productName = Quorum;
+			productReference = 7D1043473D55BFA90E8530D3 /* Quorum.app */;
+			productType = "com.apple.product-type.application";
+		};
+
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2730;
+			};
+			buildConfigurationList = 75EACBBE58DED4393EC2A0B4;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				vi,
+				Base,
+			);
+			mainGroup = B28B7AF69320201D1CF206EB;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				582681C2EAE02B3F3D399C0C /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 80954D5FD238747FE0F042C8 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0E8A3AD980EC179856012B7E /* Quorum */,
+			);
+		};
+
+		BCE16DD0260827ECF338C787 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F2EB0B6A4E73E5463C4CF77,
+				8FA7798F0C997BB2C40E4F9B,
+				1AA622647CA940B40CDCC77C,
+				9DAEC4217BF6F36727AB46A8,
+				0C740976E80CB4D9885873CF,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7561BFB015D8F536760CB671 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1A0886FD471657EC72BCC0E,
+				640FEA4AE9E47B7898659931,
+				CB45EA507E8A9642AA44E2F0,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0189424A5A60FED329FA868E = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4BDDCA4B661F446CDB77D88,
+				4F1C9AD6A6C38FB538CD4421,
+				FE89728280710D1A6F357417,
+				CCCDFF9F75521B8B2D8E345E,
+				643A4477DA638A611A8FC6C6,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		E9EFE2AEA5AD46614D39E809 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5498D9B96ED2832E04A90C4A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C156A3B8932142E3458414EF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vn.io.kyng.quorum.ios;
+				PRODUCT_NAME = Quorum;
+			};
+			name = Debug;
+		};
+		D9E83874D260F2F10D48D98C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vn.io.kyng.quorum.ios;
+				PRODUCT_NAME = Quorum;
+			};
+			name = Release;
+		};
+		75EACBBE58DED4393EC2A0B4 /* Project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E9EFE2AEA5AD46614D39E809 /* Debug */,
+				5498D9B96ED2832E04A90C4A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		249C8CF6444489AEAEFA7097 /* Target */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C156A3B8932142E3458414EF /* Debug */,
+				D9E83874D260F2F10D48D98C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
+		582681C2EAE02B3F3D399C0C /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "..";
+		};
+		FBF92E700BEF0BDA072A8D4A /* QuorumCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuorumCore;
+		};
+		9FFA18EC6ACB8ED543EA10A6 /* TranscribeCpp */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TranscribeCpp;
+		};
+		57DC6BB042E9DD4DD0394306 /* NeuralSpeech */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NeuralSpeech;
+		};
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}

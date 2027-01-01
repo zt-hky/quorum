@@ -112,7 +112,7 @@ extension Library {
     /// Puts a joined recording in place and moves the originals to the Trash. Quick. Returns the parts that could not be moved there;
     /// they stay meetings.
     @discardableResult
-    public func commit(_ draft: JoinDraft, trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws -> [String] {
+    public func commit(_ draft: JoinDraft, trash: (URL) throws -> Void = Library.discard) throws -> [String] {
         let kept = draft.meeting.id, staged = Library(reading: draft.folder).folder(kept)
         do {
             for part in draft.parts {
@@ -157,7 +157,7 @@ extension Library {
     }
 
     /// Ends what a crash interrupted. A result that never got in place is removed; originals of one that did go to the Trash.
-    public func finishJoins(trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
+    public func finishJoins(trash: (URL) throws -> Void = Library.discard) {
         let manager = FileManager.default
         for folder in (try? manager.contentsOfDirectory(at: joining, includingPropertiesForKeys: nil)) ?? [] {
             if let lock = try? FileHandle(forReadingFrom: folder.appending(path: "lock")), flock(lock.fileDescriptor, LOCK_EX | LOCK_NB) != 0 { continue }
