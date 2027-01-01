@@ -1,3 +1,4 @@
+#if os(macOS)
 import Darwin
 import Foundation
 
@@ -155,3 +156,4 @@ public final class LocalSocket: @unchecked Sendable {
         }
     }
 }
+#endif
