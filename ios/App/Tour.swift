@@ -67,7 +67,7 @@ struct Tour: View {
     private var top: some View {
         HStack {
             if page != .meet {
-                Button(tr("Back"), systemImage: "chevron.left") { go(Page(rawValue: page.rawValue - 1)!) }
+                Button(tr("Back"), systemImage: "chevron.left") { if let before = Page(rawValue: page.rawValue - 1) { go(before) } }
                     .labelStyle(.iconOnly).font(.headline).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
             Spacer()

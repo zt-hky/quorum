@@ -51,10 +51,19 @@ public struct SpeechMap: Sendable {
         }
     }
 
-    public func render(_ samples: [Int16]) -> [Int16] {
-        var out = [Int16](repeating: 0, count: count)
-        for p in pieces { out.replaceSubrange(p.offset..<p.offset + p.count, with: samples[p.source..<p.source + p.count]) }
-        return out
+    /// Leaves only the speech. In the same memory, because hours of sound do not fit in a phone twice: what was cut out is always longer
+    /// than the silence in its place, so nothing is written over that is still to be read.
+    public func cut(_ samples: inout [Int16]) {
+        samples.withUnsafeMutableBufferPointer { all in
+            guard let base = all.baseAddress else { return }
+            var end = 0
+            for p in pieces {
+                (base + p.offset).update(from: base + p.source, count: p.count)
+                (base + end).update(repeating: 0, count: p.offset - end)
+                end = p.offset + p.count
+            }
+        }
+        samples.removeLast(samples.count - count)
     }
 
     public func original(_ time: Double) -> Double {

@@ -32,12 +32,23 @@ public struct Turn: Codable, Hashable, Identifiable, Sendable {
     public var starts: [Double]
 
     public init(id: Int = 0, speaker: String, words: [SpokenWord]) {
+        // Some services time "New York" as one word.
+        let words = words.flatMap { $0.text.contains(where: \.isWhitespace) ? Turns.words(of: $0.text, t0: $0.t0, t1: $0.t1) : [$0] }
         self.id = id
         self.speaker = speaker
         t0 = words.first?.t0 ?? 0
         t1 = words.last?.t1 ?? 0
         text = words.map(\.text).joined(separator: " ")
         starts = words.map(\.t0)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let all = try decoder.container(keyedBy: CodingKeys.self)
+        (id, speaker) = (try all.decode(Int.self, forKey: .id), try all.decode(String.self, forKey: .speaker))
+        (t0, t1) = (try all.decode(Double.self, forKey: .t0), try all.decode(Double.self, forKey: .t1))
+        (text, starts) = (try all.decode(String.self, forKey: .text), try all.decode([Double].self, forKey: .starts))
+        // A file may come from an older version, which counted them otherwise.
+        setText(text)
     }
 
     public var words: [Substring] { text.split(whereSeparator: \.isWhitespace) }
@@ -329,7 +340,8 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
 }
 
 public func clock(_ seconds: Double) -> String {
-    let s = Int(max(seconds, 0))
+    // The times of an AI or of a file may be anything.
+    let s = Int(seconds > 0 ? min(seconds, 1e9) : 0)
     return s >= 3600
         ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
         : String(format: "%02d:%02d", s / 60, s % 60)
@@ -339,5 +351,7 @@ public func clock(_ seconds: Double) -> String {
 public func seconds(ofClock text: String) -> Double? {
     let parts = text.trimmingCharacters(in: CharacterSet(charactersIn: "[]() ")).split(separator: ":").map { Double($0) }
     guard (2...3).contains(parts.count), !parts.contains(nil) else { return nil }
-    return parts.reduce(0) { $0 * 60 + $1! }
+    let all = parts.reduce(0) { $0 * 60 + $1! }
+    // "nan" and "inf" are numbers too.
+    return all.isFinite && abs(all) < 1e9 ? all : nil
 }

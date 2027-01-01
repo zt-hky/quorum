@@ -233,7 +233,8 @@ struct Pdf {
                 y -= height
                 if parts.allSatisfy({ $0.fits == 0 }) || drawn.indices.allSatisfy({ drawn[$0] >= row.setters[$0].1 }) { return }
                 newPage()
-                draw(header, isHeader: true)
+                // One that is higher than a page goes on, and does not begin again.
+                if !isHeader { draw(header, isHeader: true) }
             }
         }
         y -= 8

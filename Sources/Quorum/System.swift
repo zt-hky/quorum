@@ -54,7 +54,7 @@ final class Tunnel {
         }
     }
 
-    static func accepts(_ port: Int) -> Bool { socket(port) { connect($0, $1, $2) == 0 } }
+    static func accepts(_ port: Int) -> Bool { UInt16(exactly: port) != nil && socket(port) { connect($0, $1, $2) == 0 } }
 
     private static func freePort() throws -> Int {
         let port = socket(0) { fd, address, size -> Int in

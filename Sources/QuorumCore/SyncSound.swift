@@ -12,11 +12,17 @@ extension Library {
     /// Everything said in a meeting as one track of samples: a call that came from the Mac has the others on a track of their own.
     public func spoken(_ id: String) throws -> [Int16] {
         var mix = try sound(id, "mic").map(Self.samples) ?? []
-        if let url = sound(id, "system") {
-            let other = try Self.samples(url)
-            if mix.count < other.count { mix += repeatElement(0, count: other.count - mix.count) }
-            for (i, sample) in other.enumerated() { mix[i] = Int16(clamping: Int(mix[i]) + Int(sample)) }
+        guard let url = sound(id, "system") else { return mix }
+        // Piece by piece: hours of both sides beside each other are more than a phone gives one app.
+        var at = 0
+        func add(_ part: some Collection<Int16>) {
+            if mix.count < at + part.count { mix += repeatElement(0, count: at + part.count - mix.count) }
+            for sample in part {
+                mix[at] = Int16(clamping: Int(mix[at]) + Int(sample))
+                at += 1
+            }
         }
+        if url.pathExtension == "wav" { add(try Wav.read(url)) } else { try Mixdown.read(url) { add($0) } }
         return mix
     }
 

@@ -92,8 +92,24 @@ private func temporary() -> URL {
         #expect(abs(map.original(second + 0.25) - 60) < 0.001)
         #expect(SpeechMap(speech: [], total: 100).count == 0)
         var samples = [Int16](repeating: 0, count: rate * 70)
-        samples[rate * 60] = 77
-        #expect(map.render(samples)[map.pieces[1].offset + rate / 4] == 77)
+        (samples[rate * 10], samples[rate * 14 - 1], samples[rate * 30], samples[rate * 60]) = (5, 6, 9, 77)
+        map.cut(&samples)
+        #expect(samples.count == map.count)
+        // Everything else is silence, also where the long pause was.
+        #expect(samples.enumerated().filter { $1 != 0 }.map(\.offset) == [rate / 4, rate * 17 / 4 - 1, map.pieces[1].offset + rate / 4])
+        var nothing: [Int16] = []
+        SpeechMap(speech: [], total: 0).cut(&nothing)
+        #expect(nothing.isEmpty)
+    }
+
+    @Test func aWordOfTwoWordsHasTwoTimes() throws {
+        let turn = Turn(speaker: "s1", words: [SpokenWord("in", 0, 1), SpokenWord("New York", 1, 3), SpokenWord("now", 3, 4)])
+        #expect(turn.text == "in New York now" && turn.starts.count == turn.words.count && turn.starts[1] == 1 && turn.starts[3] == 3)
+        // As an older version has saved it.
+        let old = #"{"id":1,"speaker":"s1","t0":0,"t1":4,"text":"in New York now","starts":[0,1,3]}"#
+        let read = try JSONDecoder().decode(Turn.self, from: Data(old.utf8))
+        #expect(read.starts == [0, 1, 2, 3])
+        #expect(try JSONDecoder().decode(Turn.self, from: JSONEncoder().encode(turn)) == turn)
     }
 
     @Test func pausesThatOnlyClearSpeechShowsCutPhrases() {
@@ -295,5 +311,8 @@ private func temporary() -> URL {
         #expect(clock(3725) == "1:02:05" && clock(65) == "01:05" && clock(-1) == "00:00")
         #expect(seconds(ofClock: "1:02:05") == 3725 && seconds(ofClock: "[01:05]") == 65)
         #expect(seconds(ofClock: "abc") == nil && seconds(ofClock: "12") == nil)
+        // Anybody can type these at the beginning of a note.
+        #expect(seconds(ofClock: "nan:5") == nil && seconds(ofClock: "[inf:0]") == nil && seconds(ofClock: "99999999999999999999:00") == nil)
+        #expect(clock(.nan) == "00:00" && clock(-.infinity) == "00:00" && clock(.infinity).hasSuffix(":40"))
     }
 }

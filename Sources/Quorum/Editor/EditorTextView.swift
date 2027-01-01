@@ -730,7 +730,7 @@ final class EditorTextView: NSTextView {
         if alone, block.kind == .task {
             menu.addItem(.separator())
             menu.addItem(submenu(tr("Owner"), "person", ownerItems(index, at: lineRect(line))))
-            menu.addItem(item(tr("Date…"), "calendar") { [weak self] in self.map { $0.editDue(index, at: $0.lineRect(line)) } })
+            menu.addItem(item(tr("Date…"), "calendar") { [weak self] in self?.editDue(index) })
         }
         if alone, line.cell != nil {
             menu.addItem(.separator())
@@ -765,7 +765,7 @@ final class EditorTextView: NSTextView {
         if isEditable, lines[index].cell != nil { first += tableItems(index) }
         if isEditable, block.kind == .task {
             first += [submenu(tr("Owner"), "person", ownerItems(index, at: lineRect(lines[index]))),
-                      item(tr("Date…"), "calendar") { [weak self] in self.map { $0.editDue(index, at: $0.lineRect(lines[index])) } }, .separator()]
+                      item(tr("Date…"), "calendar") { [weak self] in self?.editDue(index) }, .separator()]
         }
         for (at, item) in first.enumerated() { menu.insertItem(item, at: at) }
         return menu
@@ -797,9 +797,10 @@ final class EditorTextView: NSTextView {
         popUp(menu, at: NSPoint(x: rect.minX, y: rect.maxY + 4))
     }
 
-    private func editDue(_ index: Int, at rect: CGRect) {
-        guard let controller, controller.lines.indices.contains(index) else { return }
-        show(DueEditor(action: controller.lines[index].block.action, change: { controller.set($0, at: index) }, done: { [weak self] in self?.popover?.close() }), at: rect)
+    /// New minutes may have come while the menu was open. `rect` is nil for the whole line.
+    private func editDue(_ index: Int, at rect: CGRect? = nil) {
+        guard let controller, case let lines = controller.lines, lines.indices.contains(index) else { return }
+        show(DueEditor(action: lines[index].block.action, change: { controller.set($0, at: index) }, done: { [weak self] in self?.popover?.close() }), at: rect ?? lineRect(lines[index]))
     }
 
     private func show(_ view: some View, at rect: CGRect) {

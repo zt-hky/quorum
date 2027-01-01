@@ -7,11 +7,10 @@ struct OutputsPage: View {
     @State private var opened: String?
 
     var body: some View {
-        @Bindable var model = model
         List {
             Section {
-                ForEach($model.settings.outputs) { $output in row($output) }
-                Menu(tr("Add output"), systemImage: "plus") {
+                ForEach(model.settings.outputs) { row(model.binding($0)) }
+                Menu {
                     Section(tr("On this iPhone")) {
                         add(tr("Apple Notes")) { .appleNotes }
                         add(tr("Apple Reminders")) { .appleReminders }
@@ -24,8 +23,7 @@ struct OutputsPage: View {
                     Section(tr("Your own")) {
                         add(tr("Custom API request")) { .http(.webhook) }
                     }
-                }
-                .frame(minHeight: 44)
+                } label: { Label(tr("Add output"), systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect) }
             } footer: { Text(tr("Minutes go only where you add an output and switch it on.")) }
         }
         .navigationTitle(tr("Where minutes go")).navigationBarTitleDisplayMode(.inline)
@@ -59,6 +57,13 @@ struct OutputsPage: View {
 }
 
 extension PhoneModel {
+    /// By its ID. What a list binds by place is read once more after its row is gone, which ends the app.
+    func binding(_ output: Output) -> Binding<Output> {
+        Binding(get: { self.settings.outputs.first { $0.id == output.id } ?? output }, set: { new in
+            if let i = self.settings.outputs.firstIndex(where: { $0.id == output.id }) { self.settings.outputs[i] = new }
+        })
+    }
+
     /// Returns its ID, to open its page.
     func add(_ output: Output) -> String {
         settings.outputs.append(output)
@@ -75,10 +80,7 @@ struct OutputPage: View {
 
     var body: some View {
         if let output = model.settings.outputs.first(where: { $0.id == id }) {
-            // By its ID: the list may change under an open page.
-            form(Binding(get: { model.settings.outputs.first { $0.id == id } ?? output }, set: { new in
-                if let i = model.settings.outputs.firstIndex(where: { $0.id == id }) { model.settings.outputs[i] = new }
-            }))
+            form(model.binding(output))
         }
     }
 

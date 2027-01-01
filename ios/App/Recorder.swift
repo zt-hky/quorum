@@ -98,9 +98,13 @@ final class Recorder: @unchecked Sendable {
             try session.setActive(true)
         }
         let new = AVAudioEngine(), format = new.inputNode.outputFormat(forBus: 0)
-        guard let downsampler = Downsampler(format) else { throw ServiceError(tr("The microphone is not available. Another app may be using it.")) }
-        // Called on a thread of the audio system.
-        new.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { @Sendable [weak self] buffer, when in
+        guard let first = Downsampler(format) else { throw ServiceError(tr("The microphone is not available. Another app may be using it.")) }
+        // Of the tap alone, which is called on a thread of the audio system.
+        nonisolated(unsafe) var downsampler = first
+        nonisolated(unsafe) var rate = format.sampleRate
+        // No format is asked for: headphones that come or go since it was read have another one, and a wrong one ends the app.
+        new.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { @Sendable [weak self] buffer, when in
+            if buffer.format.sampleRate != rate, let fresh = Downsampler(buffer.format) { (downsampler, rate) = (fresh, buffer.format.sampleRate) }
             let samples = downsampler.convert(UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList), frames: Int(buffer.frameLength))
             let time = AVAudioTime.seconds(forHostTime: when.hostTime)
             self?.queue.async { self?.take(samples, time) }

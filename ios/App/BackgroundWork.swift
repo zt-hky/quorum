@@ -83,6 +83,7 @@ final class BackgroundWork {
 
     private func began(_ task: BGContinuedProcessingTask) {
         guard !pieces.isEmpty else { return task.setTaskCompleted(success: true) }
+        self.task?.setTaskCompleted(success: true)
         self.task = task
         granted()
         UIApplication.shared.isIdleTimerDisabled = false

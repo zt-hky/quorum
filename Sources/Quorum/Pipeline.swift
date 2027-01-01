@@ -60,9 +60,10 @@ struct Pipeline {
         let audio = try await onMac(tr("Looking for speech")) {
             try await LocalSpeech.stoppable { token -> Audio in
                 func load(_ track: String) throws -> Track {
-                    let samples = try Wav.read(library.audio(id, track))
+                    var samples = try Wav.read(library.audio(id, track))
                     let map = try LocalSpeech.speech(in: samples, token: token)
-                    return Track(audio: map.render(samples), map: map)
+                    map.cut(&samples)
+                    return Track(audio: samples, map: map)
                 }
                 return Audio(mic: try load("mic"), system: try load("system"))
             }

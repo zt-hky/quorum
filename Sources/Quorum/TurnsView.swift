@@ -431,7 +431,7 @@ final class TurnsView: NSView {
     override func accessibilityChildren() -> [Any]? { subviews.filter { !$0.isHidden } + accessibilityTurns() as [Any] }
 
     fileprivate func describe(_ i: Int) -> String {
-        guard let turn = pane.layout_?.turns[i], let meeting = pane.content?.cast.meeting else { return "" }
+        guard let turn = pane.turn(i), let meeting = pane.content?.cast.meeting else { return "" }
         let guess = meeting.recognised.contains(turn.speaker) ? ", " + tr("Recognised by voice") : ""
         return "\(meeting.name(of: turn.speaker))\(guess), \(clock(turn.t0)). \(turn.text)"
     }

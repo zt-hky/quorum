@@ -173,6 +173,14 @@ private func edited() -> Minutes {
         #expect(pdf.page(at: 0)?.annotations.contains { $0.url?.absoluteString == "https://example.com/a" } == true)
     }
 
+    @Test(.timeLimit(.minutes(1))) func aFirstRowHigherThanAPageIsNotBegunForEver() throws {
+        var minutes = Minutes(title: "", summary: "")
+        minutes.body = [.table([[RichText(String(repeating: "dài lắm ", count: 4000)), RichText("b")], [RichText("c"), RichText("hết")]])]
+        let pdf = try #require(PDFDocument(data: ExportFormat.pdf.data(meeting(), minutes: minutes, transcript: nil, notes: false, paper: .a4)))
+        #expect(pdf.pageCount > 3 && pdf.pageCount < 60)
+        #expect(pdf.string?.contains("hết") == true)
+    }
+
     @Test func outputsLeaveSectionsOutOfAnEditedDocument() {
         var minutes = writers
         minutes.body = writers.body + [.init(.heading, "Của tôi"), .init(.paragraph, "ghi thêm"), .init(.task, "việc cuối")]

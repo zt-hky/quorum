@@ -743,8 +743,11 @@ final class TranscriptPane: NSView {
 
     // MARK: What can be done with a turn
 
+    /// Nil when the words changed since somebody held on to this number.
+    func turn(_ i: Int) -> Turn? { layout_.flatMap { $0.turns.indices.contains(i) ? $0.turns[i] : nil } }
+
     func playTurn(_ i: Int) {
-        guard let turn = layout_?.turns[i] else { return }
+        guard let turn = turn(i) else { return }
         player?.play(from: turn.t0)
     }
 
@@ -757,7 +760,7 @@ final class TranscriptPane: NSView {
     }
 
     func menu(for i: Int) -> NSMenu? {
-        guard let content, let turn = layout_?.turns[i] else { return nil }
+        guard let content, let turn = turn(i) else { return nil }
         let meeting = content.cast.meeting, menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(ActionItem(tr("Play from \(clock(turn.t0))"), "play") { [weak self] in self?.player?.play(from: turn.t0) })
@@ -786,14 +789,14 @@ final class TranscriptPane: NSView {
     }
 
     func copyText(_ i: Int) {
-        guard let turn = layout_?.turns[i] else { return }
+        guard let turn = turn(i) else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(turn.text, forType: .string)
     }
 
     /// The card that names a voice, at its name.
     func nameSpeaker(_ i: Int) {
-        guard let content, let turn = layout_?.turns[i] else { return }
+        guard let content, let turn = turn(i) else { return }
         popover?.close()
         let popover = NSPopover()
         popover.behavior = .transient

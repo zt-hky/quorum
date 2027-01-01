@@ -151,6 +151,8 @@ public enum Wav {
     public static func read(_ url: URL) throws -> [Int16] {
         let data = try Data(contentsOf: url, options: .alwaysMapped)
         let count = max(0, (data.count - headerSize) / 2)
+        // Without room on the disk a file may not even have a header.
+        guard count > 0 else { return [] }
         return [Int16](unsafeUninitializedCapacity: count) { buffer, initialized in
             data.copyBytes(to: UnsafeMutableRawBufferPointer(buffer), from: headerSize..<headerSize + count * 2)
             initialized = count

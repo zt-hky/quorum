@@ -863,7 +863,9 @@ final class DocumentController: NSObject {
     /// Takes paragraphs to stand before the one at `target`; the caret keeps its place in them, and chosen blocks stay chosen.
     func move(_ span: ClosedRange<Int>, before target: Int) {
         let lines = lines
-        guard let view, target < span.lowerBound || target > span.upperBound + 1 else { return }
+        // New minutes may have come while the block was held.
+        guard let view, span.lowerBound >= 0, span.upperBound < lines.count, (0...lines.count).contains(target),
+              target < span.lowerBound || target > span.upperBound + 1 else { return }
         let moved = range(of: span, in: lines)
         let other = target < span.lowerBound ? range(of: target...(span.lowerBound - 1), in: lines) : range(of: (span.upperBound + 1)...(target - 1), in: lines)
         let out = NSMutableAttributedString()

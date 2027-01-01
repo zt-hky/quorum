@@ -424,7 +424,9 @@
         private static func spans(model: String, folder: String) throws {
             for clip in try clips(folder) {
                 let samples = try Wav.read(clip), map = try LocalSpeech.speech(in: samples)
-                let found = map.count == 0 ? [] : map.original(try LocalSpeech.diarize(map.render(samples), model: URL(filePath: model)))
+                var speech = samples
+                map.cut(&speech)
+                let found = map.count == 0 ? [] : map.original(try LocalSpeech.diarize(speech, model: URL(filePath: model)))
                 let rate = Double(sampleRate)
                 emit(["clip": clip.lastPathComponent, "audio": Double(samples.count) / rate, "heard": Double(map.count) / rate, "phrases": map.phrases().count,
                       "longest": Double(map.phrases().map(\.count).max() ?? 0) / rate, "spans": found.map { [$0.speaker, $0.t0, $0.t1] as [Any] }])

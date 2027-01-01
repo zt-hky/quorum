@@ -23,8 +23,13 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
 
     func forget(_ meeting: String) { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [meeting]) }
 
-    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// Not as an async method: that would answer iOS from another thread than the main one, which ends the app.
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         let meeting = response.notification.request.identifier
-        await MainActor.run { open(meeting) }
+        nonisolated(unsafe) let done = done
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { self.open(meeting) }
+            done()
+        }
     }
 }

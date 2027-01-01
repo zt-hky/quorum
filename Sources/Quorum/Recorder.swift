@@ -280,8 +280,13 @@ private final class Microphone: SoundSource {
 
     init(_ handler: @escaping AudioHandler, _ changed: @escaping () -> Void) throws {
         let format = engine.inputNode.outputFormat(forBus: 0)
-        guard let downsampler = Downsampler(format) else { throw ServiceError(tr("No microphone was found. Connect one and try again.")) }
-        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, when in
+        guard let first = Downsampler(format) else { throw ServiceError(tr("No microphone was found. Connect one and try again.")) }
+        // Of the tap alone, which is called on a thread of the audio system.
+        nonisolated(unsafe) var downsampler = first
+        nonisolated(unsafe) var rate = format.sampleRate
+        // No format is asked for: headphones that come or go since it was read have another one, and a wrong one ends the app.
+        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { buffer, when in
+            if buffer.format.sampleRate != rate, let fresh = Downsampler(buffer.format) { (downsampler, rate) = (fresh, buffer.format.sampleRate) }
             let list = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
             handler(downsampler.convert(list, frames: Int(buffer.frameLength)), AVAudioTime.seconds(forHostTime: when.hostTime))
         }
