@@ -88,7 +88,10 @@ final class PhoneModel {
         L10n.use(settings.appLanguage)
         meetings = library.stored()
         deliveries = library.deliveries()
-        models.becameReady = { [weak self] in self?.followLive() }
+        models.becameReady = { [weak self] in
+            self?.followLive()
+            Task { await self?.models.proveStrong() }
+        }
         player.mayPlay = { [weak self] in
             guard let self, self.recording != nil || self.isStarting else { return true }
             self.alert = tr("The sound can be played when the recording ends.")
@@ -122,6 +125,7 @@ final class PhoneModel {
         scheduleRetries()
         sync.soon()
         models.renew(ModelJob.all)
+        Task { await models.proveStrong() }
         for meeting in meetings where meeting.state == .recording && meeting.id != recording?.id {
             Task {
                 do {
@@ -139,6 +143,7 @@ final class PhoneModel {
         background.resume()
         // A retry that came due while the app was away goes now.
         scheduleRetries()
+        Task { await models.proveStrong() }
         Task { await sync.now() }
         // Not the one of a recording that is about to begin.
         if recording == nil, !isStarting { island.end() }
@@ -501,29 +506,30 @@ final class PhoneModel {
             for i in spans.indices { spans[i].speaker = numbers[spans[i].speaker] ?? spans[i].speaker }
         }
 
-        let stage = tr("Writing down the words"), file = models.path(engine), speakers = spans
+        await models.proveStrong()
+        let stage = tr("Writing down the words"), small = models.path(engine), strong = models.strong, speakers = spans
+        let strongFile = strong.map(models.path), chip = GraphicsChip()
         let start = ContinuousClock.now
-        let turns = try await inTurn(id, stage, 0, all: 0.2) {
-            try await LocalSpeech.stoppable { token in
-                let words = try LocalSpeech.transcribe(audio, map, model: file, languages: settings.languages, token: token) { done in
-                    // Late news must not hide what came after it.
-                    Task { @MainActor in if self.jobs[id]?.stage == stage { self.report(id, stage, done, all: 0.2 + done * 0.5) } }
-                }
-                return Turns.build(mic: fixer.fix(words), system: [], micSpeakers: speakers)
+        let (turns, heard) = try await inTurn(id, stage, 0, all: 0.2) {
+            let (words, heard) = try await PhoneSpeech.transcribe(audio, map, strong: strongFile, small: small, chip: chip, languages: settings.languages) { done in
+                // Late news must not hide what came after it.
+                Task { @MainActor in if self.jobs[id]?.stage == stage { self.report(id, stage, done, all: 0.2 + done * 0.5) } }
             }
+            return (Turns.build(mic: fixer.fix(words), system: [], micSpeakers: speakers), heard)
         }
         try Task.checkCancellation()
         guard !turns.isEmpty else { throw ServiceError(tr("No words were recognised.")) }
-        let kept = try library.add(Transcript(engineID: engine.id, engineName: engine.name, seconds: (ContinuousClock.now - start) / .seconds(1), turns: turns), in: id)
-        update(id) { $0.use(transcript: engine.id, kept: kept, keepingEdits: false) }
+        let maker = strong.flatMap { heard.used.contains(.strong) ? $0 : nil } ?? engine
+        let name = heard.name(strong: strong?.name ?? engine.name, small: engine.name)
+        let kept = try library.add(Transcript(engineID: maker.id, engineName: name, seconds: (ContinuousClock.now - start) / .seconds(1), turns: turns), in: id)
+        update(id) { $0.use(transcript: maker.id, kept: kept, keepingEdits: false) }
     }
 
     private func write(_ id: String, _ provider: LLMProvider, _ key: String) async throws {
         guard let meeting = meeting(id), let transcript = library.chosenTranscript(meeting) else { return }
         let stage = tr("\(provider.writerName) is writing the minutes")
         report(id, stage, all: 0.7)
-        let brief = MinutesWriter.Brief(language: settings.minutesLanguage, instructions: settings.minutesInstructions, keywords: settings.keywords,
-                                        kind: meeting.kind ?? settings.minutesKind, prompt: settings.minutesPrompt)
+        let brief = settings.brief(for: meeting, keywords: settings.keywords)
         let work: @Sendable () async throws -> MinutesRun = {
             try await LLMClient(http: HTTP(meeting: id)).writeMinutes(provider, key: key, transcript: transcript, meeting: meeting, brief: brief)
         }
@@ -533,6 +539,7 @@ final class PhoneModel {
         let kept = try library.add(run, in: id)
         update(id) { m in
             m.use(minutes: run.id, kept: kept, keepingEdits: false)
+            m.took(brief.prompt)
             if !m.titleEdited, !run.minutes.title.isEmpty { m.title = run.minutes.title }
         }
     }

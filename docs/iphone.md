@@ -8,7 +8,9 @@ It records what its microphone hears in the room. iOS lets no app hear the calls
 
 ## Who writes the minutes
 
-The words are written down on the phone. For the minutes there are two ways, under Settings → AI that writes the minutes:
+The words are written down on the phone. Cohere Transcribe 2 Nano on the Neural Engine writes them during the recording and also works while the phone is locked. An iPhone with 8 GB of memory or more can have a stronger model too, Cohere Transcribe 2 Compact: switch on "Fewer wrong words" under Settings → Speech models, which downloads 1.4 GB. After a recording it writes the words while Quorum is in front. It runs on the graphics chip, which iOS refuses to apps in the background, so when you leave the app or lock the phone, Nano goes on with the work and the stronger model takes over again when you return. The transcript names the model, or both. After the download the stronger model hears a short clip once; if it gets that wrong or does not load, the page says so and Nano does all the work.
+
+For the minutes there are two ways, under Settings → AI:
 
 | | Apple Intelligence | An AI online |
 |---|---|---|
@@ -22,7 +24,7 @@ The iPhone uses the model that comes with iOS: on an iPhone 17 Pro, Air or later
 ## Sync with the Mac
 
 1. On the Mac, open Settings → Share → Sync and choose iCloud Drive.
-2. On the iPhone, open Settings → Sync with the Mac and choose iCloud Drive, the same place.
+2. On the iPhone, open Settings → Sync and choose iCloud Drive, the same place.
 
 Quorum makes a folder `Quorum` there. Meetings with their sound, transcripts, minutes, notes, names of speakers and ticked tasks go both ways; settings, API keys and saved voices stay where they are. Sound takes about 14 MB an hour. The iPhone syncs when the app opens, after each change and when the list is pulled down.
 

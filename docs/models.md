@@ -16,6 +16,8 @@ Word error rate on a MacBook with M4 and 16 GB: 240 FLEURS clips (Vietnamese) an
 
 The live transcript and telling speakers apart run on the Neural Engine, which leaves the graphics chip to the writer and to other apps. Some chips have given nonsense for models that are right on others, so after the download each of the two hears a short clip with two voices once. If the answer is wrong, Quorum fetches the same model for the graphics chip instead and says so under Advanced. macOS translates a model for the chip at its first load, which took 6 to 17 seconds here; that happens after the download, not in a meeting.
 
+On an iPhone, Fast on the Neural Engine writes the live transcript and whatever is done while the app is not in front. iPhones with 8 GB of memory or more can also download Balanced, which writes the words after a recording on the graphics chip while Quorum is in front ([iPhone](iphone.md)). The error rates above were measured on the Mac; on an iPhone neither they nor the speed of Balanced has been measured.
+
 Tried on 60 other clips of each set, and not offered: TinyASR (6.9% and 16.9%), Qwen3-ASR 1.7B (7.8% and 18.2%), Whisper large-v3-turbo (10.8% and 24.0%). TinyASR has a Vietnamese pack but none for Vietnamese and English together; its packs with English are for Spanish, Italian and Portuguese, Persian, Khmer, and Russian and Ukrainian.
 
 ## Writers

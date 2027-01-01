@@ -97,6 +97,27 @@ struct LocalModel: Identifiable, Hashable {
     static func with(_ id: String) -> LocalModel { all.first { $0.id == id }! }
 }
 
+/// How many times in a row the app ended while it tried a model for the first time. Core ML crashes on what it cannot digest, and the next
+/// start must not walk into that for ever.
+struct LoadTries: @unchecked Sendable {
+    // Safe on any thread, as its documentation says; only not marked so.
+    private let defaults: UserDefaults
+    private let key: String
+
+    @MainActor init(_ id: String) { (defaults, key) = (.quorum, "tries.\(id)") }
+
+    var endedTheApp: Bool { defaults.integer(forKey: key) >= 2 }
+
+    /// Runs `work`, which loads the model, and notes that it is under way, in case the app does not come back from it.
+    func count<T>(_ work: () throws -> T) rethrows -> T {
+        defaults.set(defaults.integer(forKey: key) + 1, forKey: key)
+        defer { clear() }
+        return try work()
+    }
+
+    func clear() { defaults.removeObject(forKey: key) }
+}
+
 /// Downloads models, knows which are ready, and tries the ones for the Neural Engine on this chip before they are used.
 @MainActor @Observable
 final class ModelStore {
@@ -115,9 +136,6 @@ final class ModelStore {
     private var checks: [String: (task: Task<Void, Never>, atOnce: Bool)] = [:]
     /// Verdicts are of this chip: settings may move to another Mac.
     @ObservationIgnored private let verdictsKey = "neural.\(Capability.here(onPower: true).chip)"
-    /// How many times in a row the app ended while it tried a model for the first time. Core ML crashes on what it cannot digest, and the
-    /// next start must not walk into that for ever.
-    private static func triesKey(_ id: String) -> String { "tries.\(id)" }
     /// Models for Metal whose work the Neural Engine took over.
     private var replaced: Set<String> { didSet { UserDefaults.quorum.set(replaced.sorted(), forKey: "replacedModels") } }
     /// A debug run may borrow the model folder of the real app, which has to stay as it is.
@@ -206,18 +224,12 @@ final class ModelStore {
         let model = LocalModel.with(job.neural)
         guard known.needsCheck(job), checks[model.id].map({ atOnce && !$0.atOnce }) ?? true else { return }
         checks[model.id]?.task.cancel()
-        let folder = path(model), key = Self.triesKey(model.id)
-        // Safe on any thread, as its documentation says; only not marked so.
-        nonisolated(unsafe) let defaults = UserDefaults.quorum
-        guard defaults.integer(forKey: key) < 2 else {
-            defaults.removeObject(forKey: key)
+        let folder = path(model), tries = LoadTries(model.id)
+        guard !tries.endedTheApp else {
+            tries.clear()
             return settle(job, false)
         }
-        let work: @Sendable () throws -> Bool = {
-            defaults.set(defaults.integer(forKey: key) + 1, forKey: key)
-            defer { defaults.removeObject(forKey: key) }
-            return try LocalSpeech.isRight(model, at: folder)
-        }
+        let work: @Sendable () throws -> Bool = { try tries.count { try LocalSpeech.isRight(model, at: folder) } }
         let task = Task {
             var isRight: Bool?
             do { isRight = atOnce ? try await offMain(work) : try await ModelQueue.shared.run { try await offMain(work) } } catch {
@@ -232,14 +244,52 @@ final class ModelStore {
     }
 
     /// The app ends by itself: a try that this cuts off is no crash.
-    func quit() { for job in ModelJob.all { UserDefaults.quorum.removeObject(forKey: Self.triesKey(job.neural)) } }
+    func quit() { for id in ModelJob.all.map(\.neural) + [StrongSpeech.model] { LoadTries(id).clear() } }
+
+    #if os(iOS)
+        func verdict(_ model: LocalModel) -> Bool? { neural.verdicts[model.id] }
+        func isBroken(_ model: LocalModel) -> Bool { neural.broken.contains(model.id) }
+        func isProving(_ model: LocalModel) -> Bool { checks[model.id] != nil }
+
+        /// Tries a model that no job depends on, once on this chip. `hears` is nil when the try says nothing either way.
+        func prove(_ model: LocalModel, _ hears: @escaping @Sendable (URL) throws -> Bool?) async {
+            let id = model.id, tries = LoadTries(id)
+            if tries.endedTheApp {
+                tries.clear()
+                return record(id, false)
+            }
+            if checks[id] == nil {
+                guard isReady(id), neural.verdicts[id] == nil, !neural.broken.contains(id) else { return }
+                let file = path(model)
+                checks[id] = (Task {
+                    let result: Result<Bool?, any Error>
+                    do { result = .success(try await ModelQueue.shared.run { try await offMain { try tries.count { try hears(file) } } }) } catch { result = .failure(error) }
+                    checks[id] = nil
+                    // Deleted meanwhile.
+                    guard isReady(id) else { return }
+                    switch result {
+                    case .success(let isRight?): record(id, isRight)
+                    case .success(nil): break
+                    case .failure(let error):
+                        Logger(subsystem: "vn.io.kyng.quorum", category: "models").error("\(id): \(error)")
+                        neural.broken.insert(id)
+                    }
+                }, false)
+            }
+            await checks[id]?.task.value
+        }
+    #endif
+
+    private func record(_ id: String, _ isRight: Bool) {
+        neural.verdicts[id] = isRight
+        UserDefaults.quorum.set(neural.verdicts, forKey: verdictsKey)
+    }
 
     /// `isRight` is nil when the model could not be loaded.
     private func settle(_ job: ModelJob, _ isRight: Bool?) {
         if let isRight {
             if isRight, neural.verdicts[job.neural] == nil { replaced.formUnion(job.metal.filter(isReady)) }
-            neural.verdicts[job.neural] = isRight
-            UserDefaults.quorum.set(neural.verdicts, forKey: verdictsKey)
+            record(job.neural, isRight)
         }
         switch isRight {
         case true?: neural.warm.insert(job.neural)
@@ -329,8 +379,8 @@ protocol PhraseModel: AnyObject {
 private final class MetalPhrases: PhraseModel {
     private let session: Session
 
-    init(_ file: URL, _ token: CancellationToken) throws {
-        session = try Model(path: file.path, options: LocalSpeech.chip).session()
+    init(_ file: URL, _ token: CancellationToken, on options: ModelOptions) throws {
+        session = try Model(path: file.path, options: options).session()
         session.setCancellationToken(token)
     }
 
@@ -400,21 +450,22 @@ enum LocalSpeech {
     private static func isNeural(_ model: URL) -> Bool { model.pathExtension != "gguf" }
 
     /// Ready to hear a phrase at once.
-    static func phrases(_ model: URL, _ token: CancellationToken = .init()) throws -> any PhraseModel {
-        let phrases: any PhraseModel = isNeural(model) ? try NeuralPhrases(model, token) : try MetalPhrases(model, token)
+    static func phrases(_ model: URL, _ token: CancellationToken = .init(), on options: ModelOptions = chip) throws -> any PhraseModel {
+        let phrases: any PhraseModel = isNeural(model) ? try NeuralPhrases(model, token) : try MetalPhrases(model, token, on: options)
         // The first run compiles the shaders or fills the chip, which takes longer than a phrase.
         _ = try phrases.text(of: [Int16](repeating: 0, count: sampleRate), in: nil)
         return phrases
     }
 
     /// Whether a model for the Neural Engine gives the right answer on this chip.
-    static func isRight(_ model: LocalModel, at folder: URL) throws -> Bool {
+    static func isRight(_ model: LocalModel, at folder: URL, _ token: CancellationToken = .init(), on options: ModelOptions = chip) throws -> Bool {
         guard let file = Bundle.main.url(forResource: "two-voices", withExtension: "wav", subdirectory: "SelfCheck") else { throw CocoaError(.fileNoSuchFile) }
         let sound = try Wav.read(file)
-        return model.role == .diarize ? SelfCheck.tellsApart(try diarize(sound, model: folder)) : SelfCheck.hears(try phrases(folder).text(of: sound, in: "vi"))
+        return model.role == .diarize ? SelfCheck.tellsApart(try diarize(sound, model: folder))
+            : SelfCheck.hears(try phrases(folder, token, on: options).text(of: sound, in: "vi"))
     }
 
-    /// Where a model runs that is not for the Neural Engine. iOS ends the graphics work of an app that is not in front.
+    /// Where a model runs that is not for the Neural Engine, unless said otherwise. iOS ends the graphics work of an app that is not in front.
     #if os(iOS)
         static let chip = ModelOptions(backend: .cpu)
     #else
@@ -479,9 +530,9 @@ enum LocalSpeech {
     }
 
     #if os(iOS)
-        /// A whole recording with the model of the live transcript: iOS lets an app in the background use the Neural Engine, but not the GPU.
-        static func transcribe(_ audio: [Int16], _ map: SpeechMap, model: URL, languages: [String], token: CancellationToken, progress: Progress) throws -> [SpokenWord] {
-            let model = try phrases(model, token), parts = map.phrases(of: audio, longest: 30)
+        /// A whole recording, phrase by phrase: see `PhoneSpeech`.
+        static func transcribe(_ audio: [Int16], _ map: SpeechMap, hearing model: any PhraseModel, languages: [String], progress: Progress) throws -> [SpokenWord] {
+            let parts = map.phrases(of: audio, longest: 30)
             func hear(_ part: Range<Int>, _ language: String?) throws -> [SpokenWord] {
                 try Loops.hear(audio, part) { piece in
                     try Task.checkCancellation()
