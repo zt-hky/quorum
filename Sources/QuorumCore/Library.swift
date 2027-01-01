@@ -71,7 +71,8 @@ public struct Library: Sendable {
             // Kept for whoever can read it: a newer version, or a person.
             try? FileManager.default.moveItem(at: details, to: folder(m.id).appending(path: "meeting.unreadable.json"))
         }
-        try save(m)
+        // Reading the sound takes a while, and the meeting may be deleted meanwhile.
+        try write(m, details, in: m.id)
         return m
     }
 

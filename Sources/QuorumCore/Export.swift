@@ -37,8 +37,10 @@ public enum ExportFormat: String, CaseIterable, Identifiable, Sendable {
     /// "2026-12-31 Weekly sync", without the extension.
     public static func fileName(_ meeting: Meeting) -> String {
         let day = meeting.startedAt.formatted(.iso8601.year().month().day().dateSeparator(.dash).timeZone(separator: .omitted).locale(Locale(identifier: "en_US_POSIX")))
-        let name = "\(day.prefix(10)) \(meeting.title)".map { "/:\\".contains($0) || $0.isNewline ? "-" : $0 }
-        return String(String(name).prefix(120))
+        var name = String("\(day.prefix(10)) \(meeting.title)".map { "/:\\".contains($0) || $0.isNewline ? "-" : $0 }.prefix(120))
+        // A file name holds 255 bytes with its extension, and a Vietnamese letter takes up to three.
+        while name.utf8.count > 240 { name.removeLast() }
+        return name
     }
 }
 
