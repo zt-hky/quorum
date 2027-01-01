@@ -45,10 +45,10 @@ extension AppModel {
         }
     }
 
-    /// Writes the minutes of a meeting again as another kind.
-    func rewrite(_ id: String, as kind: MinutesKind, by writer: String) {
+    /// Writes the minutes of a meeting again, as `choice` says when the user made one.
+    func rewrite(_ id: String, as choice: MinutesChoice?, by writer: String) {
         update(id) {
-            $0.kind = kind
+            if let choice { $0.choose(choice) }
             // Another AI writes when the one of these minutes is gone, and its minutes are the ones asked for.
             if !$0.uses(minutesBy: writer) { $0.minutesPicked = false }
         }

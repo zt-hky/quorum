@@ -127,6 +127,24 @@ import Testing
         return out
     }
 
+    @Test func whatAMeetingAsksOfItsMinutesReachesTheOtherSide() async throws {
+        let id = try await both()
+        try mac.change(id) { $0.choose(.prompt(MinutesPrompt(id: "a", name: "A", text: "first"))) }
+        try await mac.sync()
+        try await phone.sync()
+        #expect(phone.library.meeting(id)?.prompt?.text == "first")
+        // Each side changes something else; of a prompt picked on both, one wins whole.
+        try mac.change(id) { $0.choose(.prompt(MinutesPrompt(id: "a", name: "A", text: "changed"))) }
+        try phone.change(id) {
+            $0.choose(.prompt(MinutesPrompt(id: "b", name: "B", text: "second")))
+            $0.request = "Budget first"
+        }
+        try await settle()
+        let meeting = try #require(mac.library.meeting(id))
+        #expect(meeting.request == "Budget first" && phone.library.meeting(id)?.prompt == meeting.prompt)
+        #expect([MinutesPrompt(id: "a", name: "A", text: "changed"), MinutesPrompt(id: "b", name: "B", text: "second")].contains(meeting.prompt))
+    }
+
     @Test func aFirstSyncBringsBothSidesTogether() async throws {
         let fromMac = try record(on: mac, "On the Mac"), fromPhone = try record(on: phone, "On the phone")
         try Data("[]".utf8).write(to: mac.library.folder(fromMac).appending(path: "voiceprints.json"))

@@ -10,17 +10,21 @@ public enum MinutesWriter {
         /// Nil lets the writer choose.
         public var kind: MinutesKind?
         /// The user's prompt, for `MinutesKind.own`.
-        public var prompt: String
+        public var prompt: MinutesPrompt?
+        /// What the user asks of this one meeting.
+        public var request: String
         /// Whether to ask for the terms of the user's work too, which only the transcript itself can tell.
         var asksTerms = true
         /// A small model makes tables of everything.
         var asksTables = true
-        public init(language: String = "", instructions: String = "", keywords: [Keyword] = [], kind: MinutesKind? = nil, prompt: String = "") {
+        public init(language: String = "", instructions: String = "", keywords: [Keyword] = [], kind: MinutesKind? = nil, prompt: MinutesPrompt? = nil,
+                    request: String = "") {
             self.language = language
             self.instructions = instructions
             self.keywords = keywords
             self.kind = kind
             self.prompt = prompt
+            self.request = request
         }
 
         /// "Vietnamese"
@@ -89,15 +93,26 @@ public enum MinutesWriter {
             let terms = brief.keywords.map { $0.heard.isEmpty ? $0.text : "\($0.text) (often misheard as \($0.heard.prefix(3).joined(separator: ", ")))" }
             lines.append("- Right spelling of names and terms: \(terms.joined(separator: "; ")).")
         }
-        if !brief.instructions.isEmpty { lines.append("- Also asked by the user: \(brief.instructions)") }
-        lines.append("- Answer with exactly one JSON object and nothing else.")
         return lines.joined(separator: "\n")
+    }
+
+    /// The rules come first, then what the user asks of this one meeting, and then what they ask of its kind and of every meeting, which
+    /// give way to it.
+    private static func asks(_ brief: Brief, _ guide: String) -> String {
+        var parts = [rules(brief)]
+        if !brief.request.isEmpty {
+            parts.append("For this meeting in particular the user asks the following. Where it differs from what comes after it, it counts:\n\(brief.request)")
+        }
+        parts.append(guide)
+        if !brief.instructions.isEmpty { parts.append("Also asked by the user, for every meeting: \(brief.instructions)") }
+        parts.append("Answer with exactly one JSON object and nothing else.")
+        return parts.joined(separator: "\n\n")
     }
 
     /// What the kind of meeting asks for, or how to find the kind.
     static func guide(_ brief: Brief) -> String {
         switch brief.kind {
-        case .own?: return "The user wants these minutes written like this:\n\(brief.prompt)\nPut it into the fields above; leave a field empty that does not fit."
+        case .own?: return "The user wants these minutes written like this:\n\(brief.prompt?.text ?? "")\nPut it into the fields of the answer; leave a field empty that does not fit."
         case let kind?: return "What to write for this kind of meeting:\n\(kind.guide)"
         case nil:
             let kinds = MinutesKind.guessed.map { "\($0.rawValue): \($0.sign).\n\($0.guide)" }
@@ -106,7 +121,7 @@ public enum MinutesWriter {
     }
 
     public static func system(_ brief: Brief) -> String {
-        "You write the minutes of a meeting from its transcript.\n\nAnswer with:\n\(shape(brief))\n\n\(guide(brief))\n\n\(rules(brief))"
+        "You write the minutes of a meeting from its transcript.\n\nAnswer with:\n\(shape(brief))\n\n\(asks(brief, guide(brief)))"
     }
 
     /// For a model whose answer is held to a form by other means, and which has little room: the guide of every kind would fill a quarter of it.
@@ -114,7 +129,7 @@ public enum MinutesWriter {
         let kinds = brief.kind == nil ? "Kinds of meeting:\n\(MinutesKind.guessed.map { "- \($0.rawValue): \($0.sign)" }.joined(separator: "\n"))\n\n" : ""
         var known = brief
         known.kind = brief.kind ?? .general
-        return "You write the minutes of a meeting from its transcript.\n\n\(kinds)\(guide(known))\n\n\(rules(brief))"
+        return "You write the minutes of a meeting from its transcript.\n\n\(kinds)\(asks(brief, guide(known)))"
     }
 
     /// What a small model makes up where nothing was said: a deadline that is not in the words of the talk, and subjects without a word.
@@ -156,9 +171,7 @@ public enum MinutesWriter {
         Answer with:
         \(shape(brief))
 
-        \(guide(brief))
-
-        \(rules(brief))
+        \(asks(brief, guide(brief)))
         """
     }
 

@@ -69,8 +69,8 @@ import Testing
     @Test func settingsComeBackAsTheyWereSaved() throws {
         var s = AppSettings()
         s.quality = .best
-        s.minutesKind = .own
-        s.minutesPrompt = "Chỉ ghi rủi ro"
+        s.prompts = [MinutesPrompt(name: "Rủi ro", text: "Chỉ ghi rủi ro")]
+        s.defaultChoice = .prompt(s.prompts[0])
         s.shortcut = Shortcut(code: 46, modifiers: [.command, .shift], key: "M")
         #expect(AppSettings.load(try JSONEncoder().encode(s)) == s)
         #expect(AppSettings.load(Data(#"{"welcomed":true,"quality":"cosmic"}"#.utf8)).welcomed)
@@ -168,7 +168,7 @@ import Testing
     }
 
     @Test func theUsersOwnPromptAndNotesReachTheWriter() {
-        let brief = MinutesWriter.Brief(language: "en", instructions: "Name the ticket", kind: .own, prompt: "Only risks, worst first")
+        let brief = MinutesWriter.Brief(language: "en", instructions: "Name the ticket", kind: .own, prompt: .init(name: "Risks", text: "Only risks, worst first"))
         #expect(MinutesWriter.system(brief).contains("Only risks, worst first") && MinutesWriter.system(brief).contains("Name the ticket"))
         #expect(MinutesWriter.mergeSystem(brief).contains("Only risks, worst first"))
         var m = meeting

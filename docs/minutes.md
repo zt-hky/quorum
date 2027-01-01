@@ -12,7 +12,7 @@ One line under the meeting's name says where it stands: recorded, being transcri
 
 ## Kinds
 
-The AI sees what sort of meeting it was and writes accordingly. Another kind, or your own prompt, is one click above the minutes.
+The AI sees what sort of meeting it was and writes accordingly. Another kind, or a prompt you saved, is one click above the minutes.
 
 | Kind | What it dwells on |
 |---|---|
@@ -21,9 +21,16 @@ The AI sees what sort of meeting it was and writes accordingly. Another kind, or
 | Stand-up | Per person: done, next, in the way |
 | Interview | What the person answered; no judgement of the writer's own |
 | Lecture | The outline, explained; homework; questions to review |
-| My own prompt | Whatever you ask |
 
-"Also for every kind" adds instructions such as "Always name the Jira ticket of a task". The minutes are written in the language of Quorum, or one you choose.
+The minutes are written in the language of Quorum, or one you choose.
+
+## Your own prompts
+
+Settings → Minutes keeps prompts by name; on the iPhone it is Settings → Minutes too. Write one from nothing, or start from a ready-made one and change it: standard minutes (MoM), for management, technical, customer meeting. Any of them can be the default. "For every meeting" holds what all minutes should do, such as "Always name the Jira ticket of a task".
+
+What one meeting needs is typed for that meeting: above the minutes, choose "Prompt for this meeting…", say what these minutes must do and press ⌘↩. There you can also keep the text as a saved prompt. It counts before the kind and the standing instructions, and never lets the AI invent anything.
+
+A meeting keeps the text typed for it and a copy of the prompt you picked for it, so both reach your other device with [sync](iphone.md), and the prompt stays with the meeting when you delete it from the list. Apple Intelligence holds little at once: a long prompt leaves less room for the talk, and one that does not fit is refused.
 
 ## The editor
 

@@ -559,7 +559,8 @@ public actor Syncer {
                 out[key] = m
             } else if key == "notes", let m = m as? String, let t = t as? String {
                 out[key] = Meeting.merged(notes: m, t, base: b as? String)
-            } else if let m = m as? [String: Any], let t = t as? [String: Any] {
+            // A prompt is one thing: the name of one and the text of another would be neither.
+            } else if key != "prompt", let m = m as? [String: Any], let t = t as? [String: Any] {
                 out[key] = merge(m, t, base: base.map { _ in b as? [String: Any] ?? [:] })
             } else if sets.contains(key), let m = m as? [String], let t = t as? [String] {
                 let b = Set(b as? [String] ?? []), m = Set(m), t = Set(t)

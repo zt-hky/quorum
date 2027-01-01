@@ -26,8 +26,7 @@ public enum AppleWriter {
         if let problem = problem(language: brief.language) { throw ServiceError(problem) }
         var brief = brief
         (brief.asksTerms, brief.asksTables) = (false, false)
-        // About five minutes of talk. Given more it still fits, but the model leaves out most tasks; measured on an iPhone 17 Pro Max.
-        let budget = 1_500
+        let budget = try budget(brief)
         let drafts = try await inParts(lines, budget) { part in
             let draft = MinutesWriter.grounded(try await write(MinutesWriter.user(lines: part, meeting: meeting), meeting, brief), in: part)
             // The first part decides for the others.
@@ -45,6 +44,17 @@ public enum AppleWriter {
             heads = fewer.map { "\($0.title): \($0.summary)" }
         }
         return whole
+    }
+
+    /// Tokens of transcript in one part: about five minutes of talk. Given more it still fits, but the model leaves out most tasks; measured
+    /// on an iPhone 17 Pro Max. What the user asks shares the little the model holds, and a long prompt leaves less for the talk.
+    static func budget(_ brief: MinutesWriter.Brief) throws -> Int {
+        let asked = [brief.request, brief.instructions, brief.prompt?.text ?? ""].reduce(0) { $0 + MinutesWriter.tokens($1) }
+        let left = min(1_500, 2_000 - asked)
+        guard left >= 500 else {
+            throw ServiceError(tr("What you ask of the minutes is too long for Apple Intelligence. Shorten it, or let another AI write them."))
+        }
+        return left
     }
 
     /// Each part that turns out too long is halved.
@@ -80,7 +90,8 @@ public enum AppleWriter {
             .init(name: "title", description: "name of the whole meeting, 3-10 words, its main subject", schema: text),
             .init(name: "summary", description: "2-4 sentences about the whole meeting: what it was about, what was settled, what is still in the way", schema: text),
         ]), dependencies: [])
-        let system = "You are given short summaries of the consecutive parts of one meeting. Write one title and one summary of the whole meeting, in \(brief.languageName). Only what the summaries say."
+        let asked = brief.request.isEmpty ? "" : " The user asks of these minutes: \(brief.request)"
+        let system = "You are given short summaries of the consecutive parts of one meeting. Write one title and one summary of the whole meeting, in \(brief.languageName). Only what the summaries say.\(asked)"
         return try MinutesWriter.parse(try await ask(system, parts.joined(separator: "\n"), schema, brief), duration: 0)
     }
 

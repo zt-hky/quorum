@@ -107,6 +107,16 @@ extension MinutesKind {
     }
 }
 
+extension MinutesChoice {
+    var symbol: String {
+        switch self {
+        case .open: "sparkles"
+        case .kind(let kind): kind.symbol
+        case .prompt: MinutesKind.own.symbol
+        }
+    }
+}
+
 /// The meeting drawn around one line: the user's voice above it, the others below.
 struct Waveform: View, Equatable {
     var mic: [UInt8]

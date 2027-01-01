@@ -124,6 +124,8 @@ public struct Minutes: Codable, Hashable, Sendable {
     public var questions: [Point]
     /// Nil in minutes from before there were kinds.
     public var kind: MinutesKind?
+    /// The name of the user's prompt they were written after.
+    public var prompt: String?
     /// The document as the user left it; nil while nobody has edited what the writer returned. Set it through `body`.
     public var blocks: [Block]?
 
@@ -229,6 +231,12 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
     public var stopped = false
     /// The kind of minutes the user asked for; nil leaves it to the settings, and those to the writer.
     public var kind: MinutesKind?
+    /// True when the user left the kind of this meeting's minutes to the writer, whatever the settings say; counts while `kind` is nil.
+    public var writerChooses: Bool?
+    /// A copy of the user's prompt for `MinutesKind.own`, which survives its deletion and reaches other devices, where the settings do not.
+    public var prompt: MinutesPrompt?
+    /// What the user asks of this one meeting's minutes.
+    public var request: String?
     /// Where the recording misses something.
     public var gaps: [Gap] = []
     /// Whether a call was on while it was recorded; nil when nobody watched: an imported file, or a recording of an older version.
@@ -240,7 +248,7 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
 
     private enum CodingKeys: CodingKey {
         case id, title, titleEdited, startedAt, duration, app, state, notes, speakerNames, recognised, transcriptID, minutesID, transcriptPicked,
-             minutesPicked, problems, sent, stopped, kind, gaps, suggested, refused, merged, hadCall, onMic, told, continues
+             minutesPicked, problems, sent, stopped, kind, gaps, suggested, refused, merged, hadCall, onMic, told, continues, writerChooses, prompt, request
     }
 
     public init(from decoder: Decoder) throws {
@@ -266,6 +274,9 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         sent = value(.sent, [Lossy<Sent>]()).compactMap(\.value)
         stopped = value(.stopped, false)
         kind = value(.kind, nil)
+        writerChooses = value(.writerChooses, nil)
+        prompt = value(.prompt, nil)
+        request = value(.request, nil)
         gaps = value(.gaps, [Lossy<Gap>]()).compactMap(\.value)
         suggested = value(.suggested, [:])
         refused = value(.refused, [])

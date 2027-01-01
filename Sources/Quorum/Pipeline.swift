@@ -237,8 +237,7 @@ struct Pipeline {
         guard let meeting = model.meeting(id), let transcript = library.transcripts(id).first(where: { $0.id == meeting.transcriptID }) else { return }
         let settings = model.settings, client = LLMClient(http: HTTP(meeting: id))
         let keepingEdits = keepingEdits && library.minutes(id).contains { $0.id == meeting.minutesID && $0.isEdited }
-        let brief = MinutesWriter.Brief(language: settings.minutesLanguage, instructions: settings.minutesInstructions, keywords: model.listenedFor,
-                                        kind: meeting.kind ?? settings.minutesKind, prompt: settings.minutesPrompt)
+        let brief = settings.brief(for: meeting, keywords: model.listenedFor)
         var first: MinutesRun?
         for provider in settings.providers where writers.contains(provider.id) {
             try Task.checkCancellation()
@@ -264,6 +263,7 @@ struct Pipeline {
                 model.notice { $0.read(run.terms ?? [], in: transcript, of: id, languages: settings.languages) }
                 model.update(id) { m in
                     if first == nil || m.uses(minutesBy: run.id) { m.use(minutes: run.id, kept: kept, keepingEdits: keepingEdits) }
+                    m.took(brief.prompt)
                 }
                 first = first ?? run
             }

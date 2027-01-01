@@ -385,7 +385,11 @@ public struct LLMClient: Sendable {
         let lines = MinutesWriter.lines(transcript, meeting)
         guard !lines.isEmpty else { throw ServiceError(tr("The transcript has no speech to write minutes from.")) }
         var result: Minutes
-        if provider.kind == .apple { result = try await AppleWriter.minutes(lines, meeting, brief) } else {
+        if provider.kind == .apple {
+            result = try await AppleWriter.minutes(lines, meeting, brief)
+            // Its answer holds no kind when one was asked for.
+            result.kind = brief.kind ?? result.kind ?? .general
+        } else {
             var drafts: [Minutes] = []
             for part in MinutesWriter.parts(lines, budget: provider.budget) {
                 drafts.append(try await ask(MinutesWriter.system(brief), MinutesWriter.user(lines: part, meeting: meeting)))
@@ -398,6 +402,7 @@ public struct LLMClient: Sendable {
             }
         }
         let took = start.duration(to: clock.now)
+        result.prompt = brief.prompt?.title
         var run = MinutesRun(providerID: provider.id, name: provider.writerName, transcriptID: transcript.id,
                              seconds: Double(took.components.seconds), inputTokens: input > 0 ? input : nil,
                              outputTokens: output > 0 ? output : nil, minutes: result)

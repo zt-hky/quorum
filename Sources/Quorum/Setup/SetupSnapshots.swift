@@ -50,8 +50,17 @@
             model.settings = fresh
             await page(.minutes, "settings-minutes")
             model.settings.write(with: "gemini")
-            model.settings.minutesKind = .own
+            let prompts = [PromptStarter.standard, .customer].map { MinutesPrompt(name: $0.name, text: $0.text) }
+            model.settings.prompts = prompts
+            model.settings.defaultChoice = .prompt(prompts[0])
             await page(.minutes, "settings-minutes-online")
+            await shoot(PromptEditor(prompt: prompts[0]) { _ in }, 520, 420, file("prompt-editor"))
+            if let meeting = model.meetings.first {
+                await shoot(MeetingPromptForm(model: model, meeting: meeting, writer: "gemini") {}, 420, 320, file("meeting-prompt-empty"))
+                var asked = meeting
+                asked.request = L10n.language == "vi" ? "Đưa ngân sách lên đầu, ghi rõ ai duyệt." : "Put the budget first, and say who approves it."
+                await shoot(MeetingPromptForm(model: model, meeting: asked, writer: "gemini") {}, 420, 320, file("meeting-prompt"))
+            }
             await shoot(MinutesSettings(model: model), 660, 1100, file("settings-minutes-full"))
             model.settings.providers.append(.init(id: "own", name: "vLLM", kind: .anthropic, baseURL: "http://192.168.1.10:8000/v1", model: "qwen3.8-27b"))
             model.settings.write(with: "own")

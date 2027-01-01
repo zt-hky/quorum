@@ -163,7 +163,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public enum AutoProcess: String, Codable, CaseIterable, Sendable { case never, afterStop, onPower }
 
     /// Goes up when an older version would misread what this one saves.
-    static let current = 4
+    static let current = 5
     private var version = AppSettings.current
 
     /// Language of the app; empty follows macOS.
@@ -204,8 +204,10 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var minutesInstructions = ""
     /// Kind of minutes; nil lets the writer choose for each meeting.
     public var minutesKind: MinutesKind?
-    /// What `MinutesKind.own` asks of the writer.
-    public var minutesPrompt = ""
+    /// The user's saved prompts.
+    public var prompts: [MinutesPrompt] = []
+    /// The one of `prompts` that is the default while `minutesKind` is `.own`.
+    public var minutesPromptID: String?
     /// Starts and stops a recording from any app.
     public var shortcut = Shortcut.standard
     public var outputs: [Output] = []
@@ -271,7 +273,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         return (settings, isWhole)
     }
 
-    /// Settings of versions 0.1 and 0.2 in the form of today.
+    /// Settings of earlier versions in the form of today.
     private static func renewed(_ old: [String: Any]) -> [String: Any] {
         var new = old
         if new["keywords"] == nil, let words = old["vocabulary"] as? [String] {
@@ -282,6 +284,11 @@ public struct AppSettings: Codable, Hashable, Sendable {
         if new["quality"] == nil { new["quality"] = Quality.own.rawValue }
         if new["addsWords"] == nil { new["addsWords"] = false }
         if new["languages"] == nil, let one = old["language"] as? String, !one.isEmpty { new["languages"] = [one] }
+        // Until 0.4.0 there was one prompt, without a name.
+        if new["prompts"] == nil, let text = old["minutesPrompt"] as? String, !text.isEmpty {
+            new["prompts"] = [["id": "own", "name": tr("My own prompt"), "text": text]]
+            new["minutesPromptID"] = "own"
+        }
         if let name = ["Tiếng Việt": "vi", "English": "en"][old["minutesLanguage"] as? String ?? ""] { new["minutesLanguage"] = name }
         // Until 0.3.0 Claude was asked through Anthropic's imitation of OpenAI's API.
         if old["version"] as? Int ?? 0 < 4, let providers = old["providers"] as? [[String: Any]] {

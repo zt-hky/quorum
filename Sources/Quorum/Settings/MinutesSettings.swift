@@ -116,24 +116,15 @@ private struct StyleSection: View {
                 Divider()
                 ForEach(AppSettings.spokenLanguages.sorted { L10n.name(of: $0) < L10n.name(of: $1) }, id: \.self) { Text(L10n.name(of: $0)).tag($0) }
             }
-            Picker(tr("Kind of minutes"), selection: $model.settings.minutesKind) {
-                Text(tr("The AI chooses")).tag(MinutesKind?.none)
-                Divider()
-                ForEach(MinutesKind.allCases, id: \.self) { Text($0.name).tag(MinutesKind?.some($0)) }
+            Picker(tr("Kind of minutes"), selection: $model.settings.defaultChoice) {
+                ChoiceOptions(prompts: model.settings.prompts)
             }
             .help(tr("Shown above the minutes, where one click changes it for that meeting."))
-            if model.settings.minutesKind == .own || !model.settings.minutesPrompt.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(tr("My own prompt"))
-                    TextField(tr("My own prompt"), text: $model.settings.minutesPrompt,
-                              prompt: Text(tr("e.g. Only risks and open decisions, the most urgent first")), axis: .vertical).labelsHidden().lineLimit(3...10)
-                }
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(tr("Also for every kind"))
-                TextField(tr("Also for every kind"), text: $model.settings.minutesInstructions, prompt: Text(tr("e.g. Always name the Jira ticket of a task")), axis: .vertical)
-                    .labelsHidden().lineLimit(2...6)
-            }
+        }
+        PromptsSection(model: model)
+        Section(tr("For every meeting")) {
+            TextField(tr("For every meeting"), text: $model.settings.minutesInstructions, prompt: Text(tr("e.g. Always name the Jira ticket of a task")), axis: .vertical)
+                .labelsHidden().lineLimit(3...8)
         }
     }
 }
