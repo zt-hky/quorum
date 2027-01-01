@@ -71,7 +71,7 @@
             case "models": SettingsSheet(page: .models)
             case "write": Color.clear.sheet(isPresented: .constant(true)) { Writing() }
             case "tour": Tour { _ in }
-            case "tour2", "tour3", "tour4", "tour5", "tour6": tour(Int(screen.suffix(1))! - 1)
+            case "tour2", "tour3", "tour4", "tour5", "tour6", "tour7": tour(Int(screen.suffix(1))! - 1)
             case "notion": OutputDemo()
             case "sample": root(open: Sample.id)
             case "tasks": root(.tasks)

@@ -317,6 +317,7 @@
 "Heading" = "Đề mục";
 "Hear five seconds of %@" = "Nghe năm giây giọng của %@";
 "Hear five seconds of this voice" = "Nghe năm giây giọng này";
+"Hear it again" = "Nghe lại đúng chỗ";
 "Hear the voice of %@" = "Nghe giọng của %@";
 "Heard" = "Đã nghe thấy";
 "Height of the live transcript" = "Chiều cao phần phụ đề trực tiếp";
@@ -349,7 +350,7 @@
 "It asks iCloud Drive for what is new." = "Lấy những gì mới từ iCloud Drive.";
 "It can search and read your meetings and minutes, never the audio or voices. What it reads is sent to its service, so it leaves this Mac." = "Ứng dụng tìm và đọc được cuộc họp, biên bản, nhưng không lấy được âm thanh hay giọng nói. Những gì nó đọc được gửi đến dịch vụ của nó, tức là ra khỏi máy này.";
 "It did not load. Quorum tries again at its next start." = "Chưa tải được mô hình. Quorum sẽ thử lại ở lần mở sau.";
-"It goes on while the phone is locked. The star marks a moment that matters." = "Khóa màn hình vẫn ghi tiếp. Ngôi sao đánh dấu đoạn quan trọng.";
+"It goes on while the phone is locked. Mark a moment with the star, or write a note." = "Khóa máy vẫn ghi tiếp. Chạm dấu sao để đánh dấu khoảnh khắc đáng nhớ, hoặc viết ghi chú.";
 "It plays the moment a line comes from." = "Phát lại đúng lúc câu đó được nói ra.";
 "It steps back when the Mac is busy, hot or saving its battery." = "Tự nhường khi máy bận, nóng hoặc đang tiết kiệm pin.";
 "It was heard as “%@”." = "AI đã nghe thành “%@”.";
@@ -790,7 +791,6 @@
 "Something went wrong" = "Đã xảy ra lỗi";
 "Sound" = "Có tiếng";
 "Sound check" = "Thử âm thanh";
-"Sound stays" = "Âm thanh ở lại máy";
 "Sound takes about 14 MB an hour." = "Mỗi giờ âm thanh chiếm khoảng 14 MB.";
 "Space" = "Dấu cách";
 "Speaker %@" = "Người nói %@";
@@ -836,6 +836,7 @@
 "Suggested" = "Gợi ý";
 "Summary" = "Tóm tắt";
 "Swipe a meeting" = "Vuốt một cuộc họp";
+"Swipe between minutes, words and notes. Play at your speed, and mark or note what you hear." = "Vuốt để chuyển giữa biên bản, lời chép và ghi chú. Chỉnh tốc độ, đánh dấu hay ghi chú ngay khi nghe.";
 "Switched on: used for every meeting. With two or more you can compare them." = "Bật: dùng cho mọi cuộc họp. Bật từ hai mô hình trở lên để so sánh.";
 "Sync" = "Đồng bộ";
 "Sync is on" = "Đã bật đồng bộ";
@@ -848,7 +849,6 @@
 "Take names from Calendar" = "Lấy tên cuộc họp từ Lịch";
 "Tap a name to say who it is" = "Chạm vào tên để đặt tên người nói";
 "Tap a time to hear it" = "Chạm vào mốc giờ để nghe";
-"Tap the star" = "Chạm vào ngôi sao";
 "Task" = "Việc";
 "Tasks" = "Việc";
 "Tasks from the minutes of your meetings gather here." = "Việc cần làm trong các biên bản sẽ gom về đây.";
@@ -1058,7 +1058,6 @@
 "With the title, time and notes; no transcript yet." = "Kèm tên, thời gian và ghi chú; chưa có bản chép lời.";
 "Without asking you. Each one stands in this list, and one you delete does not come back." = "Không hỏi lại bạn. Từ nào cũng nằm trong danh sách này, và từ bạn đã xóa sẽ không quay lại.";
 "Without internet" = "Không cần mạng";
-"Words" = "Chữ";
 "Words appear here when somebody speaks." = "Lời nói sẽ hiện ở đây khi có người nói.";
 "Words on this iPhone" = "Chép lời ngay trên iPhone";
 "Works in Chrome, Dia, Arc, Edge and Brave." = "Dùng được với Chrome, Dia, Arc, Edge và Brave.";

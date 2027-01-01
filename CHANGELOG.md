@@ -14,11 +14,13 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 - The iPhone app has a new look: one bar with the same symbols and the record button on every page, hidden while a meeting is open, which gets smaller while the page is used and large again when tapped, a light in the colours of those who spoke on each meeting, and settings and places to send to as tiles.
 - A stronger speech model for iPhones with 8 GB of memory or more: download Cohere Transcribe 2 Compact under Settings → Speech models. It writes after a recording while Quorum is in front.
 - On the iPhone, minutes, words and notes of a meeting are a swipe apart. The player has play beside the time line, the speed, and a star and a note for the moment you hear.
+- A new introduction on the iPhone: one drawing that follows the finger from page to page, from the sound around the table to the minutes, the player and the Mac. The steps of the set-up on the Mac pass over into each other too.
 - Speech models are listed with their full names, sizes and how much each gets wrong, so they can be compared.
 
 **Fixed**
 
 - Quorum quit when an output was removed on the iPhone, when a notice was tapped, when headphones came or went at the moment the microphone opened, for a table row longer than a page in a PDF, for a note that begins with an impossible time, and for some answers of speech services of your own.
+- A meeting without minutes opened on the iPhone with the sign of the transcript but the page of the minutes.
 - A meeting deleted while it was being repaired after a crash came back.
 - A long title in Vietnamese or Japanese could stop an export.
 

@@ -28,6 +28,8 @@ struct MeetingView: View {
     @Environment(\.dismiss) private var dismiss
     let id: String
     @State private var page: Page?
+    /// The pages only move to one that is new to them, so the first one is named once they are there.
+    @State private var isPlaced = false
     @State private var stage = Stage()
     @State private var run: MinutesRun?
     @State private var transcript: Transcript?
@@ -118,7 +120,8 @@ struct MeetingView: View {
             }
             .scrollTargetLayout()
         }
-        .scrollPosition(id: Binding(get: { here }, set: { if let new = $0, new != here { page = new } })).scrollTargetBehavior(.paging).scrollIndicators(.hidden)
+        .scrollPosition(id: Binding(get: { isPlaced ? here : nil }, set: { if let new = $0, new != here { page = new } })).scrollTargetBehavior(.paging).scrollIndicators(.hidden)
+        .onAppear { isPlaced = true }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stage.room = $0 }
         .modifier(Faded())
         // The bar of the app is not here.

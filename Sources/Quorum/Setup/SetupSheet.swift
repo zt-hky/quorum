@@ -24,11 +24,12 @@ struct SetupSheet: View {
                 }
                 .padding(.horizontal, 32).padding(.bottom, Space.l).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .scrollBounceBehavior(.basedOnSize).id(step).transition(.blurReplace)
             Divider()
             footer.padding(.horizontal, Space.xl).padding(.vertical, Space.m)
         }
         .frame(width: 600, height: 470)
+        .background(alignment: .top) { light }
         .id(model.settings.appLanguage)
         .tint(Ink.fill)
         .interactiveDismissDisabled()
@@ -36,6 +37,17 @@ struct SetupSheet: View {
         .onDisappear(perform: check.close)
         // Who chose an online AI before sees where it is set.
         .onAppear { if !writesHere { online = true } }
+    }
+
+    /// Each step has a light of its own.
+    private var light: some View {
+        let colors = switch step {
+        case .sound: [Ink.mine, Ink.theirs]
+        case .models: [Ink.theirs, Ink.of(Speaker.remote(2))]
+        case .calls: [Ink.of(Speaker.remote(2)), Ink.mine]
+        }
+        return LinearGradient(colors: colors.map { $0.opacity(0.22) }, startPoint: .leading, endPoint: .trailing)
+            .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)).frame(height: 190).accessibilityHidden(true)
     }
 
     private var header: some View {
@@ -49,8 +61,11 @@ struct SetupSheet: View {
                 if step == .sound { LanguagePicker(model: model).fixedSize().controlSize(.small).foregroundStyle(.secondary) }
             }
             .frame(height: 24)
-            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.top, Space.xs)
-            Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Group {
+                Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.top, Space.xs)
+                Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .id(step).transition(.blurReplace)
         }
     }
 
@@ -128,7 +143,8 @@ struct SetupSheet: View {
 
     private func go(_ way: Int) {
         check.finish()
-        step = Step(rawValue: step.rawValue + way) ?? step
+        // Slow enough to see that it is another step.
+        withAnimation(Motion.isReduced ? nil : .smooth(duration: 0.45)) { step = Step(rawValue: step.rawValue + way) ?? step }
     }
 }
 
