@@ -63,7 +63,7 @@ private func json(_ data: Data) -> [String: Any] { (try? JSONSerialization.jsonO
         #expect(Stub.calls.count == 3)
         #expect(Stub.calls[0].request.url?.absoluteString == "http://h/v1/chat/completions")
         #expect(Stub.calls[0].request.value(forHTTPHeaderField: "Authorization") == "Bearer k")
-        #expect(json(Stub.calls[0].body)["stream"] as? Bool == false)
+        #expect(json(Stub.calls[0].body)["stream"] as? Bool == true)
     }
 
     @Test func ollamaAlwaysStatesItsContext() async throws {
@@ -201,10 +201,47 @@ extension ClientTests {
         await #expect(throws: ServiceError.self) { try await ask(.anthropic, "https://gate.test/v1", #"{"content":[{"type":"text","text":"{"}],"stop_reason":"max_tokens"}"#) }
     }
 
+    /// As the services send them, with the signs of life and the thinking in between.
+    @Test(arguments: [
+        (LLMProvider.Kind.openAI, [#"{"choices":[{"delta":{"role":"assistant","content":null,"reasoning_content":"no"}}]}"#, #"{"choices":[{"delta":{"content":"Xin "}}]}"#,
+                                   #"{"choices":[{"delta":{"content":"chào\n"},"finish_reason":"stop"}],"usage":null}"#,
+                                   #"{"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2}}"#, "[DONE]"]),
+        (.responses, [#"{"type":"response.created","response":{"status":"in_progress","output":[],"error":null}}"#, #"{"type":"response.output_text.delta","delta":"Xin "}"#,
+                      #"{"type":"response.output_text.delta","delta":"chào\n"}"#,
+                      #"{"type":"response.completed","response":{"status":"completed","output":[],"error":null,"usage":{"input_tokens":5,"output_tokens":2}}}"#]),
+        (.anthropic, [#"{"type":"message_start","message":{"content":[],"usage":{"input_tokens":5,"output_tokens":1}}}"#, #"{"type":"ping"}"#,
+                      #"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"no"}}"#,
+                      #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Xin "}}"#,
+                      #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"chào\n"}}"#,
+                      #"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}"#]),
+        (.gemini, [#"{"candidates":[{"content":{"parts":[{"text":"no","thought":true},{"text":"Xin "}]}}],"usageMetadata":{"promptTokenCount":5}}"#,
+                   #"{"candidates":[{"content":{"parts":[{"text":"chào\n"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2}}"#]),
+    ])
+    func anAnswerInPiecesIsPutTogether(_ kind: LLMProvider.Kind, _ events: [String]) async throws {
+        let r = try await ask(kind, "https://gate.test/v1", ": PROCESSING\r\n\r\n" + events.map { "event: x\r\ndata: \($0)\r\n\r\n" }.joined())
+        #expect(r.text == "Xin chào\n" && r.inputTokens == 5 && r.outputTokens == 2)
+    }
+
+    @Test func anAnswerThatBreaksOffIsAnErrorWithItsReason() async throws {
+        let start = #"data: {"choices":[{"delta":{"content":"{"}}]}"# + "\n\n"
+        let error = await #expect(throws: ServiceError.self) { try await ask(.openAI, "https://gate.test/v1", start + #"data: {"error":{"message":"upstream overloaded"}}"#) }
+        #expect(error?.message.contains("upstream overloaded") == true)
+        await #expect(throws: ServiceError.self) { try await ask(.openAI, "https://gate.test/v1", start + #"data: {"choices":[{"delta":{},"finish_reason":"length"}]}"#) }
+        let failed = await #expect(throws: ServiceError.self) { try await ask(.responses, "https://gate.test/v1", #"data: {"type":"response.failed","response":{"status":"failed","error":{"message":"no credit"}}}"#) }
+        #expect(failed?.message.contains("no credit") == true)
+    }
+
+    @Test func aServerThatCannotAnswerInPiecesIsAskedForOne() async throws {
+        let http = Stub.http([(400, [:], #"{"error":{"message":"Your organization must be verified to stream this model."}}"#), (200, [:], #"{"choices":[{"message":{"content":"A"}}]}"#)])
+        let provider = LLMProvider(name: "x", kind: .openAI, baseURL: "https://gate.test/v1", model: "m")
+        #expect(try await LLMClient(http: http).ask(provider, key: "k", system: "SYS", user: "USR").text == "A")
+        #expect(json(Stub.calls[1].body)["stream"] as? Bool == false && json(Stub.calls[1].body)["stream_options"] == nil)
+    }
+
     @Test func geminiIsAskedInItsOwnWay() async throws {
         let r = try await ask(.gemini, "https://g.test/v1beta", #"{"candidates":[{"content":{"parts":[{"text":"no","thought":true},{"text":"A"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2}}"#)
         #expect(r.text == "A" && r.inputTokens == 5 && r.outputTokens == 2 && header("x-goog-api-key") == "k")
-        #expect(Stub.calls[0].request.url?.absoluteString == "https://g.test/v1beta/models/m%2F1:generateContent")
+        #expect(Stub.calls[0].request.url?.absoluteString == "https://g.test/v1beta/models/m%2F1:streamGenerateContent?alt=sse")
         let http = Stub.http([(200, [:], #"{"models":[{"name":"models/gemini-a"}]}"#)])
         #expect(try await LLMClient(http: http).models(LLMProvider(name: "x", kind: .gemini, baseURL: "https://g.test/v1beta", model: ""), key: "k") == ["gemini-a"])
     }

@@ -22,6 +22,7 @@
 "%@ stopped in the middle of its answer." = "%@ dừng giữa chừng khi đang trả lời.";
 "%@ to %@" = "%@ đến %@";
 "%@ tokens" = "%@ token";
+"%@ took too long to answer (%@). Try again, or choose a faster model. %@" = "%@ trả lời quá lâu (%@). Hãy thử lại hoặc chọn mô hình nhanh hơn. %@";
 "%@ voices to name or confirm" = "%@ giọng cần đặt tên hoặc xác nhận";
 "%@ words, %@ times real time" = "%@ từ, nhanh gấp %@ lần thời gian thực";
 "%@% of the talking" = "nói %@% thời gian";

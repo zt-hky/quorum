@@ -112,7 +112,7 @@ public struct LLMProvider: Codable, Hashable, Identifiable, Sendable {
         case .openAI: try HTTP.endpoint(base, "/chat/completions")
         case .responses: try HTTP.endpoint(base, "/responses")
         case .anthropic: try HTTP.endpoint(base, "/messages")
-        case .gemini: try HTTP.endpoint(base, "/models/\(RequestTemplate.encoded(model)):generateContent")
+        case .gemini: try HTTP.endpoint(base, "/models/\(RequestTemplate.encoded(model)):streamGenerateContent").appending(queryItems: [.init(name: "alt", value: "sse")])
         case .ollama: try HTTP.endpoint(base, "/api/chat")
         }
     }

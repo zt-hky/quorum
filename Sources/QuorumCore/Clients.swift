@@ -117,6 +117,7 @@ public struct HTTP: Sendable {
             case 404 where detail.contains("not found") && ["/api/chat", "/api/show"].contains(request.url?.path()):
                 tr("Ollama does not have this model yet. Download it in Settings → Minutes. \(detail)")
             case 429: tr("\(host) says the quota is used up (429). \(detail)")
+            case 408, 504, 522, 524: tr("\(host) took too long to answer (\(http.statusCode)). Try again, or choose a faster model. \(detail)")
             default: tr("\(host) returned error \(http.statusCode). \(detail)")
             }
             var error = ServiceError(text)
@@ -139,6 +140,29 @@ public struct HTTP: Sendable {
     /// `raw` adds one field whose JSON is sent as written, for a value in which the order of keys counts.
     func json(_ method: String, _ url: URL, headers: [String: String] = [:], _ body: [String: Any]? = nil,
               raw: (key: String, json: String)? = nil) async throws -> [String: Any] {
+        let data = try await exchange(method, url, headers, body, raw)
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Self.unreadable(url) }
+        return object
+    }
+
+    /// The answer to a request that asked for it in pieces: never empty, and one object from a server that answers in one piece anyway.
+    func events(_ url: URL, headers: [String: String], _ body: [String: Any]) async throws -> [[String: Any]] {
+        let events = Self.events(try await exchange("POST", url, headers, body, nil))
+        if events.isEmpty { throw Self.unreadable(url) }
+        return events
+    }
+
+    static func events(_ data: Data) -> [[String: Any]] {
+        func object(_ data: Data) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] }
+        if let whole = object(data) { return [whole] }
+        let mark = Data("data:".utf8)
+        return data.split(separator: UInt8(ascii: "\n")).compactMap { $0.starts(with: mark) ? object(Data($0.dropFirst(mark.count))) : nil }
+    }
+
+    private static func unreadable(_ url: URL) -> ServiceError { ServiceError(tr("\(url.host() ?? "") returned data that could not be read.")) }
+
+    private func exchange(_ method: String, _ url: URL, _ headers: [String: String], _ body: [String: Any]?,
+                          _ raw: (key: String, json: String)?) async throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = method
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
@@ -149,11 +173,7 @@ public struct HTTP: Sendable {
             if let raw { data.replaceSubrange(data.startIndex...data.startIndex, with: Data("{\"\(raw.key)\":\(raw.json),".utf8)) }
             payload = data
         }
-        let (data, _) = try await send(request, body: payload)
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ServiceError(tr("\(url.host() ?? "") returned data that could not be read."))
-        }
-        return object
+        return try await send(request, body: payload).0
     }
 }
 
@@ -269,31 +289,55 @@ public struct LLMClient: Sendable {
         func text(_ parts: Any?, _ isAnswer: ([String: Any]) -> Bool) -> String {
             (parts as? [[String: Any]] ?? []).filter(isAnswer).compactMap { $0["text"] as? String }.joined()
         }
+        /// Asked for in pieces, because a proxy such as Cloudflare gives up on a server that says nothing for 100 seconds, and the minutes of
+        /// a long meeting take longer.
+        func request(_ body: [String: Any], _ more: [String: Any] = [:]) async throws -> [[String: Any]] {
+            let events: [[String: Any]]
+            do {
+                events = try await http.events(url, headers: headers, body.merging(more) { $1 })
+            } catch let error as ServiceError where [400, 422].contains(error.status) && [.openAI, .responses].contains(provider.kind) {
+                // Not every server can do it, and OpenAI does it only for organizations it has verified.
+                events = [try await http.json("POST", url, headers: headers, body.merging(["stream": false]) { $1 })]
+            }
+            // What goes wrong after the first piece comes as one more of them.
+            if let why = events.lazy.compactMap(Self.failure).first {
+                throw ServiceError(tr("\(provider.name) stopped in the middle of its answer.") + " " + why)
+            }
+            return events
+        }
         switch provider.kind {
         case .openAI:
-            let r = try await http.json("POST", url, headers: headers, ["model": provider.model, "messages": messages, "stream": false])
-            let message = ((r["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String
-            return try reply(message, r["usage"], "prompt_tokens", "completion_tokens")
+            let events = try await request(["model": provider.model, "messages": messages], ["stream": true, "stream_options": ["include_usage": true]])
+            let choices = events.compactMap { ($0["choices"] as? [[String: Any]])?.first }
+            let answer = choices.compactMap { (($0["delta"] ?? $0["message"]) as? [String: Any])?["content"] as? String }.joined()
+            return try reply(answer, isCut: choices.contains { $0["finish_reason"] as? String == "length" },
+                             events.compactMap { $0["usage"] as? [String: Any] }.last, "prompt_tokens", "completion_tokens")
         case .responses:
             // Without `store` the service would keep the transcript for later turns.
-            let r = try await http.json("POST", url, headers: headers,
-                                        ["model": provider.model, "instructions": system, "input": user, "stream": false, "store": false])
-            let answer = (r["output"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "message" }
+            let events = try await request(["model": provider.model, "instructions": system, "input": user, "store": false], ["stream": true])
+            // The last event has the whole answer, though some gateways leave the text out of it.
+            let r = events.compactMap { $0["response"] as? [String: Any] }.last ?? events[0]
+            let whole = (r["output"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "message" }
                 .map { text($0["content"]) { $0["type"] as? String == "output_text" } }.joined()
-            return try reply(answer, isCut: r["status"] as? String == "incomplete", r["usage"], "input_tokens", "output_tokens")
+            let pieces = events.filter { $0["type"] as? String == "response.output_text.delta" }.compactMap { $0["delta"] as? String }
+            return try reply(whole.isEmpty ? pieces.joined() : whole, isCut: r["status"] as? String == "incomplete",
+                             r["usage"], "input_tokens", "output_tokens")
         case .anthropic:
             // This API wants a limit. Minutes take a fifth of it.
-            let r = try await http.json("POST", url, headers: headers,
-                                        ["model": provider.model, "system": system, "messages": [messages[1]], "max_tokens": 16_000, "stream": false])
-            return try reply(text(r["content"]) { $0["type"] as? String == "text" }, isCut: r["stop_reason"] as? String == "max_tokens",
-                             r["usage"], "input_tokens", "output_tokens")
+            let events = try await request(["model": provider.model, "system": system, "messages": [messages[1]], "max_tokens": 16_000, "stream": true])
+            let deltas = events.compactMap { $0["delta"] as? [String: Any] }
+            let answer = text(events[0]["content"]) { $0["type"] as? String == "text" } + text(deltas) { $0["type"] as? String == "text_delta" }
+            // The first event counts what was sent, the last what was written.
+            let usage = events.compactMap { ($0["usage"] ?? ($0["message"] as? [String: Any])?["usage"]) as? [String: Any] }
+                .reduce(into: [String: Int]()) { $0.merge($1.compactMapValues { $0 as? Int }, uniquingKeysWith: max) }
+            return try reply(answer, isCut: (events + deltas).contains { $0["stop_reason"] as? String == "max_tokens" }, usage, "input_tokens", "output_tokens")
         case .gemini:
-            let r = try await http.json("POST", url, headers: headers,
-                                        ["systemInstruction": ["parts": [["text": system]]], "contents": [["role": "user", "parts": [["text": user]]]],
-                                         "generationConfig": ["responseMimeType": "application/json"]])
-            let answer = (r["candidates"] as? [[String: Any]])?.first
-            return try reply(text((answer?["content"] as? [String: Any])?["parts"]) { $0["thought"] as? Bool != true },
-                             isCut: answer?["finishReason"] as? String == "MAX_TOKENS", r["usageMetadata"], "promptTokenCount", "candidatesTokenCount")
+            let events = try await request(["systemInstruction": ["parts": [["text": system]]], "contents": [["role": "user", "parts": [["text": user]]]],
+                                            "generationConfig": ["responseMimeType": "application/json"]])
+            let answers = events.compactMap { ($0["candidates"] as? [[String: Any]])?.first }
+            let answer = answers.map { text(($0["content"] as? [String: Any])?["parts"]) { $0["thought"] as? Bool != true } }.joined()
+            return try reply(answer, isCut: answers.contains { $0["finishReason"] as? String == "MAX_TOKENS" },
+                             events.compactMap { $0["usageMetadata"] as? [String: Any] }.last, "promptTokenCount", "candidatesTokenCount")
         case .ollama:
             // Ollama cuts the prompt to its default context without a word, so the size is always stated.
             let context = MinutesWriter.tokens(system + user) * 5 / 4 + 6_000
@@ -305,6 +349,13 @@ public struct LLMClient: Sendable {
             }
             return Reply(text: message, inputTokens: r["prompt_eval_count"] as? Int, outputTokens: r["eval_count"] as? Int)
         }
+    }
+
+    /// What an event says went wrong; each API has its own place for it.
+    private static func failure(_ event: [String: Any]) -> String? {
+        let error = event["error"] ?? (event["response"] as? [String: Any])?["error"]
+        if let text = (error as? [String: Any])?["message"] as? String ?? error as? String { return String(text.prefix(300)) }
+        return event["type"] as? String == "error" ? event["message"] as? String ?? "" : nil
     }
 
     public func writeMinutes(_ provider: LLMProvider, key: String, baseURL: String? = nil, transcript: Transcript, meeting: Meeting,
