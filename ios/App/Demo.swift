@@ -86,7 +86,7 @@
 
         private static func root(_ page: Place.Page = .meetings, open: String? = nil, isOpen: Bool = true) -> some View {
             let place = Place(page, open: open)
-            place.isOpen = isOpen && page != .search
+            place.isOpen = isOpen
             return RootView(place: place)
         }
 

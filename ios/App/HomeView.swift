@@ -33,7 +33,7 @@ struct HomeView: View {
                 await model.sync.now()
             }
             .onChange(of: model.sync.lastRun) { PullTip.synced() }
-            .aboveNavBar().navigationTitle(tr("Meetings"))
+            .toolbarTitleDisplayMode(.inlineLarge).navigationTitle(tr("Meetings"))
             .navigationDestination(for: String.self) { MeetingView(id: $0) }
             .toolbar { if model.sync.isOn { ToolbarItem(placement: .topBarTrailing) { SyncSign { openSettings(.sync) } } } }
         }

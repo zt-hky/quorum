@@ -28,6 +28,8 @@ struct MeetingView: View {
     @Environment(\.dismiss) private var dismiss
     let id: String
     @State private var page: Page?
+    /// The sound was played, so its bar is there.
+    @State private var hasHeard = false
     @State private var run: MinutesRun?
     @State private var transcript: Transcript?
     @State private var loaded = false
@@ -94,9 +96,12 @@ struct MeetingView: View {
     }
 
     private func content(_ meeting: Meeting, _ job: PhoneModel.Job?) -> some View {
-        ScrollView {
+        // A running recording has the microphone, so nothing can be played.
+        let hasSound = model.recording == nil && model.library.sound(id, "mic") != nil
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 head(meeting)
+                Pages(page: Binding(get: { shown(meeting) }, set: { page = $0 }), hasSound: hasSound)
                 if let job { Working(job: job) { model.cancel(id) } } else { Problems(meeting: meeting, again: offers(meeting) ? nil : retry) }
                 switch shown(meeting) {
                 case .minutes: minutes(meeting, job)
@@ -106,6 +111,8 @@ struct MeetingView: View {
             }
             .padding(.horizontal, 20).padding(.bottom, 24)
         }
+        // The bar of the app is not here.
+        .contentMargins(.bottom, 0, for: .scrollContent)
         // Return makes a new line in the notes, so nothing else puts the keyboard away.
         .scrollDismissesKeyboard(.interactively)
         .background(alignment: .top) {
@@ -113,8 +120,10 @@ struct MeetingView: View {
         }
         // A bar rather than an inset: what scrolls under it fades.
         .safeAreaBar(edge: .bottom) {
-            MeetingBar(page: Binding(get: { shown(meeting) }, set: { page = $0 }), meeting: meeting, transcript: transcript, hasSound: model.library.sound(id, "mic") != nil)
+            if hasHeard, hasSound { PlayerBar(meeting: meeting, transcript: transcript).padding(.horizontal, 16).padding(.bottom, 4).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
+        // Also when a time on the page was tapped.
+        .onChange(of: model.player.isPlaying) { if model.player.isPlaying { withMotion { hasHeard = true } } }
         .onChange(of: transcript?.turns) { voices = transcript.map { SpokenTimes($0.turns).voices } ?? [] }
     }
 
@@ -605,57 +614,40 @@ private struct NotesPage: View {
     }
 }
 
-// MARK: The bar
+// MARK: Pages and sound
 
-/// The pages of a meeting and its sound in one place under the thumb. One of the two is large, and a tap on the other changes that.
-private struct MeetingBar: View {
+/// What there is of a meeting, and the play button. It scrolls with the page: the app has one bar, and a meeting has none.
+private struct Pages: View {
     @Environment(PhoneModel.self) private var model
     @Binding var page: MeetingView.Page
-    let meeting: Meeting, transcript: Transcript?, hasSound: Bool
-    @State private var showsSound = false
-    @Namespace private var glass
+    let hasSound: Bool
 
     var body: some View {
-        GlassEffectContainer(spacing: 14) {
-            HStack(alignment: .bottom, spacing: 8) {
-                HStack(spacing: 2) {
-                    ForEach(showsSound ? [page] : MeetingView.Page.allCases, id: \.self, content: button)
-                }
-                .padding(4).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("pages", in: glass)
-                // A running recording has the microphone, so nothing can be played.
-                if model.recording != nil { RecordButton() } else if hasSound {
-                    Group { if showsSound { PlayerBar(meeting: meeting, transcript: transcript) } else { play } }.glassEffectID("sound", in: glass)
-                }
-            }
+        HStack(spacing: 10) {
+            HStack(spacing: 0) { ForEach(MeetingView.Page.allCases, id: \.self, content: button) }.padding(3).background(Ink.hover, in: .capsule)
+            if hasSound { play }
         }
-        .padding(.horizontal, 16).padding(.bottom, 4).dynamicTypeSize(...DynamicTypeSize.xLarge).sensoryFeedback(.selection, trigger: page)
-        // Also when a time on the page was tapped.
-        .onChange(of: model.player.isPlaying) { if model.player.isPlaying { show(sound: true) } }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge).sensoryFeedback(.selection, trigger: page)
     }
 
     private func button(_ one: MeetingView.Page) -> some View {
         let isHere = one == page
-        return Button { if showsSound { show(sound: false) } else { withMotion { page = one } } } label: {
-            Image(systemName: one.symbol).font(.title3.weight(isHere ? .semibold : .regular)).foregroundStyle(isHere ? Ink.mine : .primary).frame(width: 56, height: 50)
-                .background(isHere && !showsSound ? Ink.chosen : .clear, in: .capsule).contentShape(.capsule)
+        return Button { withMotion { page = one } } label: {
+            Image(systemName: one.symbol).font(.body.weight(isHere ? .semibold : .regular)).foregroundStyle(isHere ? Ink.mine : .primary)
+                .frame(maxWidth: .infinity, minHeight: 40).background(isHere ? AnyShapeStyle(.background) : AnyShapeStyle(.clear), in: .capsule).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(one.title).accessibilityAddTraits(isHere ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(one.title, systemImage: one.symbol) }
     }
 
     private var play: some View {
-        let isPlaying = model.player.isPlaying
-        return Button {
-            show(sound: true)
-            if !isPlaying { model.player.toggle() }
-        } label: {
-            Image(systemName: isPlaying ? "waveform" : "play.fill").font(.title3).foregroundStyle(.white).symbolEffect(.variableColor.iterative, isActive: isPlaying)
-                .frame(width: 58, height: 58).background(Ink.fill, in: .circle).contentShape(.circle)
+        let player = model.player, title = player.isPlaying ? tr("Pause") : tr("Play"), symbol = player.isPlaying ? "pause.fill" : "play.fill"
+        return Button(action: player.toggle) {
+            Image(systemName: symbol).font(.body).foregroundStyle(.white).contentTransition(.symbolEffect(.replace)).frame(width: 64, height: 46)
+                .background(Ink.fill, in: .capsule).contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityLabel(isPlaying ? tr("More controls") : tr("Play")).accessibilityShowsLargeContentViewer { Label(tr("Play"), systemImage: "play.fill") }
+        .buttonStyle(.plain).accessibilityLabel(title).accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
-
-    private func show(sound: Bool) { withAnimation(Motion.isReduced ? nil : .bouncy(duration: 0.35)) { showsSound = sound } }
 }
 
 private struct PlayerBar: View {
@@ -689,8 +681,6 @@ private struct PlayerBar: View {
                 }
             }
             HStack(spacing: 10) {
-                Button(player.isPlaying ? tr("Pause") : tr("Play"), systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
-                    .labelStyle(.iconOnly).font(.title3).foregroundStyle(.white).contentTransition(.symbolEffect(.replace)).frame(width: 46, height: 46).background(Ink.fill, in: .circle)
                 Track(player: player, meeting: meeting, peaks: (peaks, others), times: times, dragged: $dragged)
                 Button { withMotion { isOpen.toggle() } } label: {
                     Now(player: player, dragged: dragged).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).frame(minWidth: 44, minHeight: 46).contentShape(.rect)
@@ -698,7 +688,7 @@ private struct PlayerBar: View {
                 .buttonStyle(.plain).accessibilityLabel(isOpen ? tr("Fewer controls") : tr("More controls"))
             }
         }
-        .padding(.leading, 6).padding(.trailing, 10).padding(.vertical, 6).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 29))
+        .padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 6).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 29))
         .task(id: meeting.duration) {
             peaks = (try? Data(contentsOf: model.library.peaks(meeting.id, "mic"))).map(Array.init) ?? []
             others = (try? Data(contentsOf: model.library.peaks(meeting.id, "system"))).map(Array.init) ?? []

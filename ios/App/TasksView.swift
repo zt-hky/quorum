@@ -59,7 +59,7 @@ struct TasksView: View {
                     ContentUnavailableView(tr("Nothing to do"), systemImage: "checkmark.circle", description: Text(tr("Tasks from the minutes of your meetings gather here.")))
                 }
             }
-            .contentMargins(.top, 4, for: .scrollContent).aboveNavBar().navigationTitle(tr("Tasks"))
+            .contentMargins(.top, 4, for: .scrollContent).toolbarTitleDisplayMode(.inlineLarge).navigationTitle(tr("Tasks"))
         }
         // The last task of the person is done.
         .onChange(of: owners) { if let owner, !owners.contains(owner) { self.owner = nil } }

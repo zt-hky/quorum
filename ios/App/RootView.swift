@@ -1,7 +1,7 @@
 import QuorumCore
 import SwiftUI
 
-/// The app: its four pages, and over them the bar with the record button.
+/// The app: its four pages, and over them, except over a meeting, the bar with the record button.
 struct RootView: View {
     @Environment(PhoneModel.self) private var model
     @Bindable var place: Place
@@ -12,15 +12,19 @@ struct RootView: View {
         @Bindable var model = model
         TabView(selection: $place.page) {
             ForEach(Place.Page.allCases, id: \.self) { page in
-                Tab(page.title, systemImage: page.symbol, value: page) { view(of: page).toolbarVisibility(.hidden, for: .tabBar) }
+                Tab(page.title, systemImage: page.symbol, value: page) {
+                    // The last rows of everything can be scrolled out from under the bar.
+                    view(of: page).contentMargins(.bottom, 84, for: .scrollContent).toolbarVisibility(.hidden, for: .tabBar)
+                }
             }
         }
         .onTouch(place.close)
         .overlay(alignment: .bottom) {
-            // What opens on top of a page has its own things under the thumb.
-            if place.isAtRoot { NavBar(place: place).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if place.showsBar { NavBar(place: place).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
-        .animation(Motion.spring, value: place.isAtRoot)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in place.isTyping = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in place.isTyping = false }
+        .animation(Motion.spring, value: place.showsBar)
         .environment(tasks)
         .task(id: [model.meetings.map { "\($0.id) \($0.minutesID ?? "") \($0.title)" }.joined(), "\(model.jobs.count) \(model.sync.lastRun?.timeIntervalSince1970 ?? 0)"]) {
             await tasks.load(model.meetings, from: model.library)

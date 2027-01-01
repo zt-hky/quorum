@@ -183,7 +183,6 @@
 "Chosen once the key is saved" = "Tự chọn sau khi lưu khóa";
 "Claude Desktop and other apps" = "Claude Desktop và ứng dụng khác";
 "Clear" = "Xóa danh sách";
-"Clear the search" = "Xóa từ đang tìm";
 "Click a word to hear that moment again." = "Bấm vào một từ để nghe lại đúng đoạn đó.";
 "Click for notes and the live transcript" = "Bấm để ghi chú và xem phụ đề trực tiếp";
 "Click to add below, ⌥-click to add above" = "Bấm để thêm bên dưới, ⌥-bấm để thêm bên trên";
@@ -926,7 +925,7 @@
 "The recording stopped early: %@" = "Việc ghi âm bị dừng giữa chừng: %@";
 "The recording, then what you chose" = "Bản ghi âm, sau đó là những phần bạn chọn";
 "The recordings could not be joined: %@" = "Không gộp được các bản ghi: %@";
-"The red button records. The symbol beside it opens the other pages." = "Nút đỏ để ghi. Chạm biểu tượng bên cạnh để mở các trang khác.";
+"The red button records. The bar gets small while you read; tap it and it is large again." = "Nút đỏ để ghi. Thanh dưới tự thu nhỏ khi bạn xem, chạm vào là to lại.";
 "The sign-in did not come back from the browser. Try again." = "Trình duyệt chưa trả kết quả đăng nhập. Hãy thử lại.";
 "The sign-in has ended. Open the output and sign in again." = "Phiên đăng nhập đã hết hạn. Mở nơi gửi này và đăng nhập lại.";
 "The sign-in has ended. Sign in again in Settings → Share." = "Phiên đăng nhập đã hết. Đăng nhập lại trong Cài đặt → Chia sẻ.";

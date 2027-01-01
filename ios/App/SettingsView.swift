@@ -33,7 +33,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .aboveNavBar().navigationTitle(tr("Settings"))
+            .toolbarTitleDisplayMode(.inlineLarge).navigationTitle(tr("Settings"))
             .toolbar { if let done { ToolbarItem(placement: .confirmationAction) { Button(tr("Done"), action: done) } } }
             .navigationDestination(for: Page.self) { page in
                 Group {

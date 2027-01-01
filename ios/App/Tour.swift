@@ -108,7 +108,7 @@ struct Tour: View {
         case .words: (tr("The words stay on this iPhone"), tr("Two speech models turn sound into words here, without the internet. They are fetched once."))
         case .writer: (tr("Choose who writes the minutes"), tr("Apple Intelligence writes on this iPhone. An AI online writes better, and gets the words of the meeting, never the sound."))
         case .everywhere: (tr("On the Mac too"), tr("Sync through a folder in iCloud Drive. Minutes can also go to Notion, Apple Notes and Reminders."))
-        case .ready: (tr("You are ready"), tr("The red button records. The symbol beside it opens the other pages."))
+        case .ready: (tr("You are ready"), tr("The red button records. The bar gets small while you read; tap it and it is large again."))
         }
     }
 

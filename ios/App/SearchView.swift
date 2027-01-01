@@ -5,7 +5,6 @@ import SwiftUI
 struct SearchView: View {
     @Environment(PhoneModel.self) private var model
     @Binding var path: [String]
-    /// Typed in the bar, under the thumb.
     @Binding var search: String
     /// The meetings with the words of the search; nil until they are known.
     @State private var found: Set<String>?
@@ -15,13 +14,18 @@ struct SearchView: View {
 
     var body: some View {
         let shown = found.map { found in model.meetings.filter { found.contains($0.id) } } ?? []
-        NavigationStack(path: $path) {
+        NavigationStack(path: Binding(get: { path }, set: { new in
+            // The keyboard goes before the meeting comes, or iOS brings it back over the others found.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            path = new
+        })) {
             List { ForEach(shown) { MeetingLink(meeting: $0) } }
                 .listStyle(.plain)
                 .overlay {
                     if search.isEmpty { Names(names: names) { search = $0 } } else if found != nil, shown.isEmpty { ContentUnavailableView.search(text: search) }
                 }
-                .aboveNavBar().navigationTitle(tr("Search"))
+                .toolbarTitleDisplayMode(.inlineLarge).navigationTitle(tr("Search"))
+                .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Names and what was said"))
                 .navigationDestination(for: String.self) { MeetingView(id: $0) }
                 .scrollDismissesKeyboard(.immediately)
                 .task(id: Asked(text: search, meetings: model.meetings)) {
@@ -67,7 +71,6 @@ private struct Names: View {
                 }
                 .padding(20)
             }
-            .contentMargins(.bottom, 84, for: .scrollContent)
         }
     }
 }
