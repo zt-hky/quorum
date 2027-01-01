@@ -59,7 +59,11 @@
                 (m.duration, m.state) = (minutes * 60, .processed)
                 change(&m)
                 try library.save(m)
-                try Data((0..<400).map { UInt8(90 + 80 * abs(sin(Double($0 + id.hashValue % 50) * 0.37)) * abs(sin(Double($0) * 0.05))) }).write(to: library.peaks(id, "mic"))
+                let peaks = (0..<400).map { i -> UInt8 in
+                    let fast = abs(sin((Double(i) + minutes) * 0.37)), slow = abs(sin(Double(i) * 0.05))
+                    return UInt8(90 + 80 * fast * slow)
+                }
+                try Data(peaks).write(to: library.peaks(id, "mic"))
             }
             try add("m1", "Chốt phương án khu vui chơi mới", 3, 17) { m in
                 (m.speakerNames, m.transcriptID, m.minutesID) = (["s1": "Tuấn", "s2": "Hùng", "s3": "Kỳ"], "e", "gemini")
@@ -86,7 +90,7 @@
                 topics: [.init(title: "Vì sao dồn sức cho sân khấu", points: [.init("Khách chụp ảnh và tổ chức tiệc ở đó", t: 888)])],
                 decisions: [.init("Vách hồ bóng dùng tấm poly, không dùng mica", t: 770), .init("Sân khấu chỉ đóng bục, đồ trang trí dùng đồ rời", t: 853)],
                 actions: [.init(task: "Dựng vách trong để nhìn xuyên vào hồ bóng", owner: "Tuấn", due: "thứ Sáu", t: 741), .init(task: "Làm phông sau sân khấu, có logo thương hiệu", owner: "Hùng", t: 885)])
-            try library.add(MinutesRun(providerID: "gemini", name: "Gemini", transcriptID: "e", seconds: 9, minutes: minutes), in: "m1")
+            try library.add(MinutesRun(providerID: "gemini", name: "Gemini", transcriptID: "e", seconds: 9, inputTokens: nil, outputTokens: nil, minutes: minutes), in: "m1")
         }
 
         private static func clip(_ library: Library) throws {

@@ -16,7 +16,7 @@ case ${1:-} in
     phone=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 phones = [d for r, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in ds if "iPhone" in d["name"]]
-best = [d for d in phones if "17 Pro Max" in d["name"]] or phones
+best = [d for d in phones if "Pro Max" in d["name"]] or phones
 print(best[-1]["udid"])')
     "${xcode[@]}" -configuration Debug -destination "id=$phone" build
     app=$work/Build/Products/Debug-iphonesimulator/Quorum.app

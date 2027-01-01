@@ -89,7 +89,7 @@ private struct LiveWords: View {
     @Environment(PhoneModel.self) private var model
 
     private struct Row: Identifiable {
-        var id: String, t: Double, line: LiveLine?, note: Moments.Stamp?
+        var id: String, t: Double, line: LiveLine? = nil, note: Moments.Stamp? = nil
     }
 
     var body: some View {

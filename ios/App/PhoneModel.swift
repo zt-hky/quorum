@@ -8,7 +8,7 @@ final class PhoneModel {
     /// What is being done with a meeting.
     struct Job: Equatable { var stage: String, fraction: Double? }
 
-    struct Recording {
+    @MainActor struct Recording {
         var id: String, recorder: Recorder, meter = Meter()
     }
 
@@ -144,13 +144,12 @@ final class PhoneModel {
                 let library = library
                 let recorder = try await offMain { try Recorder(library: library, id: meeting.id) }
                 meetings.insert(meeting, at: 0)
-                recording = Recording(id: meeting.id, recorder: recorder)
+                let new = Recording(id: meeting.id, recorder: recorder)
+                recording = new
                 showsRecording = true
                 live.clear()
                 followLive()
-                let ticker = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-                    MainActor.assumeIsolated { if let recording = self?.recording { recording.meter.read(recording.recorder) } }
-                }
+                let ticker = Timer(timeInterval: 0.1, repeats: true) { _ in MainActor.assumeIsolated { new.meter.read(new.recorder) } }
                 RunLoop.main.add(ticker, forMode: .common)
                 self.ticker = ticker
             } catch {
@@ -202,7 +201,10 @@ final class PhoneModel {
             guard let recorder = try? Recorder(pretending: library, id: id) else { return }
             let recording = Recording(id: id, recorder: recorder)
             recording.meter.elapsed = 754
-            recording.meter.levels = (0..<90).map { i in Float(0.04 + 0.5 * abs(sin(Double(i) * 0.7) * sin(Double(i) * 0.13))) }
+            recording.meter.levels = (0..<90).map { i -> Float in
+                let fast = sin(Float(i) * 0.7), slow = sin(Float(i) * 0.13)
+                return 0.04 + 0.5 * abs(fast * slow)
+            }
             self.recording = recording
             live.state = .on
             live.lines = [

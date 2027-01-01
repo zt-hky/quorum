@@ -8,9 +8,10 @@ struct QuorumApp: App {
 
     init() {
         #if DEBUG
-            if let demo = Demo.asked { return _model = State(initialValue: demo) }
+            _model = State(initialValue: Demo.asked ?? PhoneModel())
+        #else
+            _model = State(initialValue: PhoneModel())
         #endif
-        _model = State(initialValue: PhoneModel())
     }
 
     var body: some Scene {
