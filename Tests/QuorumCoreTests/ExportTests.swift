@@ -232,7 +232,7 @@ private func sample() -> (Meeting, Minutes, Transcript) {
     }
 
     @Test(arguments: ["m4a", "wav"]) func aFileBecomesARoomRecording(_ type: String) async throws {
-        let folder = temporary(), url = folder.appending(path: "Phỏng vấn khách hàng.\(type)")
+        let folder = temporary(), url = folder.appending(path: "Phỏng vấn khách hàng.\(type)"), start = Date.now
         try tone(url)
         let date = Date(timeIntervalSince1970: 1_700_000_000)
         try FileManager.default.setAttributes([.creationDate: date, .modificationDate: date], ofItemAtPath: url.path)
@@ -240,7 +240,7 @@ private func sample() -> (Meeting, Minutes, Transcript) {
         let meeting = try await library.importRecording(url)
         #expect(meeting.title.precomposedStringWithCanonicalMapping == "Phỏng vấn khách hàng" && meeting.titleEdited)
         // An M4A says inside when it was made, which counts more than the file's own date; a WAV has only the latter.
-        if type == "wav" { #expect(meeting.startedAt == date) } else { #expect(abs(meeting.startedAt.timeIntervalSinceNow) < 60) }
+        if type == "wav" { #expect(meeting.startedAt == date) } else { #expect((start.addingTimeInterval(-2)...Date.now).contains(meeting.startedAt)) }
         #expect(meeting.state == .recorded && abs(meeting.duration - 3) < 0.1)
         let mic = try Wav.read(library.audio(meeting.id, "mic")), system = try Wav.read(library.audio(meeting.id, "system"))
         #expect(mic.count == Int((meeting.duration * 16_000).rounded()) && system.count == mic.count)

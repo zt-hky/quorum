@@ -17,7 +17,7 @@ The words are written down on the phone. For the minutes there are two ways, und
 | The words | Stay on the iPhone | Go to the service |
 | Minutes | Shorter, and they miss more | Better |
 
-The iPhone uses the model that comes with iOS: on an iPhone 17 Pro, Air or later the one with 20 billion parameters, on others the one with 3 billion. It reads little at once, so a meeting is written in parts of about five minutes and put together. On an iPhone 17 Pro Max the five made-up meetings in `Tests/Writers`, 9 to 10 minutes each, took 41 to 53 seconds apiece. It found 12 of the 13 tasks looked for with the right owner, but 23 of 39 facts such as prices and dates, so read its minutes beside the transcript. A deadline is kept only when its words were said.
+The iPhone uses the model that comes with iOS: on an iPhone 17 Pro, Air or later the one with 20 billion parameters, on others the one with 3 billion. It reads little at once, so a meeting is written in parts of about five minutes and put together. On an iPhone 17 Pro Max the five made-up meetings in `Tests/Writers`, 9 to 10 minutes each, took 41 to 70 seconds apiece. It found 12 of the 13 tasks looked for with the right owner, but 25 of 39 facts such as prices and dates, so read its minutes beside the transcript. A deadline is kept only when its words were said.
 
 ## Sync with the Mac
 
