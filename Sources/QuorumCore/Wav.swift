@@ -157,6 +157,14 @@ public enum Wav {
         }
     }
 
+    /// A track nothing was heard on, as long as the other one. The file stays sparse on disk.
+    static func writeSilence(frames: Int, to url: URL) throws {
+        try header(frames: frames).write(to: url)
+        let file = try FileHandle(forWritingTo: url)
+        defer { try? file.close() }
+        try file.truncate(atOffset: UInt64(headerSize + frames * 2))
+    }
+
     public static func write(_ samples: [Int16], to url: URL) throws {
         var data = header(frames: samples.count)
         samples.withUnsafeBytes { data.append(contentsOf: $0) }

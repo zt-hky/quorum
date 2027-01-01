@@ -20,6 +20,11 @@ extension AppModel {
     /// For a meeting that just arrived, recorded or imported.
     func arrived(_ id: String) {
         announce(id, .recorded)
+        processByItself(id)
+    }
+
+    /// As the settings have it: now, when the Mac is ready for it, or not at all.
+    func processByItself(_ id: String) {
         guard verdict != .never else { return }
         waiting.insert(id)
         processWaiting()

@@ -2,20 +2,6 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-extension Output {
-    var symbol: String {
-        switch kind {
-        case "notion": "doc.richtext"
-        case "notes": "note.text"
-        case "reminders": "checklist"
-        case "folder": "folder"
-        case "command": "terminal"
-        case "hub": "tray.and.arrow.up"
-        default: "paperplane"
-        }
-    }
-}
-
 /// The places minutes go to, each with its own settings inside.
 struct OutputList: View {
     @Bindable var model: AppModel
@@ -29,18 +15,18 @@ struct OutputList: View {
             }
             Menu(tr("Add output")) {
                 Section(tr("On this Mac")) {
-                    add(tr("Apple Notes"), Output(kind: "notes", name: tr("Apple Notes"), config: ["folder": "Quorum"]))
-                    add(tr("Apple Reminders"), Output(kind: "reminders", name: tr("Apple Reminders"), config: ["list": "Quorum"]))
-                    add(tr("Markdown folder"), Output(kind: "folder", name: tr("Markdown folder")))
+                    add(tr("Apple Notes"), .appleNotes)
+                    add(tr("Apple Reminders"), .appleReminders)
+                    add(tr("Markdown folder"), .markdownFolder)
                 }
                 Section(tr("Services")) {
-                    add("Notion", Output(kind: "notion", name: "Notion"))
+                    add("Notion", .notion)
                     ForEach(Preset.allCases.filter { $0 != .webhook }, id: \.self) { preset in
-                        add(preset.name, Output(kind: "http", name: preset.name, leftOut: preset.leftOut, request: preset.request))
+                        add(preset.name, .http(preset))
                     }
                 }
                 Section(tr("Your own")) {
-                    add(tr("Custom API request"), Output(kind: "http", name: "Webhook", request: Preset.webhook.request))
+                    add(tr("Custom API request"), .http(.webhook))
                     add(tr("Shell command"), Output(kind: "command", name: tr("Shell command")))
                 }
             }.fixedSize()
@@ -85,26 +71,26 @@ struct OutputEditor: View {
 
     var body: some View {
         TextField(tr("Name"), text: $output.name)
-        if output.knowsSteps { steps } else { Toggle(tr("Send by itself when done"), isOn: on(.written)) }
+        if output.knowsSteps { steps } else { Toggle(tr("Send by itself when done"), isOn: $output.on(.written)) }
         switch output.kind {
         case "notion": NotionFields(model: model, output: $output)
         case "notes":
-            TextField(tr("Notes folder"), text: config("folder"), prompt: Text(verbatim: "Quorum"))
+            TextField(tr("Notes folder"), text: $output.text("folder"), prompt: Text(verbatim: "Quorum"))
             hint(tr("A note you edited is kept, and a new one is made.")).help(tr("macOS asks once whether Quorum may control Notes."))
         case "reminders":
-            TextField(tr("Reminders list"), text: config("list"), prompt: Text(verbatim: "Quorum"))
-            Toggle(tr("Only my tasks"), isOn: flag("mine"))
+            TextField(tr("Reminders list"), text: $output.text("list"), prompt: Text(verbatim: "Quorum"))
+            Toggle(tr("Only my tasks"), isOn: $output.flag("mine"))
         case "folder":
             LabeledContent(tr("Folder")) {
                 Button(output.config["folder"].map { ($0 as NSString).abbreviatingWithTildeInPath } ?? tr("Choose…"), action: chooseFolder)
             }
-            Toggle(isOn: flag("frontMatter")) {
+            Toggle(isOn: $output.flag("frontMatter")) {
                 Text(tr("Obsidian properties"))
                 Text(tr("Adds date, attendees and tags on top of each file."))
             }
         case "http": RequestFields(model: model, output: $output)
         case "command":
-            TextField(tr("Command"), text: config("command"), prompt: Text(verbatim: "~/bin/push-minutes \"$QUORUM_MARKDOWN\""), axis: .vertical).font(.detail.monospaced())
+            TextField(tr("Command"), text: $output.text("command"), prompt: Text(verbatim: "~/bin/push-minutes \"$QUORUM_MARKDOWN\""), axis: .vertical).font(.detail.monospaced())
             hint(tr("JSON on stdin; file paths in QUORUM_JSON, QUORUM_MARKDOWN…"))
                 .help(tr("Gets JSON on stdin. File paths are in QUORUM_JSON, QUORUM_MARKDOWN, QUORUM_AUDIO_MIC and QUORUM_AUDIO_SYSTEM, the step in QUORUM_EVENT."))
         case "hub": hint(tr("Writes one JSON file per meeting to the outbox folder, for another machine to collect."))
@@ -113,9 +99,7 @@ struct OutputEditor: View {
         if output.kind != "reminders" {
             DisclosureGroup(tr("What to send")) {
                 ForEach(Output.Part.allCases, id: \.self) { part in
-                    Toggle(title(part), isOn: Binding(get: { output.sends(part) }, set: { on in
-                        if on { output.leftOut.remove(part.rawValue) } else { output.leftOut.insert(part.rawValue) }
-                    }))
+                    Toggle(part.title, isOn: $output.sends(part))
                 }
             }
         }
@@ -130,14 +114,14 @@ struct OutputEditor: View {
             }
         }
         // The hub cannot be added again from here, so it is only switched off.
-        if output.kind != "hub" { Button(tr("Remove this output"), role: .destructive, action: remove) }
+        if output.kind != "hub" { Button(tr("Remove this output"), role: .destructive) { model.remove(output) } }
     }
 
     /// When a program behind it is called, each time with what there is by then.
     @ViewBuilder
     private var steps: some View {
         Text(tr("Call it by itself")).font(.strong)
-        Toggle(isOn: on(.recorded)) {
+        Toggle(isOn: $output.on(.recorded)) {
             Text(tr("When a recording ends"))
             Text(tr("With the title, time and notes; no transcript yet."))
         }
@@ -148,38 +132,14 @@ struct OutputEditor: View {
             }
             .help(tr("Sent as a form with the fields payload and file."))
         }
-        Toggle(isOn: on(.transcribed)) {
+        Toggle(isOn: $output.on(.transcribed)) {
             Text(tr("When a transcript is ready"))
             Text(tr("Before the minutes are written."))
         }
-        Toggle(isOn: on(.written)) {
+        Toggle(isOn: $output.on(.written)) {
             Text(tr("When the minutes are ready"))
             Text(tr("With everything chosen under “What to send”."))
         }
-    }
-
-    private func on(_ event: Output.Event) -> Binding<Bool> {
-        Binding(get: { output.events.contains(event) }, set: { if $0 { output.events.insert(event) } else { output.events.remove(event) } })
-    }
-
-    private func title(_ part: Output.Part) -> String {
-        switch part {
-        case .summary: tr("Summary")
-        case .decisions: tr("Decisions")
-        case .actions: tr("To do")
-        case .topics: tr("Topics")
-        case .questions: tr("Open questions")
-        case .notes: tr("Notes")
-        case .transcript: tr("Transcript")
-        }
-    }
-
-    private func config(_ key: String) -> Binding<String> {
-        Binding(get: { output.config[key] ?? "" }, set: { output.config[key] = $0 })
-    }
-
-    private func flag(_ key: String) -> Binding<Bool> {
-        Binding(get: { output.config[key] == "true" }, set: { output.config[key] = $0 ? "true" : nil })
     }
 
     private func hint(_ text: String) -> some View { Text(text).font(.small).foregroundStyle(.secondary) }
@@ -190,20 +150,6 @@ struct OutputEditor: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url { output.config["folder"] = url.path }
-    }
-
-    private func remove() {
-        let gone = output
-        for name in (gone.request?.secretNames ?? []) + (gone.kind == "notion" ? ["token"] : []) { try? Keychain.set("", for: gone.account(name)) }
-        // Takes the access back at Notion too, and forgets it either way.
-        if gone.kind == "notion" {
-            let session = model.notionSession(gone)
-            Task { [model] in
-                do { try await session.disconnect() } catch { model.alert = error.localizedDescription }
-            }
-        }
-        model.record { $0.queue.removeAll { $0.output == gone.id } }
-        model.settings.outputs.removeAll { $0.id == gone.id }
     }
 }
 
@@ -272,15 +218,10 @@ private struct NotionFields: View {
 
     private func signIn() {
         run {
-            // One registration serves every Notion output of this install.
-            let client = Keychain.get("notion.client")
-            let grant = try await OAuth().signIn(to: NotionMCP.server, name: "Quorum", clientID: client.isEmpty ? nil : client) { url in
+            let workspace = try await model.signInToNotion(output) { url in
                 Task { @MainActor in NSWorkspace.shared.open(url) }
             }
-            try Keychain.set(grant.clientID, for: "notion.client")
-            try Keychain.set(String(decoding: JSONEncoder().encode(grant), as: UTF8.self), for: output.account("oauth"))
-            output.config["auth"] = "oauth"
-            output.config["workspace"] = grant.workspace
+            output.connectNotion(workspace)
             NSApp.activate()
         }
     }
@@ -289,7 +230,7 @@ private struct NotionFields: View {
         run {
             // The sign-in is forgotten even when Notion could not be told.
             defer {
-                for key in ["auth", "workspace", "place", "placeName", "database"] { output.config[key] = nil }
+                output.disconnectNotion()
                 places = nil
             }
             try await model.notionSession(output).disconnect()
@@ -301,18 +242,13 @@ private struct NotionFields: View {
     }
 
     private func choose(_ place: NotionPlace) {
-        output.config["place"] = place.id
-        output.config["placeName"] = place.title
-        output.config["database"] = place.isDatabase ? "true" : nil
+        output.choose(place)
         places = nil
     }
 
     private func test() {
         run {
-            do {
-                let (parent, name) = try await NotionClient().resolve(output.config["parent"] ?? "", token: Keychain.get(output.account("token")))
-                if case .page = parent { check = tr("Connected. Minutes become pages inside “\(name)”.") } else { check = tr("Connected. Minutes become rows in “\(name)”.") }
-            } catch { check = error.localizedDescription }
+            do { check = try await output.checkNotionToken() } catch { check = error.localizedDescription }
         }
     }
 }
@@ -337,12 +273,12 @@ private struct RequestFields: View {
         // An address that is itself the secret is asked for below.
         if !r.url.contains("{{secret.") { TextField(tr("Address"), text: request.url, prompt: Text(verbatim: "https://…")) }
         ForEach(r.secretNames, id: \.self) { name in
-            KeyField(account: output.account(name), label: label(name), model: model) { saved in
+            KeyField(account: output.account(name), label: Output.label(name), model: model) { saved in
                 if saved { output.config["host.\(name)"] = r.host }
             }
         }
         ForEach(r.configNames, id: \.self) { name in
-            TextField(label(name), text: Binding(get: { output.config[name] ?? "" }, set: { output.config[name] = $0 }))
+            TextField(Output.label(name), text: $output.text(name))
         }
         if output.events.count > 1 {
             Picker(tr("Try it as"), selection: Binding(get: { tried }, set: { step = $0 })) {
@@ -404,16 +340,6 @@ private struct RequestFields: View {
                 set: { if i < request.wrappedValue.headers.count { request.wrappedValue.headers[i][keyPath: field] = $0 } })
     }
 
-    private func label(_ name: String) -> String {
-        switch name {
-        case "url": tr("Webhook URL")
-        case "token": tr("Bot token")
-        case "chat_id": tr("Chat ID")
-        case "signing": tr("Signing secret")
-        default: name
-        }
-    }
-
     private func insert(_ text: String) {
         var template = request.wrappedValue.template
         if let cursor, cursor.upperBound <= template.endIndex {
@@ -429,18 +355,9 @@ private struct RequestFields: View {
         step.flatMap { output.events.contains($0) ? $0 : nil } ?? Output.Event.allCases.last(where: output.events.contains) ?? .written
     }
 
-    /// The made-up meeting, cut down like a real one at that step.
-    private func samples(secrets: [String: String], masked: Bool = false) throws -> [Outgoing] {
-        let all = Handover.sample, step = tried
-        let (meeting, minutes, transcript) = output.pick(all.meeting, step == .written ? all.minutes : nil, step == .recorded ? nil : all.transcript, at: step)
-        var requests = try request.wrappedValue.requests(Handover(meeting, minutes, transcript, event: step), config: output.config, secrets: secrets, masked: masked)
-        if step == .recorded, request.wrappedValue.attachesAudio, !requests.isEmpty { requests[0].file = .sample }
-        return requests
-    }
-
     private func render(_ show: (Outgoing) -> String) {
         do {
-            shown = try samples(secrets: [:], masked: true).first.map(show)
+            shown = try output.samples(secrets: [:], masked: true, at: tried).first.map(show)
         } catch { shown = error.localizedDescription }
     }
 
@@ -448,9 +365,7 @@ private struct RequestFields: View {
         sending = true
         Task {
             do {
-                let r = request.wrappedValue, secrets = try model.secrets(output)
-                let result = await HTTPDelivery().send(try samples(secrets: secrets), id: UUID().uuidString.lowercased(), signing: r.sign ? secrets["signing"] ?? "" : nil,
-                                                       secrets: Array(secrets.values), content: .lookup)
+                let result = try await model.test(output, as: tried)
                 shown = (result.error ?? tr("Delivered.")) + "\n" + result.reply
             } catch { shown = error.localizedDescription }
             sending = false

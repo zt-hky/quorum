@@ -1,7 +1,23 @@
 import Foundation
 import QuorumCore
 
-extension AppModel {
+/// What an app has to have to hand meetings to outputs. The Mac app and the iPhone app send with the same code.
+@MainActor
+protocol Sender: AnyObject, Sendable {
+    var library: Library { get }
+    var settings: AppSettings { get set }
+    var deliveries: Deliveries { get set }
+    /// What is on its way now.
+    var sending: Set<String> { get set }
+    var notionSessions: [String: OAuthSession] { get set }
+    /// Sleeps until the next request is due.
+    var retryTask: Task<Void, Never>? { get set }
+    var alert: String? { get set }
+    func meeting(_ id: String?) -> Meeting?
+    func update(_ id: String, _ change: (inout Meeting) -> Void)
+}
+
+extension Sender {
     func record(_ change: (inout Deliveries) -> Void) {
         var new = deliveries
         change(&new)
@@ -69,7 +85,7 @@ extension AppModel {
 
     /// Paths of the tracks that are still there.
     private func audio(_ id: String) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: ["mic", "system"].map { ($0, library.audio(id, $0).path) }.filter { FileManager.default.fileExists(atPath: $0.1) })
+        Dictionary(uniqueKeysWithValues: ["mic", "system"].compactMap { track in library.sound(id, track).map { (track, $0.path) } })
     }
 
     private func put(_ handover: Handover, into output: Output, previous: Meeting.Sent?, sent: inout Meeting.Sent) async throws {
@@ -81,34 +97,66 @@ extension AppModel {
         }
         switch output.kind {
         case "notion": try await putInNotion(handover, output, previous: previous, sent: &sent)
-        case "notes":
-            (sent.externalID, sent.revision) = try await AppleNotes.save(
-                NotesHTML.document(meeting, minutes: handover.minutes, transcript: handover.transcript),
-                folder: output.config["folder"].flatMap { $0.isEmpty ? nil : $0 } ?? "Quorum", note: previous?.externalID, revision: previous?.revision)
+        #if os(macOS)
+            case "notes":
+                (sent.externalID, sent.revision) = try await AppleNotes.save(
+                    NotesHTML.document(meeting, minutes: handover.minutes, transcript: handover.transcript),
+                    folder: output.config["folder"].flatMap { $0.isEmpty ? nil : $0 } ?? "Quorum", note: previous?.externalID, revision: previous?.revision)
+        #endif
         case "reminders":
             let owner = output.config["mine"] == "true" ? meeting.name(of: Speaker.me) : nil
             sent.items = try await AppleReminders.save(ReminderItem.from(meeting, handover.minutes, onlyFor: owner),
                                                        list: output.config["list"].flatMap { $0.isEmpty ? nil : $0 } ?? "Quorum",
                                                        previous: previous?.items ?? [])
         case "folder":
-            let folder = output.config["folder"] ?? ""
-            guard !folder.isEmpty else { throw ServiceError(tr("No folder chosen yet. Choose one in Settings → Share.")) }
-            let file = MarkdownFolder.file(for: meeting, in: URL(filePath: folder), previous: previous)
+            #if os(macOS)
+                let path = output.config["folder"] ?? ""
+                guard !path.isEmpty else { throw ServiceError(tr("No folder chosen yet. Choose one in Settings → Share.")) }
+                let folder = URL(filePath: path)
+            #else
+                let folder = try openFolder(output)
+                defer { folder.stopAccessingSecurityScopedResource() }
+            #endif
+            let file = MarkdownFolder.file(for: meeting, in: folder, previous: previous)
             let front = output.config["frontMatter"] == "true" ? Markdown.frontMatter(meeting, transcript: handover.transcript) : ""
-            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-            try Data((front + handover.markdown).utf8).write(to: file, options: .atomic)
+            let text = Data((front + handover.markdown).utf8)
+            #if os(macOS)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try text.write(to: file, options: .atomic)
+            #else
+                try await offMain { try writeForOthers(text, to: file) }
+            #endif
             (sent.externalID, sent.link) = (file.path, file.absoluteString)
-        case "command":
-            let audio = handover.audio ?? [:]
-            try await ShellCommand.run(output.config["command"] ?? "", json: handover.payload(), markdown: handover.markdown, title: meeting.title,
-                                       more: ["QUORUM_EVENT": handover.event.rawValue, "QUORUM_MEETING": meeting.id,
-                                              "QUORUM_AUDIO_MIC": audio["mic"] ?? "", "QUORUM_AUDIO_SYSTEM": audio["system"] ?? ""])
-        case "hub":
-            try library.queueForHub(meeting, content: handover.markdown, machine: ProcessInfo.processInfo.hostName.components(separatedBy: ".")[0])
+        #if os(macOS)
+            case "command":
+                let audio = handover.audio ?? [:]
+                try await ShellCommand.run(output.config["command"] ?? "", json: handover.payload(), markdown: handover.markdown, title: meeting.title,
+                                           more: ["QUORUM_EVENT": handover.event.rawValue, "QUORUM_MEETING": meeting.id,
+                                                  "QUORUM_AUDIO_MIC": audio["mic"] ?? "", "QUORUM_AUDIO_SYSTEM": audio["system"] ?? ""])
+            case "hub":
+                try library.queueForHub(meeting, content: handover.markdown, machine: ProcessInfo.processInfo.hostName.components(separatedBy: ".")[0])
+        #endif
         default:
             throw ServiceError(tr("This output needs a newer version of Quorum."))
         }
     }
+
+    #if os(iOS)
+        /// The folder picked in Files, opened for writing; the caller closes it.
+        private func openFolder(_ output: Output) throws -> URL {
+            guard let bookmark = output.config["bookmark"].flatMap({ Data(base64Encoded: $0) }) else {
+                throw ServiceError(tr("No folder chosen yet. Choose one for this output."))
+            }
+            var isStale = false
+            guard let folder = try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale), folder.startAccessingSecurityScopedResource() else {
+                throw ServiceError(tr("The folder can no longer be opened. Choose it again."))
+            }
+            if isStale, let fresh = try? folder.bookmarkData(), let i = settings.outputs.firstIndex(where: { $0.id == output.id }) {
+                settings.outputs[i].config["bookmark"] = fresh.base64EncodedString()
+            }
+            return folder
+        }
+    #endif
 
     // MARK: Notion
 
@@ -129,11 +177,26 @@ extension AppModel {
         return NotionMCP(http: HTTP(meeting: meeting)) { try await session.token(rejected: $0) }
     }
 
+    /// Signs in for this output; `open` shows the page of Notion. Returns the name of the workspace.
+    func signInToNotion(_ output: Output, open: @escaping @Sendable (URL) -> Void) async throws -> String? {
+        // One registration serves every Notion output of this install.
+        let client = Keychain.get("notion.client")
+        let grant = try await OAuth().signIn(to: NotionMCP.server, name: "Quorum", clientID: client.isEmpty ? nil : client, open: open)
+        try Keychain.set(grant.clientID, for: "notion.client")
+        try Keychain.set(String(decoding: JSONEncoder().encode(grant), as: UTF8.self), for: output.account("oauth"))
+        return grant.workspace
+    }
+
     private func putInNotion(_ handover: Handover, _ output: Output, previous: Meeting.Sent?, sent: inout Meeting.Sent) async throws {
         let meeting = handover.meeting
         func markdown(_ transcript: Transcript?) -> String { Markdown.document(meeting, minutes: handover.minutes, transcript: transcript, flavor: .notion) }
         if output.config["auth"] == "oauth" {
-            guard let place = output.config["place"], !place.isEmpty else { throw ServiceError(tr("Choose a Notion page or database in Settings → Share.")) }
+            #if os(macOS)
+                let missing = tr("Choose a Notion page or database in Settings → Share.")
+            #else
+                let missing = tr("Choose a Notion page or database for this output.")
+            #endif
+            guard let place = output.config["place"], !place.isEmpty else { throw ServiceError(missing) }
             let transcript = handover.transcript.map { Markdown.notionTranscript(meeting, $0) }
             let page = try await notion(output, meeting: meeting.id).publish(
                 title: meeting.title, full: markdown(handover.transcript), short: markdown(nil), transcript: transcript,
@@ -142,7 +205,12 @@ extension AppModel {
             (sent.externalID, sent.link, sent.items) = (page.id, page.link, page.transcriptPage.map { [$0] })
         } else {
             let token = Keychain.get(output.account("token"))
-            guard !token.isEmpty else { throw ServiceError(tr("Sign in with Notion, or paste a token, in Settings → Share.")) }
+            #if os(macOS)
+                let missing = tr("Sign in with Notion, or paste a token, in Settings → Share.")
+            #else
+                let missing = tr("Sign in with Notion, or paste a token, for this output.")
+            #endif
+            guard !token.isEmpty else { throw ServiceError(missing) }
             let client = NotionClient(http: HTTP(meeting: meeting.id)), (parent, _) = try await client.resolve(output.config["parent"] ?? "", token: token)
             let page = try await client.publish(title: meeting.title, markdown: markdown(handover.transcript), in: parent, updating: previous?.externalID, token: token,
                                                 content: handover.content)
@@ -162,6 +230,27 @@ extension AppModel {
         return Dictionary(names.map { ($0, Keychain.get(output.account($0))) }) { a, _ in a }
     }
 
+    /// Sends the made-up meeting through a custom request, as it would go at `step`.
+    func test(_ output: Output, as step: Output.Event) async throws -> HTTPDelivery.Result {
+        let secrets = try secrets(output)
+        return await HTTPDelivery().send(try output.samples(secrets: secrets, at: step), id: UUID().uuidString.lowercased(),
+                                         signing: output.request?.sign == true ? secrets["signing"] ?? "" : nil, secrets: Array(secrets.values), content: .lookup)
+    }
+
+    /// Takes the output away, with what was kept for it.
+    func remove(_ output: Output) {
+        for name in (output.request?.secretNames ?? []) + (output.kind == "notion" ? ["token"] : []) { try? Keychain.set("", for: output.account(name)) }
+        // Takes the access back at Notion too, and forgets it either way.
+        if output.kind == "notion" {
+            let session = notionSession(output)
+            Task {
+                do { try await session.disconnect() } catch { alert = error.localizedDescription }
+            }
+        }
+        record { $0.queue.removeAll { $0.output == output.id } }
+        settings.outputs.removeAll { $0.id == output.id }
+    }
+
     /// Renders and sends; a request that did not get through is kept to be tried again.
     private func deliver(_ handover: Handover, meeting: String, to output: Output, step: Output.Event?, byItself: Bool) async throws -> String? {
         guard let request = output.request else { throw ServiceError(tr("This output needs a newer version of Quorum.")) }
@@ -170,7 +259,7 @@ extension AppModel {
         let withAudio = handover.event == .recorded && request.attachesAudio
         if withAudio, !requests.isEmpty {
             let library = library
-            requests[0].file = try await offMain { .init(name: "\(meeting).m4a", type: "audio/mp4", data: try Mixdown.m4a(["mic", "system"].map { library.audio(meeting, $0) })) }
+            requests[0].file = try await offMain { .init(name: "\(meeting).m4a", type: "audio/mp4", data: try Mixdown.m4a(["mic", "system"].compactMap { library.sound(meeting, $0) })) }
         }
         // What did not arrive last time goes on from there, under the same ID.
         var pending = deliveries.pending(output.id, meeting, step: step)
@@ -207,3 +296,14 @@ extension AppModel {
         scheduleRetries()
     }
 }
+
+#if os(iOS)
+    /// Into a folder of another app or of a cloud drive, which is told so that it neither reads half a file nor misses the new one.
+    private func writeForOthers(_ data: Data, to file: URL) throws {
+        var refused: NSError?, failed: Error?
+        NSFileCoordinator().coordinate(writingItemAt: file, options: .forReplacing, error: &refused) { url in
+            do { try data.write(to: url, options: .atomic) } catch { failed = error }
+        }
+        if let error = refused ?? failed { throw error }
+    }
+#endif

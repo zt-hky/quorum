@@ -8,6 +8,7 @@ struct ShareSettings: View {
     var body: some View {
         Form {
             OutputList(model: model)
+            SyncSection(model: model)
             MCPSettings()
             PrivacySection(model: model)
         }.formStyle(.grouped)
@@ -54,7 +55,8 @@ struct PrivacySection: View {
             Way(to: o.name, what: o.events.contains(.recorded) && o.request?.attachesAudio == true ? tr("The recording, then what you chose") : tr("The minutes and what you chose with them"),
                 isAuto: o.isAuto)
         }
-        return speech + writers + outputs
+        let folder = model.sync.place.map { [Way(to: $0, what: tr("Meetings with their sound, to your other devices"), isAuto: true)] } ?? []
+        return speech + writers + outputs + folder
     }
 }
 

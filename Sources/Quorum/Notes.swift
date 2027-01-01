@@ -11,13 +11,21 @@ extension Notification.Name {
 /// lines that arrive from elsewhere (a note typed into the recording card) are kept.
 @MainActor @Observable
 final class NotesDraft {
-    var text = "" { didSet { if text != saved { schedule() } } }
+    var text = "" {
+        didSet {
+            guard text != saved else { return }
+            schedule()
+            typed()
+        }
+    }
     /// Counted up to ask the editor to put the cursor at the end.
     private(set) var jumps = 0
     @ObservationIgnored private var saved = ""
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var quit: NSObjectProtocol?
     @ObservationIgnored var save: (String) -> Void = { _ in }
+    /// Told at every change that is not saved yet.
+    @ObservationIgnored var typed: () -> Void = {}
 
     init() {
         // Delivered at once, in the thread that posts.
@@ -29,9 +37,10 @@ final class NotesDraft {
     /// What the meeting file holds now.
     func take(_ stored: String) {
         guard stored != saved else { return }
-        if text == saved { text = stored } else if stored.hasPrefix(saved) { text += stored.dropFirst(saved.count) } else { text = stored }
+        let old = saved
         saved = stored
-        if text != saved { schedule() }
+        // What is typed and not saved stays, also when what came changed more than its end.
+        if text == old { text = stored } else if stored.hasPrefix(old) { text += stored.dropFirst(old.count) } else { text = Meeting.merged(notes: text, stored, base: old) }
     }
 
     func flush() {

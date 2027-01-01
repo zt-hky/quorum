@@ -616,35 +616,6 @@ final class VoiceprintModel {
     }
 }
 
-enum Mixdown {
-    /// Both sides of a meeting in one small file: an hour is 14 MB, below what services for speech accept. Read a little at a time,
-    /// because three hours of samples would not fit in memory beside the next call.
-    static func m4a(_ tracks: [URL]) throws -> Data {
-        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).m4a")
-        defer { try? FileManager.default.removeItem(at: url) }
-        do {
-            let inputs = try tracks.map { try AVAudioFile(forReading: $0, commonFormat: .pcmFormatFloat32, interleaved: false) }
-            let output = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: sampleRate,
-                                                                     AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000])
-            let step: AVAudioFrameCount = 65_536, length = inputs.map(\.length).max() ?? 0
-            let mix = AVAudioPCMBuffer(pcmFormat: output.processingFormat, frameCapacity: step)!
-            let part = AVAudioPCMBuffer(pcmFormat: output.processingFormat, frameCapacity: step)!
-            for from in stride(from: 0, to: length, by: Int(step)) {
-                let count = Int(min(AVAudioFramePosition(step), length - from)), sum = mix.floatChannelData![0]
-                mix.frameLength = AVAudioFrameCount(count)
-                sum.update(repeating: 0, count: count)
-                for input in inputs where input.framePosition < input.length {
-                    try input.read(into: part, frameCount: AVAudioFrameCount(count))
-                    let samples = part.floatChannelData![0]
-                    for i in 0..<Int(part.frameLength) { sum[i] = max(-1, min(1, sum[i] + samples[i])) }
-                }
-                try output.write(from: mix)
-            }
-        }
-        return try Data(contentsOf: url)
-    }
-}
-
 enum Flac {
     /// 16 kHz mono FLAC, which every cloud engine accepts.
     static func encode(_ samples: ArraySlice<Int16>) throws -> Data {

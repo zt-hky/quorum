@@ -10,6 +10,10 @@ Settings → Share → "Nothing leaves this Mac" is one switch for all of it. Wh
 
 Downloading a speech model or an Ollama model still works: nothing of yours goes along. A server of your own on this Mac that passes text on is beyond what Quorum can see.
 
+## Sync
+
+With [sync](iphone.md#sync-with-the-mac) on, meetings and their sound lie in the folder you chose, for example in iCloud Drive. Quorum does not encrypt them there; who can open the folder can read them. API keys, voiceprints, saved voices and settings are never put in it. "Nothing leaves this Mac" stops it.
+
 ## The ledger
 
 Below the switch, "What left this Mac" (`ledger.json`) lists the last 500 times something left: when, what kind, how much, where to and from which meeting, never the content. What AI apps read over MCP is not in it.

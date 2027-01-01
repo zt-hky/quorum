@@ -160,7 +160,7 @@ struct MeetingView: View {
             .focusedSceneValue(\.page, PageActions(page: pageChoice, inspecting: inspectorShown, canFind: transcript != nil && !isRecording, isFinding: finding && !found.isEmpty,
                                                    find: openFind, step: step))
             // Again at every step of the work, so that the transcript is there to read while the minutes are written.
-            .task(id: [job?.stage ?? "", "\(job == nil)"]) { await load() }
+            .task(id: [job?.stage ?? "", "\(job == nil)", "\(model.synced)"]) { await load() }
             .task(id: [finding ? query : "", "\(docs.version)", transcript?.id ?? ""]) { await find() }
             .onChange(of: query) { place = 0 }
             .onChange(of: job?.stage, initial: true) { stepBegan = job == nil ? nil : .now }
@@ -173,6 +173,7 @@ struct MeetingView: View {
             .onAppear {
                 if meeting.minutesID == nil, meeting.transcriptID != nil { page = .transcript }
                 notes.save = { [model, id = meeting.id] text in model.update(id) { $0.notes = text } }
+                notes.typed = { [model, id = meeting.id] in model.typed(id) }
                 notes.take(meeting.notes)
                 if let page = preview.page { (self.page, pagePicked) = (page, true) }
                 comparing = preview.comparing
@@ -249,7 +250,7 @@ struct MeetingView: View {
         if let transcript, let cast {
             // It scrolls by itself, the header along with it.
             TranscriptView(cast: cast, transcript: transcript, isSeen: page == .transcript, found: found, current: current, askWho: { inspectorShown.wrappedValue = true },
-                           save: { save($0) }) { header(.transcript) }
+                           save: { save(transcript, $0) }) { header(.transcript) }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if finding { FindBar(query: $query, count: found.count, current: place, step: step) { finding = false } }
                 }
@@ -392,18 +393,21 @@ struct MeetingView: View {
     // MARK: Saving
 
     private func save(_ minutes: Minutes, in run: MinutesRun) {
-        var run = run
-        run.minutes = minutes
-        docs.put(run)
-        do { try model.library.save(run, in: meeting.id) } catch {
+        var shown = run
+        shown.minutes = minutes
+        docs.put(shown)
+        model.typed(meeting.id)
+        do {
+            let saved = try model.library.edit(run, to: minutes, in: meeting.id)
+            docs.put(saved)
+        } catch {
             model.alert = tr("The minutes could not be saved: \(error.localizedDescription)")
             Task { await load() }
         }
     }
 
-    private func save(_ transcript: Transcript) {
-        docs.put(transcript)
-        do { try model.library.save(transcript, in: meeting.id) } catch {
+    private func save(_ shown: Transcript, _ change: (inout Transcript) throws -> Void) {
+        do { docs.put(try model.library.edit(shown, in: meeting.id, change)) } catch {
             model.alert = tr("The transcript could not be saved: \(error.localizedDescription)")
             Task { await load() }
         }

@@ -14,7 +14,7 @@ struct TranscriptContent {
     let inset, bottom: CGFloat
     let header: AnyView
     let lesson: (turn: Int, view: AnyView)?
-    let save: (Transcript) -> Void
+    let save: ((inout Transcript) throws -> Void) -> Void
     let edit: (Int, String) -> Void
     let split: (Int, String, Int) -> Void
 }
@@ -748,11 +748,12 @@ final class TranscriptPane: NSView {
         player?.play(from: turn.t0)
     }
 
-    private func change(_ work: (inout Transcript) -> Void) {
-        guard let content else { return }
-        var copy = content.transcript
-        work(&copy)
-        if copy != content.transcript { content.save(copy) }
+    /// `work` gets the transcript as it is on disk and the number this turn has in it.
+    private func change(_ turn: Turn, _ work: (inout Transcript, Int) -> Void) {
+        content?.save {
+            let i = try $0.place(of: turn)
+            work(&$0, $0.turns[i].id)
+        }
     }
 
     func menu(for i: Int) -> NSMenu? {
@@ -763,11 +764,11 @@ final class TranscriptPane: NSView {
         menu.addItem(.separator())
         let others = NSMenu()
         for speaker in content.transcript.speakers where speaker != turn.speaker {
-            others.addItem(ActionItem(meeting.name(of: speaker)) { [weak self] in self?.change { $0.assign(turn.id, to: speaker) } })
+            others.addItem(ActionItem(meeting.name(of: speaker)) { [weak self] in self?.change(turn) { $0.assign($1, to: speaker) } })
         }
         others.addItem(.separator())
         others.addItem(ActionItem(tr("A new speaker")) { [weak self] in
-            self?.change { $0.assign(turn.id, to: $0.newSpeaker(besides: meeting.speakerNames.keys)) }
+            self?.change(turn) { $0.assign($1, to: $0.newSpeaker(besides: meeting.speakerNames.keys)) }
         })
         let said = NSMenuItem(title: tr("Said by somebody else"), action: nil, keyEquivalent: "")
         said.submenu = others
@@ -776,7 +777,7 @@ final class TranscriptPane: NSView {
         menu.addItem(.separator())
         menu.addItem(ActionItem(tr("Edit"), "pencil") { [weak self] in self?.beginEditing(i) })
         menu.addItem(ActionItem(tr("Split in two…"), "scissors") { [weak self] in self?.beginEditing(i) })
-        let join = ActionItem(tr("Join with the turn above"), "arrow.up.to.line") { [weak self] in self?.change { $0.joinWithPrevious(turn.id) } }
+        let join = ActionItem(tr("Join with the turn above"), "arrow.up.to.line") { [weak self] in self?.change(turn) { $0.joinWithPrevious($1) } }
         join.isEnabled = turn.id != content.transcript.turns.first?.id
         menu.addItem(join)
         menu.addItem(.separator())

@@ -13,7 +13,8 @@ struct TranscriptView<Header: View>: View {
     var current: Found?
     /// Opens the place where voices are named.
     var askWho: () -> Void = {}
-    let save: (Transcript) -> Void
+    /// A change to the transcript on screen, made to the one on disk.
+    let save: ((inout Transcript) throws -> Void) -> Void
     /// What the last correction taught, offered below the line it was made in.
     @State var lesson: (turn: Int, words: [Keyword])?
     /// What stands above the first line and scrolls away with it.
@@ -55,7 +56,8 @@ struct TranscriptView<Header: View>: View {
                     Text(tr("Always write “\(word.text)” for “\(word.heard[0])”?")).lineLimit(2)
                     Button(tr("Always")) {
                         model.settings.keywords.remember(word)
-                        save(transcript.applying(KeywordFixer(model.settings.keywords)))
+                        let fixer = KeywordFixer(model.settings.keywords)
+                        save { $0 = $0.applying(fixer) }
                         lesson = nil
                     }
                     Button(tr("No")) {
@@ -70,11 +72,10 @@ struct TranscriptView<Header: View>: View {
     }
 
     private func edit(_ id: Int, _ text: String) {
-        var copy = transcript
-        guard let i = copy.turns.firstIndex(where: { $0.id == id }), copy.turns[i].text != text else { return }
+        guard let turn = transcript.turns.first(where: { $0.id == id }), turn.text != text else { return }
         let known = KeywordFixer(model.settings.keywords)
         // Nothing to offer when the keyword would have put it right already.
-        let learned = KeywordFixer.learn(from: copy.turns[i].text, to: text).filter { word in
+        let learned = KeywordFixer.learn(from: turn.text, to: text).filter { word in
             known.fix(Turns.words(of: word.heard[0], t0: 0, t1: 1)).map(\.text).joined(separator: " ") != word.text
         }
         // Putting back what a keyword was written over teaches only that it was wrong there.
@@ -82,23 +83,34 @@ struct TranscriptView<Header: View>: View {
         lesson = offered.isEmpty ? nil : (id, offered)
         // For later, when this offer is passed over.
         model.notice { $0.correct(learned, in: cast.meeting.id, languages: model.settings.languages) }
-        copy.turns[i].setText(text)
-        copy.edited = true
-        save(copy)
+        save {
+            let i = try $0.place(of: turn)
+            $0.turns[i].setText(text)
+            $0.edited = true
+        }
     }
 
     /// Cuts where the cursor stood in the text as it was being edited.
     private func split(_ id: Int, _ text: String, _ offset: Int) {
-        var copy = transcript
-        guard let i = copy.turns.firstIndex(where: { $0.id == id }) else { return }
-        if copy.turns[i].text != text { copy.turns[i].setText(text) }
-        copy.split(id, before: copy.turns[i].word(atCharacter: offset))
-        if copy != transcript { save(copy) }
+        guard let turn = transcript.turns.first(where: { $0.id == id }) else { return }
+        var cut = turn
+        if cut.text != text { cut.setText(text) }
+        let word = cut.word(atCharacter: offset)
+        // A cursor at either end cuts nothing and changes nothing.
+        guard word > 0, word < cut.words.count || cut.text != turn.text else { return }
+        save {
+            let i = try $0.place(of: turn), id = $0.turns[i].id
+            if $0.turns[i].text != text {
+                $0.turns[i].setText(text)
+                $0.edited = true
+            }
+            $0.split(id, before: word)
+        }
     }
 }
 
 extension TranscriptView where Header == EmptyView {
-    init(cast: Cast, transcript: Transcript, save: @escaping (Transcript) -> Void, lesson: (turn: Int, words: [Keyword])? = nil) {
+    init(cast: Cast, transcript: Transcript, save: @escaping ((inout Transcript) throws -> Void) -> Void, lesson: (turn: Int, words: [Keyword])? = nil) {
         self.init(cast: cast, transcript: transcript, save: save, lesson: lesson) { EmptyView() }
     }
 }

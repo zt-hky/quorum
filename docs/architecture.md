@@ -49,6 +49,10 @@ flowchart LR
 
 Every result is a file in the meeting's folder ([layout](privacy.md#where-your-data-is)). Requests to other machines are made in one place (`Sources/QuorumCore/Clients.swift`), so "Nothing leaves this Mac" and the ledger hold there.
 
+## Sync
+
+`Sources/QuorumCore/Sync.swift` compares each meeting's files in the library, in the shared folder and as both sides last agreed (`sync.json`). What changed on one side goes to the other; what changed on both is merged field by field, and a losing edit of a transcript or of minutes stays as a version. A deletion is a file of its own that lists what the deleting device knew: a missing file never deletes anything. Every write compares and writes in one step, so an edit made meanwhile is kept for the next run.
+
 ## Tests
 
 - `scripts/test.sh` runs the tests of `QuorumCore` on a Mac; `scripts/test.sh --filter <Suite>` runs one suite.

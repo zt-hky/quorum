@@ -38,6 +38,11 @@ final class AppModel {
     let library: Library
     let models: ModelStore
     let live = LiveLevels()
+    let sync: SyncModel
+    /// Counted up when a sync changed what is on disk, for the pages that read it.
+    private(set) var synced = 0
+    /// When notes were last typed, by meeting: a sync leaves such a meeting alone for a moment.
+    @ObservationIgnored private var typedAt: [String: Date] = [:]
     let liveTranscript = LiveTranscript()
     let panel = PanelModel()
     let player = Player()
@@ -91,6 +96,7 @@ final class AppModel {
                 Gate.shared.nothingLeaves = settings.nothingLeaves
                 // The program that answers AI apps reads it from disk.
                 late.flush("settings")
+                sync.soon()
             }
             if settings.autoProcess != oldValue.autoProcess { processWaiting() }
             if settings.addsWords, !oldValue.addsWords { addWordsIfAsked() }
@@ -137,6 +143,7 @@ final class AppModel {
         self.library = library
         models = ModelStore(folder: library.models)
         meet = MeetLink(library: library.root)
+        sync = SyncModel(library: library)
         uploads = Uploads(library: library)
         let saved = UserDefaults.quorum.data(forKey: "settings")
         var (settings, isWhole) = AppSettings.read(saved)
@@ -172,6 +179,16 @@ final class AppModel {
         showsSetup = !settings.welcomed
         OllamaEngine.folder = library.root.appending(path: "ollama")
         setup.model = self
+        sync.busy = { [weak self] id in
+            guard let self else { return true }
+            return isBusy(id) || typedAt[id].map { $0.timeIntervalSinceNow > -10 } == true
+        }
+        sync.flush = { [weak self] in
+            NotificationCenter.default.post(name: .quorumSaves, object: nil)
+            self?.late.flush()
+        }
+        sync.reload = { [weak self] in self?.reload($0) }
+        sync.apply = { [weak self] in self?.apply($0) }
     }
 
     /// From now on what leaves is written down here.
@@ -210,6 +227,7 @@ final class AppModel {
     }
 
     func startWatching() {
+        sync.watch()
         if settings.meetNames { installExtension() }
         detector = CallDetector(
             meet: meet,
@@ -249,12 +267,13 @@ final class AppModel {
         meetings[i] = m
         // Notes change with every keystroke.
         late.later(id) { [weak self] in self?.save(id) }
-        if typed != m { late.flush(id) }
+        if typed != m { late.flush(id) } else { typedAt[id] = .now }
     }
 
     private func save(_ id: String) {
         guard let m = meeting(id) else { return }
         do { try library.save(m) } catch { alert = tr("The meeting could not be saved: \(error.localizedDescription)") }
+        sync.soon()
     }
 
     /// Makes a recording usable that a crash cut off, while the rest of the library is there already.
@@ -279,6 +298,7 @@ final class AppModel {
     /// A meeting that did not come from the recorder, in its place by date.
     func add(_ meeting: Meeting) {
         meetings.insert(meeting, at: meetings.firstIndex { $0.startedAt < meeting.startedAt } ?? meetings.count)
+        sync.soon()
     }
 
     /// What is marked in the list. The meeting on the right stays while it is among them.
@@ -302,6 +322,7 @@ final class AppModel {
             await job?.value
             do {
                 try library.delete(id)
+                sync.deleted(id)
                 record { $0.forget(id) }
             } catch {
                 add(meeting)
@@ -811,6 +832,8 @@ final class AppModel {
         for meeting in meetings { if let before = meeting.continues, gone.contains(before) { update(meeting.id) { $0.continues = kept } } }
         waiting.subtract(gone.union([kept]))
         for id in gone.union([kept]) { peakCache[id] = nil }
+        // The parts are part of the joined meeting now, here and on the other devices.
+        for part in gone { sync.deleted(part, joinedInto: kept) }
         record {
             $0.queue.removeAll { gone.contains($0.meeting) }
             for id in gone { $0.forget(id) }
@@ -952,6 +975,7 @@ final class AppModel {
         tasks[id] = nil
         working.remove(id)
         automatic.remove(id)
+        sync.soon()
     }
 
     func cancelProcessing(_ id: String) {
@@ -972,6 +996,61 @@ final class AppModel {
     func report(_ id: String, _ stage: String, _ fraction: Double? = nil, isThinking: Bool = false) {
         if jobs[id] != nil, !(tasks[id]?.isCancelled ?? false) { jobs[id] = Job(stage: stage, fraction: fraction, isThinking: isThinking) }
     }
+
+    // MARK: Sync
+
+    /// A sync wrote into this meeting, or removed it.
+    private func reload(_ id: String) {
+        let before = meeting(id)
+        guard let meeting = library.meeting(id) else {
+            guard let i = meetings.firstIndex(where: { $0.id == id }) else { return }
+            if player.meetingID == id { player.close() }
+            late.drop(id)
+            meetings.remove(at: i)
+            alsoPicked.remove(id)
+            waiting.remove(id)
+            peakCache[id] = nil
+            record {
+                $0.queue.removeAll { $0.meeting == id }
+                $0.forget(id)
+            }
+            notice { $0.forget(id) }
+            if selection == id { selection = meetings.isEmpty ? nil : meetings[min(i, meetings.count - 1)].id }
+            return
+        }
+        guard meeting != before else { return }
+        if let i = meetings.firstIndex(where: { $0.id == id }) { meetings[i] = meeting } else { add(meeting) }
+        arrived(synced: meeting, before: before)
+    }
+
+    /// The sound of a meeting was replaced, or some page shows what is no longer on disk.
+    private func apply(_ report: Syncer.Report) {
+        for id in report.resounded {
+            peakCache[id] = nil
+            if let meeting = meeting(id), !player.isPlaying { player.reload(meeting, library: library) }
+        }
+        synced += 1
+    }
+
+    /// What follows for a meeting that came, or changed, from another device. Apple Notes is fed from here, since an iPhone lets no app
+    /// write into it, and only with minutes that just appeared; the other outputs are that device's business. What it transcribed is not
+    /// worked on again by itself.
+    private func arrived(synced meeting: Meeting, before: Meeting?) {
+        let id = meeting.id
+        if meeting.transcriptID != nil, before?.transcriptID == nil {
+            waiting.remove(id)
+            if meeting.state == .recorded { update(id) { $0.stopped = true } }
+        } else if before == nil, meeting.state == .recorded {
+            processByItself(id)
+        }
+        guard meeting.minutesID != nil, before?.minutesID == nil else { return }
+        for output in settings.outputs where output.kind == "notes" && output.isDue(meeting, hasMinutes: true, askedForMinutes: false) {
+            Task { try? await send(id, to: output.id) }
+        }
+    }
+
+    /// The user types in this meeting: a sync leaves it alone for a moment.
+    func typed(_ id: String) { typedAt[id] = .now }
 
     // MARK: quorum:// links
 
@@ -1024,3 +1103,5 @@ final class AppModel {
         showsSetup = true
     }
 }
+
+extension AppModel: Sender {}

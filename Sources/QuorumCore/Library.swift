@@ -39,10 +39,14 @@ public struct Library: Sendable {
 
     static func write(_ value: some Encodable, _ url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(value).write(to: url, options: .atomic)
+        try encode(value).write(to: url, options: .atomic)
     }
 
-    static func read<T: Decodable>(_ type: T.Type, _ url: URL) throws -> T { try decoder.decode(type, from: Data(contentsOf: url)) }
+    static func encode(_ value: some Encodable) throws -> Data { try encoder.encode(value) }
+
+    static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T { try decoder.decode(type, from: data) }
+
+    static func read<T: Decodable>(_ type: T.Type, _ url: URL) throws -> T { try decode(type, Data(contentsOf: url)) }
 
     public func create(title: String, app: String?, at date: Date = .now) throws -> Meeting {
         let stamp = date.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
@@ -116,8 +120,8 @@ public struct Library: Sendable {
     /// Where the attachment of an email of this meeting is made.
     public static func mailFolder(_ id: String) -> URL { FileManager.default.temporaryDirectory.appending(path: "quorum-mail-\(id)") }
 
-    public func delete(_ id: String) throws {
-        try Self.discard(folder(id))
+    public func delete(_ id: String, trash: (URL) throws -> Void = Library.discard) throws {
+        try trash(folder(id))
         // Copies with the text of the meeting, made to be handed over.
         for copy in [outboxFile(id), Self.mailFolder(id)] { try? FileManager.default.removeItem(at: copy) }
     }
@@ -150,12 +154,62 @@ public struct Library: Sendable {
         try write(m, url, in: id)
     }
 
+    /// A change by hand to a transcript, made to the file as it is on disk: what the screen showed may be older, as after a sync.
+    @discardableResult
+    public func edit(_ shown: Transcript, in id: String, _ change: (inout Transcript) throws -> Void) throws -> Transcript {
+        let url = file(id, "transcripts", shown.id)
+        try refuseOutdated(shown.createdAt, url)
+        var now = try Self.read(Transcript.self, url)
+        try change(&now)
+        try write(now, url, in: id)
+        return now
+    }
+
+    /// One turn corrected by hand.
+    @discardableResult
+    public func correct(_ turn: Turn, of shown: Transcript, to text: String, in id: String) throws -> Transcript {
+        try edit(shown, in: id) {
+            let i = try $0.place(of: turn)
+            $0.turns[i].setText(text)
+            $0.edited = true
+        }
+    }
+
+    /// The minutes the screen showed, changed to `new`. Ticks go onto what is on disk now. Where something else was changed and the
+    /// file changed too meanwhile, what is on disk stays beside as a version of its own.
+    @discardableResult
+    public func edit(_ shown: MinutesRun, to new: Minutes, in id: String) throws -> MinutesRun {
+        let url = file(id, "minutes", shown.id)
+        try refuseOutdated(shown.createdAt, url)
+        var now = try Self.read(MinutesRun.self, url)
+        if now.minutes == shown.minutes {
+            now.minutes = new
+        } else if new.body.unticked == shown.minutes.body.unticked {
+            for (old, ticked) in zip(shown.minutes.body, new.body) where old.done != ticked.done {
+                guard let i = now.minutes.body.firstIndex(where: { $0.kind == old.kind && $0.text == old.text && $0.done == old.done }) else { throw Self.outdated() }
+                now.minutes.body[i].done = ticked.done
+            }
+        } else {
+            let others = minutes(id).filter { $0.providerID == now.providerID }
+            var kept = now
+            kept.version = (others.compactMap(\.version).max() ?? 0) + 1
+            try write(kept, file(id, "minutes", VersionID.make(kept.providerID, kept.version)), in: id)
+            now.minutes = new
+        }
+        try save(now, in: id)
+        return try Self.read(MinutesRun.self, url)
+    }
+
+    private static func outdated() -> ServiceError {
+        ServiceError(tr("A newer result arrived while you were editing. It is shown now; make your change again."))
+    }
+
     /// An edit of a result must not overwrite a newer result of the same AI, which arrived while the older one was on screen.
     private func refuseOutdated(_ createdAt: Date, _ url: URL) throws {
         struct Stamp: Decodable { var createdAt: Date }
         // Dates are kept in whole seconds.
         guard let onDisk = try? Self.read(Stamp.self, url), abs(onDisk.createdAt.timeIntervalSince(createdAt)) >= 1 else { return }
-        throw ServiceError(tr("A newer result arrived while you were editing. It is shown now; make your change again."))
+        throw Self.outdated()
     }
 
     /// A new result. When the user edited the one it replaces, that goes on as a version of its own, whose ID is returned.

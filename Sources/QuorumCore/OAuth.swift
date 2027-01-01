@@ -161,7 +161,13 @@ public struct OAuth: Sendable {
         let server = try await discover(resource)
         let state = Self.random(), verifier = Self.random()
         let (answers, answer) = AsyncStream.makeStream(of: [String: String].self)
-        let handler: @Sendable (LoopbackServer.Request) -> LoopbackServer.Response = { [done = tr("Signed in. You can close this tab and go back to Quorum.")] request in
+        // The iPhone app closes the page by itself.
+        #if os(macOS)
+            let done = tr("Signed in. You can close this tab and go back to Quorum.")
+        #else
+            let done = tr("Signed in. Going back to Quorum…")
+        #endif
+        let handler: @Sendable (LoopbackServer.Request) -> LoopbackServer.Response = { request in
             guard request.path == "/callback", request.query["state"] == state else { return .init(404) }
             answer.yield(request.query)
             return .init(headers: ["Content-Type": "text/html; charset=utf-8"],
@@ -234,7 +240,13 @@ public actor OAuthSession {
         self.save = save
     }
 
-    private var signInAgain: ServiceError { ServiceError(tr("The sign-in has ended. Sign in again in Settings → Share.")) }
+    private var signInAgain: ServiceError {
+        #if os(macOS)
+            ServiceError(tr("The sign-in has ended. Sign in again in Settings → Share."))
+        #else
+            ServiceError(tr("The sign-in has ended. Open the output and sign in again."))
+        #endif
+    }
 
     /// `rejected` is a token the service just refused.
     public func token(rejected: String? = nil) async throws -> String {

@@ -2,7 +2,29 @@ import Foundation
 
 // What the user changes by hand in a transcript and in the minutes.
 
+extension Meeting {
+    /// Notes changed on two sides since `base`: a side that did not touch them yields, and otherwise both are kept.
+    public static func merged(notes mine: String, _ theirs: String, base: String?) -> String {
+        if mine == base || mine.isEmpty || theirs.contains(mine) { return theirs }
+        if theirs == base || theirs.isEmpty || mine.contains(theirs) { return mine }
+        return "\(mine)\n\(theirs)"
+    }
+}
+
+extension [Minutes.Block] {
+    /// With no task ticked: two texts that differ only in ticks are equal like this.
+    public var unticked: [Minutes.Block] { map { var block = $0; block.done = false; return block } }
+}
+
 extension Transcript {
+    /// Where a turn the screen showed stands now. It may have moved; one that was changed meanwhile is not found.
+    public func place(of turn: Turn) throws -> Int {
+        guard let i = turns.firstIndex(where: { $0.t0 == turn.t0 && $0.speaker == turn.speaker && $0.text == turn.text }) else {
+            throw ServiceError(tr("A newer result arrived while you were editing. It is shown now; make your change again."))
+        }
+        return i
+    }
+
     /// Speakers in the order they first talk.
     public var speakers: [String] {
         var seen: Set<String> = []

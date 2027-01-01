@@ -317,14 +317,19 @@ final class DocumentController: NSObject {
             load(blocks)
             return
         }
-        self.save = save
-        guard blocks != incoming, blocks != saved else { return }
+        guard blocks != incoming, blocks != saved else {
+            self.save = save
+            return
+        }
         let old = incoming
         incoming = blocks
         if isDirty || view?.hasMarkedText() == true {
-            // What is being typed stays; ticks set elsewhere come along.
+            // What is being typed stays; ticks set elsewhere come along. Other words from elsewhere are not written over: the text is
+            // still saved against the one it started from, which keeps both.
+            if blocks.unticked == old.unticked { self.save = save }
             takeTicks(blocks, since: old)
         } else {
+            self.save = save
             saved = blocks
             load(blocks)
         }

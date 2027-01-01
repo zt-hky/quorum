@@ -37,11 +37,8 @@ extension Library {
             if reader.status == .failed { throw reader.error ?? NoSound() }
             writer.finish(frames: writer.frames)
             guard writer.frames > 0 else { throw NoSound() }
-            // Silence as long as the other track, like a recording without system audio; the file stays sparse on disk.
-            try Wav.header(frames: writer.frames).write(to: audio(meeting.id, "system"))
-            let silent = try FileHandle(forWritingTo: audio(meeting.id, "system"))
-            try silent.truncate(atOffset: UInt64(Wav.headerSize + writer.frames * 2))
-            try silent.close()
+            // Like a recording without system audio.
+            try Wav.writeSilence(frames: writer.frames, to: audio(meeting.id, "system"))
             try writer.peaks.write(to: peaks(meeting.id, "mic"))
             try Data(count: writer.peaks.count).write(to: peaks(meeting.id, "system"))
             // A title from a file is as good as typed: the minutes must not replace it.

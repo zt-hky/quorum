@@ -15,6 +15,10 @@ Settings → Share lists the places the minutes go. Each one is sent from the me
 
 For tasks in other apps (Jira, Todoist, Linear…), point a webhook at n8n, Zapier or your own script.
 
+## Your other devices
+
+Settings → Share → Sync keeps the meetings of the Mac and of the iPhone the same, through a folder in iCloud Drive: [how to set it up](iphone.md#sync-with-the-mac).
+
 ## Steps
 
 A request and a command can be called at three steps, each once for a meeting:
