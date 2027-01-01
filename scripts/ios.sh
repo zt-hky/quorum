@@ -30,13 +30,22 @@ print(best[-1]["udid"])')
     sleep 15
     for look in light dark; do
       xcrun simctl ui "$phone" appearance $look
-      for screen in home empty minutes transcript notes recording settings; do
+      for screen in home empty minutes transcript notes recording settings ai working problem; do
         SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=$screen xcrun simctl launch --terminate-running-process "$phone" vn.io.kyng.quorum.ios \
           -AppleLanguages "(vi)" -AppleLocale vi_VN >/dev/null
         sleep 4
         xcrun simctl io "$phone" screenshot "$out/$screen-$look.png" >/dev/null 2>&1
       done
     done
+    # The largest text anybody can choose.
+    xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
+    for screen in home minutes transcript recording settings ai working; do
+      SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=$screen xcrun simctl launch --terminate-running-process "$phone" vn.io.kyng.quorum.ios \
+        -AppleLanguages "(vi)" -AppleLocale vi_VN >/dev/null
+      sleep 4
+      xcrun simctl io "$phone" screenshot "$out/$screen-large.png" >/dev/null 2>&1
+    done
+    xcrun simctl ui "$phone" content_size large
     if [ -n "${QUORUM_TRY:-}" ]; then
       SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=try timeout 900 xcrun simctl launch --console-pty --terminate-running-process "$phone" vn.io.kyng.quorum.ios | tee "$out/try.txt" || true
     fi

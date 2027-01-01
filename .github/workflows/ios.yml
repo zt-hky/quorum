@@ -3,7 +3,7 @@ name: iPhone
 on:
   push:
     branches: [main]
-    paths: [ios/**, Sources/QuorumCore/**, Sources/Quorum/L*.swift, Sources/Quorum/Keychain.swift, Sources/Quorum/Downsampler.swift, Vendor/**, Package.swift, scripts/ios.sh, .github/workflows/ios.yml]
+    paths: [ios/**, Sources/QuorumCore/**, Sources/Quorum/L*.swift, Sources/Quorum/{Keychain,Downsampler,OpenTasks,SpokenWave,Thinking}.swift, Vendor/**, Package.swift, scripts/ios.sh, .github/workflows/ios.yml]
 
 permissions:
   contents: read

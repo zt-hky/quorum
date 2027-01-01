@@ -2,7 +2,7 @@
     import QuorumCore
     import SwiftUI
 
-    /// Debug builds only. `QUORUM_SCREEN=home|minutes|transcript|notes|recording|settings|empty` opens that page of a made-up library, and
+    /// Debug builds only. `QUORUM_SCREEN=home|minutes|transcript|notes|recording|settings|ai|working|problem|empty` opens that page of a made-up library, and
     /// `QUORUM_SCREEN=try` fetches the real models, writes down the bundled clip of two voices and prints what came of it.
     @MainActor
     enum Demo {
@@ -39,6 +39,7 @@
             model.settings.keywords = [Keyword("go-live"), Keyword("poly")]
             model.settings.liveTranscript = true
             if screen == "recording" { model.pretend("m3") }
+            if screen == "working" { model.pretend("m2", at: tr("\("Gemini") is writing the minutes"), 0.6) }
             if screen == "try" { attempt(model) }
             return model
         }
@@ -47,6 +48,9 @@
             switch screen {
             case "minutes", "transcript", "notes": meeting(MeetingView.Page(rawValue: screen!)!)
             case "settings": SettingsView()
+            case "ai": SettingsView(adding: .init(name: "Hermes", kind: .openAI, baseURL: "http://192.168.1.20:8000/v1", model: ""))
+            case "working": HomeView(open: "m2")
+            case "problem": HomeView(open: "m4")
             default: HomeView()
             }
         }
@@ -63,7 +67,7 @@
                 change(&m)
                 try library.save(m)
                 let peaks = (0..<400).map { i -> UInt8 in
-                    let fast = abs(sin((Double(i) + minutes) * 0.37)), slow = abs(sin(Double(i) * 0.05))
+                    let fast = abs(sin((Double(i) + minutes) * 0.37)), slow = abs(sin(Double(i) * (0.013 + minutes * 0.0011)))
                     return UInt8(90 + 80 * fast * slow)
                 }
                 try Data(peaks).write(to: library.peaks(id, "mic"))
@@ -73,8 +77,8 @@
                 m.notes = "[02:10] hỏi lại giá tấm poly\n[14:45] ★ chốt sân khấu"
             }
             try add("m2", "Go-live app đặt hàng", 27, 42) { $0.speakerNames = ["s1": "Lan"] }
-            try add("m3", "Họp", 0, 0) { $0.notes = "[12:20] ★ chốt dùng poly" }
-            try add("m4", "Phỏng vấn trưởng nhóm bán hàng", 52, 25) { $0.problems = ["-"] }
+            try add("m3", "Họp", 0, 3) { $0.notes = "[12:20] ★ chốt dùng poly" }
+            try add("m4", "Phỏng vấn trưởng nhóm bán hàng", 52, 25) { $0.problems = ["Gemini: HTTP 429"] }
 
             let said: [(String, Double, String)] = [
                 ("s1", 12 * 60 + 21, "Đây là mình dựng tấm ốp, một là mica, hai là poly, cho nó trong suốt hết luôn, từ bên ngoài nhìn vào được."),

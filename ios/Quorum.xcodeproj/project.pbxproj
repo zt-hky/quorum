@@ -11,6 +11,10 @@
 		1AA622647CA940B40CDCC77C /* LiveEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3692790CCA601EB55540A905 /* LiveEngine.swift */; };
 		9DAEC4217BF6F36727AB46A8 /* LiveTranscript.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E8FD543E46E71EB4D28F3C /* LiveTranscript.swift */; };
 		0C740976E80CB4D9885873CF /* LocalEngines.swift in Sources */ = {isa = PBXBuildFile; fileRef = B020A14AB416499F490B03DB /* LocalEngines.swift */; };
+		0BF0BA36BA4C99375FCB342C /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532DF12E0EAC7D3BF7AE4F1C /* Look.swift */; };
+		0EC77D49507890A203B9B4A1 /* OpenTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5EBC30C39AED3D6CC4A5A7 /* OpenTasks.swift */; };
+		6BAB9461CFF782B4F2AE8C79 /* SpokenWave.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F9EAA8E03DA2E285E46429 /* SpokenWave.swift */; };
+		36104C64611DA58F5B5EAA5B /* Thinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6D236020CEE79B3F9B9B63D /* Thinking.swift */; };
 		D4BDDCA4B661F446CDB77D88 /* silero-vad-v6.2-F32.gguf in Resources */ = {isa = PBXBuildFile; fileRef = 8ED31ABCCA156AEBB2FEC180 /* silero-vad-v6.2-F32.gguf */; };
 		4F1C9AD6A6C38FB538CD4421 /* SelfCheck in Resources */ = {isa = PBXBuildFile; fileRef = 913DCED4CA9B6C8DA061ED5F /* SelfCheck */; };
 		FE89728280710D1A6F357417 /* THIRD-PARTY-LICENSES.md in Resources */ = {isa = PBXBuildFile; fileRef = AF8735C94D3C39C1CF1E1091 /* THIRD-PARTY-LICENSES.md */; };
@@ -25,6 +29,10 @@
 		3692790CCA601EB55540A905 /* LiveEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveEngine.swift; path = ../Sources/Quorum/LiveEngine.swift; sourceTree = "<group>"; };
 		E3E8FD543E46E71EB4D28F3C /* LiveTranscript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveTranscript.swift; path = ../Sources/Quorum/LiveTranscript.swift; sourceTree = "<group>"; };
 		B020A14AB416499F490B03DB /* LocalEngines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalEngines.swift; path = ../Sources/Quorum/LocalEngines.swift; sourceTree = "<group>"; };
+		532DF12E0EAC7D3BF7AE4F1C /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Look.swift; path = ../Sources/Quorum/Look.swift; sourceTree = "<group>"; };
+		7D5EBC30C39AED3D6CC4A5A7 /* OpenTasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenTasks.swift; path = ../Sources/Quorum/OpenTasks.swift; sourceTree = "<group>"; };
+		02F9EAA8E03DA2E285E46429 /* SpokenWave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpokenWave.swift; path = ../Sources/Quorum/SpokenWave.swift; sourceTree = "<group>"; };
+		D6D236020CEE79B3F9B9B63D /* Thinking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Thinking.swift; path = ../Sources/Quorum/Thinking.swift; sourceTree = "<group>"; };
 		8ED31ABCCA156AEBB2FEC180 /* silero-vad-v6.2-F32.gguf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "silero-vad-v6.2-F32.gguf"; path = "../Resources/silero-vad-v6.2-F32.gguf"; sourceTree = "<group>"; };
 		913DCED4CA9B6C8DA061ED5F /* SelfCheck */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "SelfCheck"; path = "../Resources/SelfCheck"; sourceTree = "<group>"; };
 		AF8735C94D3C39C1CF1E1091 /* THIRD-PARTY-LICENSES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = "THIRD-PARTY-LICENSES.md"; path = "../Vendor/TranscribeCpp/THIRD-PARTY-LICENSES.md"; sourceTree = "<group>"; };
@@ -59,6 +67,10 @@
 				3692790CCA601EB55540A905,
 				E3E8FD543E46E71EB4D28F3C,
 				B020A14AB416499F490B03DB,
+				D6D236020CEE79B3F9B9B63D,
+				02F9EAA8E03DA2E285E46429,
+				7D5EBC30C39AED3D6CC4A5A7,
+				532DF12E0EAC7D3BF7AE4F1C,
 			);
 			name = "Shared with the Mac";
 			sourceTree = "<group>";
@@ -164,6 +176,10 @@
 				1AA622647CA940B40CDCC77C,
 				9DAEC4217BF6F36727AB46A8,
 				0C740976E80CB4D9885873CF,
+				36104C64611DA58F5B5EAA5B,
+				6BAB9461CFF782B4F2AE8C79,
+				0EC77D49507890A203B9B4A1,
+				0BF0BA36BA4C99375FCB342C,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

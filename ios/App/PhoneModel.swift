@@ -6,7 +6,11 @@ import SwiftUI
 @MainActor @Observable
 final class PhoneModel {
     /// What is being done with a meeting.
-    struct Job: Equatable { var stage: String, fraction: Double? }
+    struct Job: Equatable {
+        var stage: String, fraction: Double?
+        /// For a recording to end; nothing is at work.
+        var waits = false
+    }
 
     @MainActor struct Recording {
         var id: String, recorder: Recorder, meter = Meter()
@@ -226,6 +230,9 @@ final class PhoneModel {
     }
 
     #if DEBUG
+        /// Work on a meeting for the pictures.
+        func pretend(_ id: String, at stage: String, _ fraction: Double) { jobs[id] = Job(stage: stage, fraction: fraction) }
+
         /// The page of a recording for the pictures, without a microphone.
         func pretend(_ id: String) {
             guard let recorder = try? Recorder(pretending: library, id: id) else { return }
@@ -298,9 +305,9 @@ final class PhoneModel {
         background.end(id)
     }
 
-    private func report(_ id: String, _ stage: String, _ fraction: Double? = nil, all: Double) {
+    private func report(_ id: String, _ stage: String, _ fraction: Double? = nil, waits: Bool = false, all: Double) {
         guard tasks[id] != nil else { return }
-        jobs[id] = Job(stage: stage, fraction: fraction)
+        jobs[id] = Job(stage: stage, fraction: fraction, waits: waits)
         background.report(id, all)
     }
 
@@ -310,7 +317,7 @@ final class PhoneModel {
         return try await ModelQueue.shared.run(waiting: { held in
             Task { @MainActor in
                 let waits = held && self.recording != nil
-                self.report(id, waits ? tr("Paused until the recording ends") : stage, waits ? nil : fraction, all: all)
+                self.report(id, waits ? tr("Paused until the recording ends") : stage, waits ? nil : fraction, waits: waits, all: all)
             }
         }, work)
     }

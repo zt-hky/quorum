@@ -68,11 +68,11 @@ struct MeetingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 head(meeting)
-                if let job { Working(job: job) { model.cancel(id) } } else { Problems(meeting: meeting, again: retry) }
+                if let job { Working(job: job) { model.cancel(id) } } else { Problems(meeting: meeting, again: offers(meeting) ? nil : retry) }
                 switch shown(meeting) {
                 case .minutes: minutes(meeting, job)
                 case .transcript: words(meeting, job)
-                case .notes: NotesPage(meeting: meeting)
+                case .notes: NotesPage(meeting: meeting, play: play)
                 }
             }
             .padding(.horizontal, 20).padding(.bottom, 24)
@@ -90,7 +90,7 @@ struct MeetingView: View {
         }
         .safeAreaBar(edge: .bottom) {
             Group {
-                if model.recording == nil { PlayerBar(meeting: meeting) } else { Text(Self.busy).font(.footnote).foregroundStyle(Ink.quiet).frame(maxWidth: .infinity) }
+                if model.recording == nil { PlayerBar(meeting: meeting, transcript: transcript) } else { Text(Self.busy).font(.footnote).foregroundStyle(Ink.quiet).frame(maxWidth: .infinity) }
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
         }
@@ -121,6 +121,15 @@ struct MeetingView: View {
         return page ?? (!isWritten && (hasWords || model.writer == nil) ? .transcript : .minutes)
     }
 
+    /// The page below has the button that does it, so it is not said twice.
+    private func offers(_ meeting: Meeting) -> Bool {
+        switch shown(meeting) {
+        case .minutes: loaded && run == nil
+        case .transcript: loaded && transcript == nil
+        case .notes: false
+        }
+    }
+
     private func work(again: Bool = false, write: Bool) {
         asked = (again, write)
         model.process(id, again: again, write: write)
@@ -136,13 +145,18 @@ struct MeetingView: View {
     private func head(_ meeting: Meeting) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(meeting.title).font(.title.bold()).accessibilityAddTraits(.isHeader).onTapGesture { rename(meeting) }
-            Text([meeting.startedAt.long, length(meeting.duration)].joined(separator: " · ")).font(.subheadline).foregroundStyle(Ink.quiet)
+            let people = transcript.map { Set($0.turns.map(\.speaker)).count } ?? 0
+            Text([meeting.startedAt.long, length(meeting.duration), people > 1 ? tr("\(people) people") : nil].compactMap(\.self).joined(separator: " · ")).font(.subheadline).foregroundStyle(Ink.quiet)
             if shown(meeting) == .minutes, let run {
                 HStack(spacing: 6) {
+                    if let kind = run.minutes.kind {
+                        Image(systemName: kind.symbol).foregroundStyle(Ink.mine).accessibilityHidden(true)
+                        Text(kind.name).padding(.trailing, 6)
+                    }
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Ink.done).accessibilityHidden(true)
-                    Text(tr("Written by \(run.name)")).foregroundStyle(Ink.quiet)
+                    Text(tr("Written by \(run.name)"))
                 }
-                .font(.subheadline)
+                .font(.subheadline).foregroundStyle(Ink.quiet)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -286,18 +300,23 @@ private struct SharedFile: Transferable {
 }
 
 private struct Working: View {
+    @Environment(\.dynamicTypeSize) private var size
     let job: PhoneModel.Job
     let cancel: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        // Beside very large words the button would leave them no room.
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            ThinkingMark(size: 20, isOn: !job.waits)
             VStack(alignment: .leading, spacing: 8) {
-                Label(job.stage, systemImage: "sparkles").font(.subheadline.weight(.medium)).foregroundStyle(Ink.mine)
-                if let fraction = job.fraction { ProgressView(value: fraction) } else { ProgressView().progressViewStyle(.linear) }
+                Group { if job.waits { Text(job.stage) } else { ThinkingText(text: job.stage) } }.font(.subheadline.weight(.medium))
+                if !job.waits { ThinkingBar(fraction: job.fraction) }
             }
+            .accessibilityElement(children: .combine).accessibilityValue(job.fraction?.formatted(.percent.precision(.fractionLength(0))) ?? "")
             Button(tr("Stop"), action: cancel).buttonStyle(.bordered).controlSize(.small)
         }
-        .padding(14).background(Ink.mine.opacity(0.07), in: .rect(cornerRadius: 16))
+        .padding(14).background(Ink.hover, in: .rect(cornerRadius: 16))
     }
 }
 
@@ -332,7 +351,7 @@ private struct MinutesPage: View {
                 row(block, i, numbers[i]).padding(.leading, CGFloat(block.indent) * 18).padding(.top, block.kind.isHeading && i > 0 ? 14 : 0)
             }
         }
-        .textSelection(.enabled)
+        .lineSpacing(3).textSelection(.enabled)
     }
 
     @ViewBuilder private func row(_ block: Minutes.Block, _ i: Int, _ number: Int) -> some View {
@@ -342,6 +361,10 @@ private struct MinutesPage: View {
             HStack(spacing: 8) {
                 if let sign = Self.sign(block.part) { Image(systemName: sign.symbol).foregroundStyle(sign.color).accessibilityHidden(true) }
                 text(block)
+                if let count = tasks(under: i) {
+                    Spacer()
+                    Text(count).font(.subheadline).monospacedDigit().foregroundStyle(Ink.quiet)
+                }
             }
             .font(.title3.bold()).accessibilityAddTraits(.isHeader)
         case .subheading: text(block).font(.headline).accessibilityAddTraits(.isHeader)
@@ -355,6 +378,12 @@ private struct MinutesPage: View {
         }
     }
 
+    /// "1/3": how many of the tasks of this section are done.
+    private func tasks(under heading: Int) -> String? {
+        let tasks = minutes.body[(heading + 1)...].prefix { !$0.kind.isHeading || $0.kind == .subheading }.filter { $0.kind == .task }
+        return tasks.isEmpty ? nil : "\(tasks.count(where: \.done))/\(tasks.count)"
+    }
+
     private func line(_ block: Minutes.Block, @ViewBuilder _ content: () -> some View) -> some View {
         // Beside very large words the time would leave them no room.
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
@@ -366,7 +395,7 @@ private struct MinutesPage: View {
 
     private func marked(_ mark: String, _ block: Minutes.Block) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(mark).foregroundStyle(Ink.quiet)
+            Text(mark).fontWeight(.bold).foregroundStyle(Ink.quiet)
             text(block)
         }
     }
@@ -383,7 +412,7 @@ private struct MinutesPage: View {
                 let owner = block.owner ?? "", due = due(block)
                 if !owner.isEmpty || !due.isEmpty {
                     let tags = Group {
-                        if !owner.isEmpty { Tag(text: owner, symbol: "person.fill", color: color(of: owner)) }
+                        if !owner.isEmpty { Tag(text: owner, symbol: "person.fill", color: meeting.color(of: owner) ?? Ink.mine) }
                         if !due.isEmpty { Tag(text: due, symbol: "calendar", color: Ink.quiet) }
                     }
                     ViewThatFits(in: .horizontal) {
@@ -398,9 +427,6 @@ private struct MinutesPage: View {
     private func due(_ block: Minutes.Block) -> String {
         block.action.day?.formatted(Date.FormatStyle(locale: L10n.locale).weekday(.abbreviated).day().month(.abbreviated)) ?? block.due ?? ""
     }
-
-    /// An owner has the colour of their voice, or of the first when several voices have their name.
-    private func color(of owner: String) -> Color { meeting.speakerNames.filter { $0.value == owner }.keys.min().map(Ink.of) ?? Ink.mine }
 
     private func table(_ rows: [[RichText]]) -> some View {
         ScrollView(.horizontal) {
@@ -509,7 +535,7 @@ private struct TranscriptPage: View {
                     .buttonStyle(.plain).padding(.vertical, -10).padding(.trailing, -8)
                     Text(clock(turn.t0)).font(.caption).monospacedDigit().foregroundStyle(Ink.quiet)
                 }
-                Text(turn.text).frame(maxWidth: .infinity, alignment: .leading)
+                Text(turn.text).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.vertical, 6).background(now == turn.id ? color.opacity(0.1) : .clear, in: .rect(cornerRadius: 12).inset(by: -4))
@@ -585,13 +611,39 @@ private struct TurnEditor: View {
 
 // MARK: Notes
 
+/// The notes, read with their moments to tap. A tap on the words writes in them.
 private struct NotesPage: View {
     @Environment(PhoneModel.self) private var model
     let meeting: Meeting
+    let play: (Double) -> Void
+    @FocusState private var writes: Bool
 
     var body: some View {
-        TextField(tr("Write here. Your notes go into the minutes."), text: Binding(get: { meeting.notes }, set: { text in model.type(meeting.id) { $0.notes = text } }), axis: .vertical)
-            .lineLimit(8...)
+        let lines = meeting.notes.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        ZStack(alignment: .topLeading) {
+            TextField(tr("Write here. Your notes go into the minutes."), text: Binding(get: { meeting.notes }, set: { text in model.type(meeting.id) { $0.notes = text } }), axis: .vertical)
+                .lineLimit(8...).focused($writes).opacity(reads ? 0 : 1).accessibilityHidden(reads)
+            if reads {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in row(line) }
+                }
+                .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading).contentShape(.rect).onTapGesture { writes = true }
+                .accessibilityAction(named: tr("Edit")) { writes = true }
+            }
+        }
+        .lineSpacing(3)
+    }
+
+    private var reads: Bool { !writes && !meeting.notes.isEmpty }
+
+    @ViewBuilder private func row(_ line: String) -> some View {
+        if let stamp = Moments.stamp(of: line), let time = seconds(ofClock: stamp.clock) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                TimePill(time: time, play: play)
+                if stamp.isStarred { Image(systemName: "star.fill").font(.footnote).foregroundStyle(Ink.warning).accessibilityLabel(tr("Marked at \(stamp.clock)")) }
+                Text(stamp.words)
+            }
+        } else { Text(line) }
     }
 }
 
@@ -599,34 +651,105 @@ private struct NotesPage: View {
 
 private struct PlayerBar: View {
     @Environment(PhoneModel.self) private var model
-    let meeting: Meeting
+    let meeting: Meeting, transcript: Transcript?
+    @State private var peaks: [UInt8] = []
+    /// When each turn is said, to colour the sound.
+    @State private var times: SpokenTimes?
     @State private var dragged: Double?
 
     var body: some View {
-        let player = model.player, time = dragged ?? player.time
-        HStack(spacing: 12) {
-            Button(player.isPlaying ? tr("Pause") : tr("Play"), systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
-                .labelStyle(.iconOnly).font(.title3).foregroundStyle(.white).frame(width: 44, height: 44).background(Ink.fill, in: .circle)
-            Text(clock(time)).font(.footnote).monospacedDigit().lineLimit(1).fixedSize().accessibilityHidden(true)
-            Slider(value: Binding(get: { time }, set: { dragged = $0 }), in: 0...max(meeting.duration, 1)) { begins in
-                if !begins, let to = dragged {
-                    player.seek(to)
-                    dragged = nil
-                }
+        let player = model.player
+        VStack(spacing: 2) {
+            HStack(spacing: 10) {
+                Now(player: player, dragged: dragged)
+                Track(player: player, meeting: meeting, peaks: peaks, times: times, dragged: $dragged)
+                Text(clock(meeting.duration)).foregroundStyle(Ink.quiet).accessibilityHidden(true)
             }
-            .accessibilityLabel(tr("Position")).accessibilityValue(clock(time))
-            .accessibilityAdjustableAction { player.seek(player.time + ($0 == .increment ? 15 : -15)) }
-            Menu {
-                Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
-                    ForEach([0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.name($0)).tag($0) }
+            .font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1)
+            ZStack {
+                HStack(spacing: 20) {
+                    skip(-10, "gobackward.10", tr("Back 10 seconds"))
+                    Button(player.isPlaying ? tr("Pause") : tr("Play"), systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
+                        .labelStyle(.iconOnly).font(.title3).foregroundStyle(.white).frame(width: 44, height: 44).background(Ink.fill, in: .circle)
+                    skip(10, "goforward.10", tr("Forward 10 seconds"))
                 }
-            } label: { Text(Self.name(player.rate)).font(.footnote.weight(.semibold)).monospacedDigit().frame(minWidth: 36, minHeight: 44) }
-                .accessibilityLabel(tr("Speed")).accessibilityValue(Self.name(player.rate))
+                Menu {
+                    Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
+                        ForEach([0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.name($0)).tag($0) }
+                    }
+                } label: { Text(Self.name(player.rate)).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.primary).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                    .accessibilityLabel(tr("Speed")).accessibilityValue(Self.name(player.rate))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
-        .padding(.horizontal, 10).padding(.vertical, 6).glassEffect(.regular, in: .capsule)
-        // One row: larger digits would leave the slider no room.
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6).glassEffect(.regular, in: .rect(cornerRadius: 26))
+        // Larger digits would leave the sound no room.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .task(id: meeting.duration) { peaks = (try? Data(contentsOf: model.library.peaks(meeting.id, "mic"))).map(Array.init) ?? [] }
+        .task(id: transcript?.turns) {
+            guard let turns = transcript?.turns else { return times = nil }
+            times = await Task.detached { SpokenTimes(turns) }.value
+        }
+    }
+
+    private func skip(_ seconds: Double, _ symbol: String, _ title: String) -> some View {
+        Button(title, systemImage: symbol) { model.player.seek(model.player.time + seconds) }.labelStyle(.iconOnly).font(.title3).frame(width: 44, height: 44).contentShape(.rect)
+            .buttonStyle(.plain)
     }
 
     private static func name(_ rate: Float) -> String { "\(Double(rate).formatted(.number.locale(L10n.locale)))×" }
+}
+
+// What reads the time is a view of its own: it changes five times a second, and the drawing of the sound does not.
+
+private struct Now: View {
+    let player: Player, dragged: Double?
+
+    var body: some View { Text(clock(dragged ?? player.time)).accessibilityHidden(true) }
+}
+
+/// The whole recording from left to right, each stretch in the colour of who spoke. A finger on it chooses the moment.
+private struct Track: View {
+    let player: Player, meeting: Meeting, peaks: [UInt8], times: SpokenTimes?
+    @Binding var dragged: Double?
+
+    var body: some View {
+        GeometryReader { area in
+            let width = area.size.width, wave = SpokenWave(mic: peaks, system: [], isRoom: true, voices: times, duration: meeting.duration).equatable()
+            ZStack(alignment: .leading) {
+                wave.opacity(0.42)
+                wave.mask(alignment: .leading) { Played(share: share, width: width) }
+                ForEach(Array(Moments.marks(in: meeting.notes).enumerated()), id: \.offset) { _, mark in
+                    Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(Ink.theirs).offset(x: min(mark.t / max(meeting.duration, 1), 1) * width - 6, y: -17)
+                }
+                Needle(share: share, width: width)
+            }
+            .frame(height: 30).padding(.vertical, 7).contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { dragged = min(max($0.location.x / width, 0), 1) * meeting.duration }.onEnded { _ in
+                if let dragged { player.seek(dragged) }
+                dragged = nil
+            })
+        }
+        .frame(height: 44)
+        .accessibilityElement().accessibilityLabel(tr("Playback position")).modifier(Position(player: player))
+        .accessibilityAdjustableAction { player.seek(player.time + ($0 == .increment ? 15 : -15)) }
+    }
+
+    private func share() -> Double { meeting.duration > 0 ? min((dragged ?? player.time) / meeting.duration, 1) : 0 }
+
+    private struct Played: View {
+        let share: () -> Double, width: CGFloat
+        var body: some View { Rectangle().frame(width: share() * width) }
+    }
+
+    /// Where the sound is, as a red line, like the needle of a recorder.
+    private struct Needle: View {
+        let share: () -> Double, width: CGFloat
+        var body: some View { Capsule().fill(Ink.record).frame(width: 2, height: 28).offset(x: share() * width - 1) }
+    }
+
+    private struct Position: ViewModifier {
+        let player: Player
+        func body(content: Content) -> some View { content.accessibilityValue(clock(player.time)) }
+    }
 }

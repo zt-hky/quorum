@@ -20,7 +20,10 @@ struct HomeView: View {
         let days = days
         NavigationStack(path: $path) {
             List {
-                if search.isEmpty { SetupCards { showsSettings = true } }
+                if search.isEmpty {
+                    SetupCards { showsSettings = true }
+                    StillOpen { path.append($0) }
+                }
                 ForEach(days, id: \.date) { day in
                     Section(Self.name(day.date)) {
                         ForEach(day.meetings) { meeting in
@@ -50,6 +53,7 @@ struct HomeView: View {
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Settings"), systemImage: "gearshape") { showsSettings = true } } }
             // A bar, unlike an inset, fades the rows that pass under it.
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
             .safeAreaBar(edge: .bottom) { RecordButton().padding(.horizontal, 20).padding(.bottom, 8) }
         }
         .sheet(isPresented: $showsSettings) { SettingsView() }
@@ -74,6 +78,89 @@ struct HomeView: View {
         let text = day.formatted(Date.FormatStyle(locale: L10n.locale).weekday(.wide).day().month(.wide))
         return text.prefix(1).uppercased() + text.dropFirst()
     }
+}
+
+/// What is still to be done from the last meetings, as on the first page of the Mac app.
+private struct StillOpen: View {
+    @Environment(PhoneModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
+    let open: (String) -> Void
+    @State private var tasks = OpenTasks()
+    /// A task that was just ticked stays for a moment, so that one sees what happened.
+    @State private var ticked: Set<String> = []
+    @State private var showsAll = false
+
+    /// The meetings below stay in sight.
+    private static let few = 3
+
+    var body: some View {
+        Group {
+            if !tasks.items.isEmpty {
+                Section {
+                    ForEach(showsAll ? tasks.items[...] : tasks.items.prefix(Self.few)) { row($0) }
+                    if tasks.items.count > Self.few {
+                        Button(showsAll ? tr("Show fewer") : tr("Show all \(tasks.items.count)")) { withMotion { showsAll.toggle() } }
+                            .font(.subheadline.weight(.medium)).foregroundStyle(Ink.mine)
+                    }
+                } header: {
+                    HStack {
+                        Text(tr("Still open"))
+                        Spacer()
+                        Text("\(tasks.items.count)").monospacedDigit()
+                    }
+                }
+            } else {
+                // Something has to be there for the task below to run.
+                Color.clear.frame(height: 0).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).accessibilityHidden(true)
+            }
+        }
+        .environment(\.defaultMinListRowHeight, 0)
+        .task(id: [model.meetings.map { "\($0.id) \($0.minutesID ?? "") \($0.title)" }.joined(), "\(model.jobs.count)"]) { await tasks.load(model.meetings, from: model.library) }
+    }
+
+    private func row(_ item: OpenTasks.Item) -> some View {
+        let done = ticked.contains(item.id)
+        return HStack(alignment: .top, spacing: 12) {
+            Button { finish(item) } label: {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(done ? Ink.fill : Ink.mine.opacity(0.7)).frame(minWidth: 32)
+                    .padding(.vertical, 10).contentShape(.rect)
+            }
+            .buttonStyle(.plain).padding(.vertical, -10).accessibilityLabel(tr("Not done")).accessibilityHint(item.action.task).sensoryFeedback(.success, trigger: done)
+            Button { open(item.meeting) } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.action.task).strikethrough(done).foregroundStyle(done ? AnyShapeStyle(Ink.quiet) : AnyShapeStyle(.primary)).lineLimit(textSize.isAccessibilitySize ? nil : 3)
+                    facts(item).font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityHint(tr("Open the meeting"))
+        }
+        .padding(.vertical, 2).alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
+    }
+
+    /// Who, by when and from which meeting; the name in the colour they speak in there.
+    private func facts(_ item: OpenTasks.Item) -> Text {
+        let rest = [item.action.due, item.title].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+        guard let owner = item.action.owner, !owner.isEmpty else { return Text(rest) }
+        let color = model.meeting(item.meeting)?.color(of: owner) ?? Ink.quiet
+        return Text("\(Text(owner).foregroundStyle(color)) · \(rest)")
+    }
+
+    private func finish(_ item: OpenTasks.Item) {
+        guard ticked.insert(item.id).inserted else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            withMotion {
+                do { try tasks.finish(item, in: model.library) } catch { model.alert = tr("The minutes could not be saved: \(error.localizedDescription)") }
+                ticked.remove(item.id)
+            }
+        }
+    }
+}
+
+extension Meeting {
+    /// An owner has the colour of their voice, or of the first when several voices have their name.
+    func color(of owner: String) -> Color? { speakerNames.filter { $0.value == owner }.keys.min().map(Ink.of) }
 }
 
 /// Searches names, notes and transcripts away from the main thread. What was read of a meeting is kept until its files change.
@@ -116,17 +203,24 @@ private struct MeetingRow: View {
                 Text(meeting.title).font(.body.weight(.semibold)).lineLimit(isLarge ? nil : 2)
                 if let job {
                     HStack(spacing: 6) {
-                        ProgressView().controlSize(.mini)
-                        Text(job.stage).lineLimit(isLarge ? nil : 1)
+                        ThinkingMark(size: 12, isOn: !job.waits)
+                        if job.waits { Text(job.stage) } else { ThinkingText(text: job.stage) }
                     }
-                    .font(.subheadline).foregroundStyle(Ink.mine)
+                    .font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(isLarge ? nil : 1)
                 } else {
                     Text(details).font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(isLarge ? nil : 1)
-                    if !meeting.problems.isEmpty { Label(tr("Needs a look"), systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Ink.warning) }
+                    if !meeting.problems.isEmpty {
+                        // A label of a list would push its words as far in as those of the other rows.
+                        HStack(spacing: 4) {
+                            Image(systemName: "exclamationmark.triangle.fill").imageScale(.small).accessibilityHidden(true)
+                            Text(tr("Needs a look"))
+                        }
+                        .font(.subheadline).foregroundStyle(Ink.warning)
+                    }
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 4).alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
     }
 
     private var details: String {
@@ -155,7 +249,7 @@ private struct RecordButton: View {
             .buttonStyle(.glass)
         } else {
             Button(action: model.record) {
-                Label(tr("Record meeting"), systemImage: "record.circle").font(.headline).frame(maxWidth: .infinity, minHeight: 36)
+                Label(tr("Record meeting"), systemImage: "largecircle.fill.circle").font(.headline).frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.glassProminent).tint(Ink.recordFill)
         }
@@ -252,6 +346,6 @@ struct Card<Action: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16).background(Ink.mine.opacity(0.07), in: .rect(cornerRadius: 18))
+        .padding(16).background(Ink.hover, in: .rect(cornerRadius: 18))
     }
 }

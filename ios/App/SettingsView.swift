@@ -10,6 +10,10 @@ struct SettingsView: View {
     /// Used when the sheet closes: another language draws the whole app anew, which would close it at once.
     @State private var language: String?
 
+    #if DEBUG
+        init(adding: LLMProvider? = nil) { _added = State(initialValue: adding) }
+    #endif
+
     var body: some View {
         @Bindable var model = model
         NavigationStack {
@@ -17,7 +21,8 @@ struct SettingsView: View {
                 Section {
                     ForEach(model.settings.providers) { provider in
                         NavigationLink { AIEditor(provider: provider) } label: {
-                            HStack {
+                            HStack(spacing: 12) {
+                                AITile(id: provider.id)
                                 VStack(alignment: .leading, spacing: 2) {
                                     let missing = model.missing(provider)
                                     Text(provider.name.isEmpty ? provider.baseURL : provider.name)
@@ -63,7 +68,12 @@ struct SettingsView: View {
                 Section {
                     // All that take up room, also when another one is missing.
                     ForEach(LocalModel.all.filter { model.models.isReady($0.id) }) { one in
-                        LabeledContent(one.name) { Text(one.bytes.formatted(.byteCount(style: .file).locale(L10n.locale))) }
+                        LabeledContent { Text(one.bytes.formatted(.byteCount(style: .file).locale(L10n.locale))) } label: {
+                            HStack(spacing: 12) {
+                                AITile(id: one.id)
+                                Text(one.name)
+                            }
+                        }
                             .swipeActions(allowsFullSwipe: false) { Button(tr("Delete"), role: .destructive) { model.models.delete(one) } }
                     }
                     if !model.hasModels { ModelCard().listRowInsets(EdgeInsets()) }

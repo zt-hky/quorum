@@ -135,7 +135,13 @@ private struct LiveWords: View {
         let rows = rows
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                if rows.isEmpty { Text(hint).foregroundStyle(Ink.quiet).frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center).padding(.top, 60) }
+                if rows.isEmpty {
+                    VStack(spacing: 14) {
+                        if listens { ThinkingMark(size: 24) }
+                        Text(hint).foregroundStyle(Ink.quiet).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity).padding(.top, 60)
+                }
                 ForEach(rows) { row in
                     if let line = row.line {
                         VStack(alignment: .leading, spacing: 2) {
@@ -149,6 +155,7 @@ private struct LiveWords: View {
                             .background((note.isStarred ? Ink.warning : Ink.mine).opacity(0.1), in: .rect(cornerRadius: 12))
                     }
                 }
+                if !rows.isEmpty, listens { ThinkingMark(size: 13) }
                 if !rows.isEmpty, case .paused(let why) = model.live.state { Text(why).font(.footnote).foregroundStyle(Ink.quiet) }
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
@@ -159,9 +166,11 @@ private struct LiveWords: View {
             if follows, !isMoved { position.scrollTo(edge: .bottom) }
         }
         .onScrollPhaseChange { _, phase, context in
-            isMoved = phase != .idle
+            let wasMoved = isMoved
+            // The page also scrolls by itself, which is nobody's wish to stay there.
+            isMoved = phase != .idle && phase != .animating
             // Two lines may have come while the finger was down.
-            if phase == .idle { follows = context.geometry.visibleRect.maxY > context.geometry.contentSize.height - 80 }
+            if phase == .idle, wasMoved { follows = context.geometry.visibleRect.maxY > context.geometry.contentSize.height - 80 }
         }
         // Who writes a note or marks a moment wants to see it arrive.
         .onChange(of: rows.count { $0.note != nil }) { showLatest() }
@@ -176,6 +185,8 @@ private struct LiveWords: View {
         follows = true
         position.scrollTo(edge: .bottom)
     }
+
+    private var listens: Bool { model.live.state == .on || model.live.state == .loading }
 
     private var hint: String {
         switch model.live.state {

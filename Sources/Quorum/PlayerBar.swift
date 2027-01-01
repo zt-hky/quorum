@@ -8,7 +8,7 @@ struct PlayerBar: View {
     let meeting: Meeting
     let transcript: Transcript?
     /// When each turn is said, to colour the timeline and name who speaks now.
-    @State private var voices: Voices?
+    @State private var voices: SpokenTimes?
 
     var body: some View {
         let player = model.player, peaks = model.peaks(meeting.id)
@@ -38,7 +38,7 @@ struct PlayerBar: View {
         .frame(maxWidth: .infinity)
         .task(id: transcript?.turns) {
             guard let turns = transcript?.turns else { return voices = nil }
-            voices = await Task.detached { Voices(turns) }.value
+            voices = await Task.detached { SpokenTimes(turns) }.value
         }
     }
 
@@ -65,30 +65,12 @@ private struct PlayButton: View {
     }
 }
 
-/// Who spoke when.
-private struct Voices: Sendable, Equatable {
-    let turns: [Turn]
-    let lyrics: Lyrics
-
-    init(_ turns: [Turn]) {
-        self.turns = turns
-        lyrics = Lyrics(turns)
-    }
-
-    func speaker(at time: Double) -> String? {
-        guard let place = lyrics.place(at: time) else { return nil }
-        return turns[place.turn].speaker
-    }
-
-    static func == (a: Voices, b: Voices) -> Bool { a.turns == b.turns }
-}
-
 /// The whole recording from left to right. Drawn once; playing only moves the head and the edge of the strong part.
 private struct Timeline: View {
     let player: Player
     let meeting: Meeting
     let mic, system: [UInt8]
-    let voices: Voices?
+    let voices: SpokenTimes?
     @State private var pointer: CGFloat?
 
     var body: some View {
@@ -96,8 +78,8 @@ private struct Timeline: View {
             let width = area.size.width, duration = meeting.duration
             ZStack(alignment: .topLeading) {
                 Group {
-                    Pieces(mic: mic, system: system, voices: voices, duration: duration).equatable().opacity(0.42)
-                    Pieces(mic: mic, system: system, voices: voices, duration: duration).equatable()
+                    SpokenWave(mic: mic, system: system, voices: voices, duration: duration).equatable().opacity(0.42)
+                    SpokenWave(mic: mic, system: system, voices: voices, duration: duration).equatable()
                         .mask(alignment: .leading) { Played(player: player, duration: duration, width: width) }
                 }
                 .frame(height: 30).offset(y: 7)
@@ -145,51 +127,6 @@ private struct Timeline: View {
                 .accessibilityLabel(tr("Marked at \(clock(mark.t))"))
             }
         }
-    }
-}
-
-/// The two sides of the call from one middle line: the user above it, the others below, each in the colour of who spoke.
-private struct Pieces: View, Equatable {
-    let mic, system: [UInt8]
-    let voices: Voices?
-    let duration: Double
-
-    var body: some View {
-        Canvas { context, size in
-            // Nothing was measured to draw: a plain track.
-            if mic.isEmpty, system.isEmpty {
-                let track = CGRect(x: 0, y: (size.height - 3) / 2, width: size.width, height: 3)
-                return context.fill(Path(roundedRect: track, cornerRadius: 1.5), with: .color(.primary.opacity(0.3)))
-            }
-            let count = max(Int(size.width / 4), 1)
-            let above = Waveform.fit(mic, count), below = Waveform.fit(system, count), middle = size.height / 2
-            // Looked up once, not for each piece.
-            var colors: [String: GraphicsContext.Shading] = [:]
-            func color(of speaker: String) -> GraphicsContext.Shading {
-                if let known = colors[speaker] { return known }
-                let color = context.resolve(.color(Ink.bars(of: speaker)))
-                colors[speaker] = color
-                return color
-            }
-            let still = context.resolve(.color(.primary.opacity(0.22)))
-            for i in 0..<count {
-                let x = CGFloat(i) * 4, isMine = above[i] >= 0.03, isTheirs = below[i] >= 0.03
-                guard isMine || isTheirs else {
-                    context.fill(Path(ellipseIn: CGRect(x: x, y: middle - 1, width: 2, height: 2)), with: still)
-                    continue
-                }
-                func piece(_ level: CGFloat, up: Bool) -> Path {
-                    let height = max(level * (middle - 0.5), 2)
-                    return Path(roundedRect: CGRect(x: x, y: up ? middle - 0.5 - height : middle + 0.5, width: 2.5, height: height), cornerRadius: 1.25)
-                }
-                if isMine { context.fill(piece(above[i], up: true), with: color(of: Speaker.me)) }
-                if isTheirs {
-                    let speaker = voices?.speaker(at: duration * (Double(i) + 0.5) / Double(count))
-                    context.fill(piece(below[i], up: false), with: color(of: speaker.flatMap { $0 == Speaker.me ? nil : $0 } ?? Speaker.remote(1)))
-                }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 

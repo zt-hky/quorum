@@ -2,43 +2,6 @@ import AppKit
 import QuorumCore
 import SwiftUI
 
-/// Pages are white and words are black; colour says something. Violet is the user and what the user chooses, red is recording, amber warns, and a
-/// light of several colours is an AI at work. Speakers keep their colour everywhere. The numbers live in `Palette`, where a test holds them to 4.5:1 on the page.
-enum Ink {
-    static let mine = dynamic(Palette.mine)
-    /// The others as a drawing: bars and dots. Their names are written with `of(_:)`.
-    static let theirs = dynamic(Palette.theirBars)
-    /// Behind white symbols and text.
-    static let fill = dynamic(Palette.fill)
-    static let record = dynamic(Palette.record)
-    static let recordFill = dynamic(Palette.recordFill)
-    /// Behind what is chosen, and behind what the pointer is on.
-    static let chosen = mine.opacity(0.13), hover = Color.primary.opacity(0.045)
-    static let warning = dynamic(Palette.warning)
-    static let done = dynamic(Palette.done)
-    /// For the smaller words of a page. Rows of the list keep the system's grey, which follows the selection.
-    static let quiet = dynamic(Palette.quiet)
-    private static let voices = Palette.voices.map(dynamic)
-    /// The light of `ThinkingLight`.
-    static let thinking = Palette.thinking.map(dynamic)
-
-    /// The colour a speaker's name is written in.
-    static func of(_ speaker: String) -> Color {
-        guard speaker != Speaker.me else { return mine }
-        return voices[(max(Int(speaker.dropFirst()) ?? 1, 1) - 1) % voices.count]
-    }
-
-    /// The bars of a speaker's sound, which may be brighter than the name.
-    static func bars(of speaker: String) -> Color { speaker == Speaker.remote(1) ? theirs : of(speaker) }
-
-    private static func dynamic(_ tone: Palette.Tone) -> Color {
-        func color(_ hex: Int) -> NSColor {
-            NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-        }
-        return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(tone.dark) : color(tone.light) })
-    }
-}
-
 /// The type scale, that of a Mac app: 13 points to read. Every role is a text style, so the app follows the text size set in macOS.
 extension Font {
     /// The name of a meeting.
@@ -67,20 +30,6 @@ enum Space {
 enum Radius {
     static let chip: CGFloat = 10, card: CGFloat = 14, bar: CGFloat = 18, floating: CGFloat = 26
 }
-
-enum Motion {
-    #if DEBUG
-        /// A window nobody sees gets no frames, and what moves there would never arrive.
-        static var isStill = false
-        static var isReduced: Bool { isStill || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    #else
-        static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    #endif
-    /// The one spring of the app. With "Reduce motion" things change in place.
-    static var spring: Animation? { isReduced ? nil : .snappy(duration: 0.25) }
-}
-
-func withMotion(_ change: () -> Void) { withAnimation(Motion.spring, change) }
 
 /// The buttons on glass. System glass buttons would put glass on glass.
 struct PillButton: ButtonStyle {

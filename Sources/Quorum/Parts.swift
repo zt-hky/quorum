@@ -20,31 +20,6 @@ struct Avatar: View {
     private var initials: String { String(name.split(separator: " ").last?.first ?? "?").uppercased() }
 }
 
-/// An AI, always with the same symbol.
-struct AITile: View {
-    let id: String
-    var size: CGFloat = 32
-
-    var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(Ink.mine)
-            .frame(width: size, height: size)
-            .background(Ink.mine.opacity(0.1), in: .rect(cornerRadius: size * 0.28))
-            .accessibilityHidden(true)
-    }
-
-    private var symbol: String {
-        switch id {
-        case _ where id.hasPrefix("cohere"): "waveform"
-        case _ where id.hasPrefix("whisper"): "ear"
-        case _ where id.hasPrefix("tiny"): "paperplane.fill"
-        case "nemotron-3", "nemotron-3-ane", "sortformer": "person.2.fill"
-        case "ollama": "laptopcomputer"
-        case _ where id.contains("gemini"): "sparkle"
-        default: "sparkles"
-        }
-    }
-}
-
 struct ServiceIcon: View {
     let bundleID: String
     var size: CGFloat = 38

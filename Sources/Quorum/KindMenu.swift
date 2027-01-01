@@ -1,19 +1,6 @@
 import QuorumCore
 import SwiftUI
 
-extension MinutesKind {
-    var symbol: String {
-        switch self {
-        case .general: "doc.text"
-        case .oneOnOne: "person.2"
-        case .standup: "figure.stand"
-        case .interview: "questionmark.bubble"
-        case .lecture: "graduationcap"
-        case .own: "text.quote"
-        }
-    }
-}
-
 /// The kind the minutes were written as and the AI that wrote them, in one quiet line. Another kind is one click, and the minutes
 /// are written again.
 struct KindMenu: View {

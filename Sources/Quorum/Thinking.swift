@@ -1,4 +1,3 @@
-import AppKit
 import QuorumCore
 import SwiftUI
 
@@ -61,7 +60,7 @@ struct ThinkingPage: View {
 }
 
 /// The light itself.
-struct ThinkingLight: NSViewRepresentable {
+struct ThinkingLight {
     enum Form: Equatable {
         /// Colours that flow through a bar.
         case band
@@ -74,10 +73,13 @@ struct ThinkingLight: NSViewRepresentable {
     }
     let form: Form
 
-    func makeNSView(context _: Context) -> NSView { LightView(form) }
-    func updateNSView(_: NSView, context _: Context) {}
+    #if os(macOS)
+        fileprivate typealias Base = NSView
+    #else
+        fileprivate typealias Base = UIView
+    #endif
 
-    private final class LightView: NSView {
+    fileprivate final class LightView: Base {
         private let form: Form
         private let light = CAGradientLayer(), second = CAGradientLayer(), gleam = CAGradientLayer()
         private var laid = CGSize.zero
@@ -85,34 +87,62 @@ struct ThinkingLight: NSViewRepresentable {
         init(_ form: Form) {
             self.form = form
             super.init(frame: .zero)
-            wantsLayer = true
-            layer?.masksToBounds = true
-            layer?.addSublayer(light)
-            if form == .orb { [second, gleam].forEach { layer?.addSublayer($0) } }
-            if case .ring = form { layer?.addSublayer(second) }
+            #if os(macOS)
+                wantsLayer = true
+            #else
+                isUserInteractionEnabled = false
+                registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LightView, _) in view.shine() }
+            #endif
+            stage.masksToBounds = true
+            stage.addSublayer(light)
+            if form == .orb { [second, gleam].forEach { stage.addSublayer($0) } }
+            if case .ring = form { stage.addSublayer(second) }
         }
 
         required init?(coder _: NSCoder) { fatalError() }
 
-        override func hitTest(_: NSPoint) -> NSView? { nil }
+        #if os(macOS)
+            private var stage: CALayer { layer! }
+            /// Core Animation counts from the bottom here.
+            private static func y(_ height: CGFloat) -> CGFloat { height }
 
-        override func layout() {
-            super.layout()
-            // Laid out anew, the light would jump back to where it began.
-            if laid != bounds.size { shine() }
-        }
+            override func hitTest(_: NSPoint) -> NSView? { nil }
 
-        override func viewDidChangeEffectiveAppearance() {
-            super.viewDidChangeEffectiveAppearance()
-            shine()
-        }
+            override func layout() {
+                super.layout()
+                fit()
+            }
+
+            override func viewDidChangeEffectiveAppearance() {
+                super.viewDidChangeEffectiveAppearance()
+                shine()
+            }
+
+            private var colors: [CGColor] {
+                var colors: [CGColor] = []
+                effectiveAppearance.performAsCurrentDrawingAppearance { colors = Ink.thinking.map { NSColor($0).cgColor } }
+                return colors
+            }
+        #else
+            private var stage: CALayer { layer }
+            private static func y(_ height: CGFloat) -> CGFloat { 1 - height }
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                fit()
+            }
+
+            private var colors: [CGColor] { Ink.thinking.map { UIColor($0).resolvedColor(with: traitCollection).cgColor } }
+        #endif
+
+        /// Laid out anew, the light would jump back to where it began.
+        private func fit() { if laid != bounds.size { shine() } }
 
         private func shine() {
             let size = bounds.size
             laid = size
             guard size.width > 0, size.height > 0 else { return }
-            var colors: [CGColor] = []
-            effectiveAppearance.performAsCurrentDrawingAppearance { colors = Ink.thinking.map { NSColor($0).cgColor } }
+            let colors = colors
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             defer { CATransaction.commit() }
@@ -124,21 +154,21 @@ struct ThinkingLight: NSViewRepresentable {
                 light.colors = colors + colors + colors.prefix(1)
                 move("transform.translation.x", from: -size.width, to: 0, seconds: 3)
             case .sweep:
-                let width = max(size.width * 0.5, 80), clear = NSColor.clear.cgColor
+                let width = max(size.width * 0.5, 80), clear = CGColor(gray: 0, alpha: 0)
                 light.frame = CGRect(x: -width, y: 0, width: width, height: size.height)
                 light.colors = [clear] + colors + [clear]
                 move("transform.translation.x", from: 0, to: size.width + 2 * width, seconds: 2.8)
             case .ring(let radius):
                 swirl(colors, side: hypot(size.width, size.height), seconds: 6)
-                layer?.mask = edge(radius)
+                stage.mask = edge(radius)
             case .orb:
                 swirl(colors, side: max(size.width, size.height), seconds: 4)
-                layer?.cornerRadius = min(size.width, size.height) / 2
+                stage.cornerRadius = min(size.width, size.height) / 2
                 // Lit from above, as a ball is.
                 gleam.type = .radial
-                (gleam.startPoint, gleam.endPoint) = (CGPoint(x: 0.4, y: 0.68), CGPoint(x: 0.95, y: 0.1))
+                (gleam.startPoint, gleam.endPoint) = (CGPoint(x: 0.4, y: Self.y(0.68)), CGPoint(x: 0.95, y: Self.y(0.1)))
                 gleam.frame = bounds
-                gleam.colors = [NSColor.white.withAlphaComponent(0.85), NSColor.white.withAlphaComponent(0)].map(\.cgColor)
+                gleam.colors = [CGColor(gray: 1, alpha: 0.85), CGColor(gray: 1, alpha: 0)]
             }
         }
 
@@ -162,7 +192,7 @@ struct ThinkingLight: NSViewRepresentable {
                 let line = CAShapeLayer()
                 line.path = CGPath(roundedRect: bounds, cornerWidth: min(radius, bounds.width / 2), cornerHeight: min(radius, bounds.height / 2), transform: nil)
                 line.fillColor = nil
-                line.strokeColor = .black
+                line.strokeColor = CGColor(gray: 0, alpha: 1)
                 // Half of it lies outside of the card.
                 line.lineWidth = width * 2
                 line.opacity = strength
@@ -184,3 +214,15 @@ struct ThinkingLight: NSViewRepresentable {
         }
     }
 }
+
+#if os(macOS)
+    extension ThinkingLight: NSViewRepresentable {
+        func makeNSView(context _: Context) -> NSView { LightView(form) }
+        func updateNSView(_: NSView, context _: Context) {}
+    }
+#else
+    extension ThinkingLight: UIViewRepresentable {
+        func makeUIView(context _: Context) -> UIView { LightView(form) }
+        func updateUIView(_: UIView, context _: Context) {}
+    }
+#endif
