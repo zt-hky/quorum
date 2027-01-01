@@ -121,6 +121,8 @@ scripts/package.sh               # builds dist/Quorum-<version>.dmg
 scripts/test.sh
 ```
 
+The iPhone app is in the same folder and shares the code of the Mac app. It needs Xcode and is still being tried out: open `ios/Quorum.xcodeproj`, or run `scripts/ios.sh install <team>` with the iPhone connected.
+
 Details in [Contributing](CONTRIBUTING.md).
 
 ## Credits and license

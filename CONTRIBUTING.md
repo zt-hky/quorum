@@ -2,7 +2,7 @@
 
 ## Build
 
-You need a Mac, with the Command Line Tools or Xcode:
+Both apps are built from this folder. The Mac app needs a Mac, with the Command Line Tools or Xcode:
 
 ```bash
 scripts/build-app.sh             # builds dist/Quorum.app
@@ -16,6 +16,15 @@ With Xcode's license accepted (`sudo xcodebuild -license accept`) the build uses
 The first build downloads the voice activity and voiceprint models and checks them against their checksums.
 
 Without a Mac at hand, push a branch and open a pull request: CI builds and tests the app on macOS, starts the same build on macOS 15, and attaches pictures of its screens from both, drawn from the sample meetings in `Tests/Demo`.
+
+The iPhone app (iOS 26 and later) needs Xcode. Open `ios/Quorum.xcodeproj`, or:
+
+```bash
+scripts/ios.sh screens /tmp/ios-screens   # builds for the simulator and takes a picture of each page
+scripts/ios.sh install <team>             # builds, signs and installs on the connected iPhone
+```
+
+Its own code is in `ios/App`. Everything else is shared: the project takes `QuorumCore` from `Package.swift` and a few files straight from `Sources/Quorum`. Do not copy files under `ios`. An app signed with a free Apple Account opens for seven days; install it again after that.
 
 ## Test
 
