@@ -191,7 +191,7 @@ private func sample() -> (Meeting, Minutes, Transcript) {
     @Test func longTranscriptsComeInPartsThatJoin() throws {
         let (server, library, meeting) = try server()
         let turns = (0..<900).map { said("s1", "Đoạn số \($0) " + String(repeating: "dữ liệu ", count: 14), Double($0 * 2), Double($0 * 2 + 1)) }
-        try library.save(Transcript(engineID: "e", engineName: "e", seconds: 1, turns: turns), in: meeting.id)
+        try library.add(Transcript(engineID: "e", engineName: "e", seconds: 1, turns: turns), in: meeting.id)
         var all = "", from: Substring? = "00:00", parts = 0
         while let start = from, parts < 10 {
             let part = try call(server, "get_transcript", #"{"id":"m1","from":"\#(start)"}"#).text

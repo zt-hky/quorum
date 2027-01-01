@@ -203,7 +203,7 @@ struct OnlineWriter: View {
     private func money(_ usd: Double) -> String { usd.formatted(.currency(code: "USD").precision(.fractionLength(2)).locale(L10n.locale)) }
 }
 
-/// Writes minutes of a made-up meeting, which proves the key, the model and the form of the answer at once.
+/// Asks one short question, which proves the address, the key and the model in seconds.
 struct WriterTest: View {
     let model: AppModel
     let provider: LLMProvider
@@ -215,14 +215,18 @@ struct WriterTest: View {
     var body: some View {
         LabeledContent {
             HStack {
-                if work != nil { ProgressView().controlSize(.small) }
-                Button(tr("Test"), action: test).disabled(work != nil || !model.isReady(writer: provider))
+                if let work {
+                    ProgressView().controlSize(.small)
+                    Button(tr("Cancel")) { work.cancel() }
+                } else {
+                    Button(tr("Test"), action: test).disabled(!model.isReady(writer: provider))
+                }
             }
         } label: {
             if let result { Verdict(isGood: result.isGood, text: result.text).textSelection(.enabled) } else if isHeld {
                 Text(tr("Paused until your call ends")).foregroundStyle(.secondary)
             } else {
-                Text(tr("Test with a made-up meeting")).foregroundStyle(.secondary)
+                Text(tr("Test with one short question")).foregroundStyle(.secondary)
             }
         }
         .onDisappear { work?.cancel() }
@@ -232,17 +236,16 @@ struct WriterTest: View {
         result = nil
         work = Task {
             do {
-                let sample = Handover.sample, provider = provider, brief = MinutesWriter.Brief(language: model.settings.minutesLanguage)
+                let provider = provider
                 let key = provider.kind == .ollama ? "" : try Keychain.key(provider.id, at: provider.keyPlace, model.settings)
-                let write: @Sendable () async throws -> MinutesRun = {
+                let ask: @Sendable () async throws -> Duration = {
                     let tunnel = provider.sshHost.isEmpty ? nil : try await Tunnel(to: provider.baseURL, via: provider.sshHost)
                     let server = provider.kind == .ollama ? try await OllamaServer.start(for: provider) : nil
                     defer { withExtendedLifetime((tunnel, server)) {} }
-                    return try await LLMClient().writeMinutes(provider, key: key, baseURL: tunnel?.baseURL, transcript: sample.transcript!,
-                                                              meeting: sample.meeting, brief: brief)
+                    return try await ContinuousClock().measure { try await LLMClient().test(provider, key: key, baseURL: tunnel?.baseURL) }
                 }
-                let run = provider.isLocal ? try await ModelQueue.shared.run(waiting: { held in Task { @MainActor in isHeld = held } }, write) : try await write()
-                result = (true, tr("Works: “\(run.minutes.title)” in \(Int(max(1, run.seconds))) s"))
+                let took = provider.isLocal ? try await ModelQueue.shared.run(waiting: { held in Task { @MainActor in isHeld = held } }, ask) : try await ask()
+                result = (true, tr("Works. It answered in \(max(1, Int(took.components.seconds))) s."))
             } catch { if !Task.isCancelled { result = (false, error.localizedDescription) } }
             isHeld = false
             work = nil

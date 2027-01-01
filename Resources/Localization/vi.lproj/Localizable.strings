@@ -694,7 +694,7 @@
 "Tells apart up to 8 people on the other side of a call. Runs on the Neural Engine." = "Tách tối đa 8 người ở phía bên kia cuộc gọi. Chạy trên Neural Engine.";
 "Test" = "Thử";
 "Test connection" = "Kiểm tra kết nối";
-"Test with a made-up meeting" = "Thử với một cuộc họp mẫu";
+"Test with one short question" = "Thử bằng một câu hỏi ngắn";
 "Test with a second of silence" = "Thử với một giây im lặng";
 "Testing is nearly done." = "Sắp kiểm thử xong.";
 "Text" = "Văn bản";
@@ -849,8 +849,8 @@
 "Works in Chrome, Dia, Arc, Edge and Brave." = "Dùng được với Chrome, Dia, Arc, Edge và Brave.";
 "Works in every app." = "Dùng được trong mọi ứng dụng.";
 "Works in the browser, Teams, Zoom, Slack, FaceTime, Zalo and others." = "Dùng được với trình duyệt, Teams, Zoom, Slack, FaceTime, Zalo…";
+"Works. It answered in %@ s." = "Hoạt động tốt. Trả lời sau %@ giây.";
 "Works." = "Hoạt động tốt.";
-"Works: “%@” in %@ s" = "Chạy tốt: “%@” trong %@ giây";
 "Write minutes" = "Viết biên bản";
 "Write on this Mac after all" = "Quay lại viết trên máy này";
 "Write the minutes after every meeting" = "Viết biên bản sau mỗi cuộc họp";

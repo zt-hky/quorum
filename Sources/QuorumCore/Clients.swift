@@ -351,6 +351,12 @@ public struct LLMClient: Sendable {
         }
     }
 
+    /// Whether the AI answers. Minutes of a made-up meeting would prove no more, and a model that thinks first takes minutes for them.
+    public func test(_ provider: LLMProvider, key: String, baseURL: String? = nil) async throws {
+        _ = try await ask(provider, key: key, baseURL: baseURL, system: "This tests the connection. Answer at once, without thinking, with the JSON you are given and nothing else.",
+                          user: #"{"ok":true}"#)
+    }
+
     /// What an event says went wrong; each API has its own place for it.
     private static func failure(_ event: [String: Any]) -> String? {
         let error = event["error"] ?? (event["response"] as? [String: Any])?["error"]

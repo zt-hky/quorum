@@ -20,6 +20,7 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 - Notion gets a page made for it: the summary set apart, tasks with real dates, and the whole transcript folded away at the end, a paragraph for each time somebody speaks.
 - Every page works in a small window: the inspector opens from its button there, and versions are compared below their speaker.
 - While recording, your notes have the page until somebody speaks. The time and the star of a note are tags; click one to hear that moment.
+- Testing an AI asks one short question and is done in seconds. It can be cancelled.
 - Settings and the first-run set-up say less and have one main button per step.
 - Going between minutes, transcript and notes keeps each page where you left it, and nothing else in the window moves.
 
