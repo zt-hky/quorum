@@ -127,6 +127,8 @@ extension Minutes.Block {
     }
 }
 
+// For the editor of the Mac; an iPhone has no XMLDocument.
+#if os(macOS)
 extension Minutes.Block {
     /// HTML of Notion, Google Docs and Sheets, Word and web pages: headings, lists, tasks, quotes, tables and styles.
     public static func html(_ html: String) -> [Minutes.Block] {
@@ -341,3 +343,4 @@ private struct HTMLReader {
         return out
     }
 }
+#endif
