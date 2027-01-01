@@ -257,7 +257,7 @@
                 model.panel.recorderWarning = nil
                 model.liveTranscript.state = .loading
                 await page("recording-loading", live)
-                model.liveTranscript.state = .paused(tr("Paused until the Mac has cooled down"))
+                model.liveTranscript.state = .paused(tr("Paused until this device has cooled down"))
                 await page("recording-paused", live)
                 model.liveTranscript.state = .off
                 model.settings.liveTranscript = false

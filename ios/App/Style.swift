@@ -57,11 +57,12 @@ struct Tag: View {
 
 struct Avatar: View {
     let name: String, color: Color
+    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 30
 
     var body: some View {
         // Vietnamese names are told apart by their last word.
         Text(String(name.split(separator: " ").last?.first ?? "?").uppercased()).font(.footnote.weight(.semibold)).foregroundStyle(color)
-            .frame(width: 30, height: 30).background(color.opacity(0.15), in: .circle).accessibilityHidden(true)
+            .frame(width: size, height: size).background(color.opacity(0.15), in: .circle).accessibilityHidden(true)
     }
 }
 
@@ -77,6 +78,8 @@ struct SoundFace: View {
     @State private var peaks: [UInt8] = []
 
     var body: some View {
+        // Read here: what only the drawing reads does not bring it up again when the file has been read.
+        let peaks = peaks
         Canvas { context, size in
             let count = 8, step = size.width / CGFloat(count), middle = size.height / 2
             for i in 0..<count {
@@ -90,6 +93,6 @@ struct SoundFace: View {
             }
         }
         .padding(7).frame(width: 40, height: 40).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10)).accessibilityHidden(true)
-            .task(id: file) { peaks = (try? Data(contentsOf: file)).map(Array.init) ?? [] }
+            .task(id: file) { self.peaks = (try? Data(contentsOf: file)).map(Array.init) ?? [] }
     }
 }

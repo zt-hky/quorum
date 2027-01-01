@@ -20,12 +20,11 @@ final class PhoneModel {
         fileprivate(set) var elapsed = 0.0
         fileprivate(set) var warning: String?
 
-        fileprivate func read(_ recorder: Recorder) {
-            elapsed = recorder.elapsed
+        fileprivate func show(_ level: Float, _ warning: String?, _ elapsed: Double) {
+            self.elapsed = elapsed
             levels.removeFirst()
-            levels.append(recorder.takeLevel())
-            let now = recorder.warning
-            if warning != now { warning = now }
+            levels.append(level)
+            if self.warning != warning { self.warning = warning }
         }
     }
 
@@ -52,6 +51,9 @@ final class PhoneModel {
     @ObservationIgnored let background = BackgroundWork()
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var ticker: Timer?
+    @ObservationIgnored private var hasStarted = false
+    /// From the tap until the microphone is open.
+    @ObservationIgnored private var isStarting = false
     @ObservationIgnored private let late = LateSave()
 
     init(root: URL = Library.standardRoot) {
@@ -68,25 +70,40 @@ final class PhoneModel {
         L10n.use(settings.appLanguage)
         meetings = library.stored()
         models.becameReady = { [weak self] in self?.followLive() }
+        player.mayPlay = { [weak self] in
+            guard let self, self.recording != nil || self.isStarting else { return true }
+            self.alert = tr("The sound can be played when the recording ends.")
+            return false
+        }
+        // iOS ends apps in the background as it likes, which says nothing about a model that was being tried.
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.models.quit() }
+        }
         background.register()
     }
 
     /// After the first picture is on the screen.
     func started() {
+        // iOS may close the window of a running app and open it again, perhaps during a recording, which is no broken one.
+        guard !hasStarted else { return }
+        hasStarted = true
         models.renew(ModelJob.all)
         for meeting in meetings where meeting.state == .recording {
             Task {
                 do {
                     let library = library
                     let whole = try await offMain { try library.recover(meeting) }
-                    update(whole.id) { $0 = whole }
-                } catch { alert = error.localizedDescription }
+                    update(whole.id) { $0.take(recovered: whole) }
+                } catch { if self.meeting(meeting.id) != nil { alert = error.localizedDescription } }
             }
         }
     }
 
     /// The app came to the front.
-    func woke() { recording?.recorder.wake() }
+    func woke() {
+        recording?.recorder.wake()
+        background.resume()
+    }
 
     // MARK: Meetings
 
@@ -117,7 +134,7 @@ final class PhoneModel {
     func flush() { late.flush() }
 
     func delete(_ id: String) {
-        tasks[id]?.cancel()
+        cancel(id)
         late.drop(id)
         if player.meeting == id { player.close() }
         do {
@@ -130,7 +147,11 @@ final class PhoneModel {
 
     func record() {
         guard recording == nil else { return showsRecording = true }
+        // A second tap while the microphone opens.
+        guard !isStarting else { return }
+        isStarting = true
         Task {
+            defer { isStarting = false }
             guard await AVAudioApplication.requestRecordPermission() else {
                 return alert = tr("Quorum may not use the microphone. Allow it in Settings → Apps → Quorum.")
             }
@@ -149,7 +170,7 @@ final class PhoneModel {
                 showsRecording = true
                 live.clear()
                 followLive()
-                let ticker = Timer(timeInterval: 0.1, repeats: true) { _ in MainActor.assumeIsolated { new.meter.read(new.recorder) } }
+                let ticker = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.follow(new) } }
                 RunLoop.main.add(ticker, forMode: .common)
                 self.ticker = ticker
             } catch {
@@ -158,6 +179,14 @@ final class PhoneModel {
                 alert = tr("The recording did not start: \(error.localizedDescription)")
             }
         }
+    }
+
+    private func follow(_ recording: Recording) {
+        let now = recording.recorder.look()
+        // Nobody sees it while the phone is locked.
+        if UIApplication.shared.applicationState != .background { recording.meter.show(now.level, now.warning, recording.recorder.elapsed) }
+        // Kept at once: the app may not live to the end of the recording.
+        if meeting(recording.id)?.gaps.count != now.gaps.count { update(recording.id) { $0.gaps = now.gaps } }
     }
 
     /// Starts or ends the live transcript of a running recording, as the settings and the models have it.
@@ -190,7 +219,8 @@ final class PhoneModel {
         Task {
             // The live transcript gives its memory back first.
             await used?.ended()
-            await ModelQueue.shared.pause(false)
+            // The next recording may run already.
+            if self.recording == nil, !isStarting { await ModelQueue.shared.pause(false) }
         }
         if models.serving(.live) != nil || models.status[ModelJob.live.neural] == .ready { process(recording.id) }
     }
@@ -226,45 +256,71 @@ final class PhoneModel {
 
     // MARK: Words and minutes
 
-    /// The AI that writes, when it is set up.
+    /// The AI that writes, when it is set up. A key that was saved for another host is not sent to this one.
     var writer: LLMProvider? {
-        settings.writer.flatMap { $0.model.isEmpty || $0.endpoint == nil || $0.needsKey && !keys.has($0.id) ? nil : $0 }
+        guard let ai = settings.writer, !ai.model.isEmpty, ai.endpoint != nil else { return nil }
+        guard ai.kind != .ollama, keys.has(ai.id) else { return ai.needsKey ? nil : ai }
+        return (try? settings.keyAccount(ai.id, at: ai.keyPlace, saved: { keys.has($0) })) == nil ? nil : ai
     }
 
     /// Turns the sound into words when there are none yet or `again` asks for it, then writes the minutes: by itself only when the user
     /// said so, because the words leave the phone for that.
     func process(_ id: String, again: Bool = false, write: Bool? = nil) {
         guard tasks[id] == nil, let meeting = meeting(id) else { return }
-        let writes = (write ?? (settings.autoProcess != .never)) && writer != nil
-        background.begin(meeting.title, tr("Writing down the meeting"))
+        let provider = write ?? (settings.autoProcess != .never) ? writer : nil
+        // Read now: the phone may be locked when the minutes are due, and a locked Keychain gives nothing.
+        let key = provider.map { provider in Result { provider.kind == .ollama ? "" : try Keychain.key(provider.id, at: provider.keyPlace, settings) } }
+        background.begin(id, meeting.title, tr("Writing down the meeting"))
         update(id) { $0.problems = [] }
         tasks[id] = Task {
+            var problem: String?
             do {
                 if again || library.chosenTranscript(meeting) == nil { try await transcribe(id) }
-                if writes, let writer { try await self.write(id, writer) }
+                if let provider, let key { try await self.write(id, provider, key.get()) }
                 update(id) { $0.state = .processed }
-            } catch {
-                if !Task.isCancelled { update(id) { $0.problems.append(error.localizedDescription) } }
-            }
-            tasks[id] = nil
-            jobs[id] = nil
-            if tasks.isEmpty { background.end() }
+            } catch { problem = error.localizedDescription }
+            // `cancel` has tidied up, and the meeting may be deleted or in work again.
+            guard !Task.isCancelled else { return }
+            if let problem { update(id) { $0.problems.append(problem) } }
+            finish(id)
         }
     }
 
-    func cancel(_ id: String) { tasks[id]?.cancel() }
+    /// At once for the user; a model stops at its next step.
+    func cancel(_ id: String) {
+        tasks[id]?.cancel()
+        finish(id)
+    }
+
+    private func finish(_ id: String) {
+        tasks[id] = nil
+        jobs[id] = nil
+        background.end(id)
+    }
 
     private func report(_ id: String, _ stage: String, _ fraction: Double? = nil, all: Double) {
         guard tasks[id] != nil else { return }
         jobs[id] = Job(stage: stage, fraction: fraction)
-        background.report(all)
+        background.report(id, all)
+    }
+
+    /// Work with a model, which waits while a recording runs and then begins anew.
+    private func inTurn<T: Sendable>(_ id: String, _ stage: String, _ fraction: Double? = nil, all: Double, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        report(id, stage, fraction, all: all)
+        return try await ModelQueue.shared.run(waiting: { held in
+            Task { @MainActor in
+                let waits = held && self.recording != nil
+                self.report(id, waits ? tr("Paused until the recording ends") : stage, waits ? nil : fraction, all: all)
+            }
+        }, work)
     }
 
     private func transcribe(_ id: String) async throws {
         let library = library, settings = settings, fixer = fixer
-        report(id, tr("Looking for speech"), all: 0)
+        let looking = tr("Looking for speech")
+        report(id, looking, all: 0)
         guard let engine = await models.settled(.live) else { throw ServiceError(tr("The speech model is not here yet. Download it in Settings.")) }
-        let (audio, map) = try await ModelQueue.shared.run {
+        let (audio, map) = try await inTurn(id, looking, all: 0) {
             try await LocalSpeech.stoppable { token in
                 let samples = try Wav.read(library.audio(id, "mic")), map = try LocalSpeech.speech(in: samples, token: token)
                 return (map.render(samples), map)
@@ -272,11 +328,18 @@ final class PhoneModel {
         }
         guard map.count > 0 else { throw ServiceError(tr("No speech was found in this recording.")) }
 
-        report(id, tr("Telling speakers apart"), all: 0.1)
+        let apart = tr("Telling speakers apart")
+        report(id, apart, all: 0.1)
         var spans: [SpeakerSpan] = []
         if let diarizer = await models.settled(.speakers) {
             let file = models.path(diarizer)
-            spans = try await ModelQueue.shared.run { map.original(try await LocalSpeech.stoppable { try LocalSpeech.diarize(audio, model: file, token: $0) }) }
+            do {
+                spans = try await inTurn(id, apart, all: 0.1) { map.original(try await LocalSpeech.stoppable { try LocalSpeech.diarize(audio, model: file, token: $0) }) }
+            } catch {
+                // The words are worth having without the speakers.
+                try Task.checkCancellation()
+                update(id) { $0.problems.append("\(apart): \(error.localizedDescription)") }
+            }
         }
         if Set(spans.map(\.speaker)).count < 2 { spans = [] }
         // The speakers keep the numbers they had, and with them their names.
@@ -286,28 +349,29 @@ final class PhoneModel {
         }
 
         let stage = tr("Writing down the words"), file = models.path(engine), speakers = spans
-        report(id, stage, 0, all: 0.2)
         let start = ContinuousClock.now
-        let turns = try await ModelQueue.shared.run {
+        let turns = try await inTurn(id, stage, 0, all: 0.2) {
             try await LocalSpeech.stoppable { token in
                 let words = try LocalSpeech.transcribe(audio, map, model: file, languages: settings.languages, token: token) { done in
-                    Task { @MainActor in self.report(id, stage, done, all: 0.2 + done * 0.5) }
+                    // Late news must not hide what came after it.
+                    Task { @MainActor in if self.jobs[id]?.stage == stage { self.report(id, stage, done, all: 0.2 + done * 0.5) } }
                 }
                 return Turns.build(mic: fixer.fix(words), system: [], micSpeakers: speakers)
             }
         }
+        try Task.checkCancellation()
         guard !turns.isEmpty else { throw ServiceError(tr("No words were recognised.")) }
         let kept = try library.add(Transcript(engineID: engine.id, engineName: engine.name, seconds: (ContinuousClock.now - start) / .seconds(1), turns: turns), in: id)
         update(id) { $0.use(transcript: engine.id, kept: kept, keepingEdits: false) }
     }
 
-    private func write(_ id: String, _ provider: LLMProvider) async throws {
+    private func write(_ id: String, _ provider: LLMProvider, _ key: String) async throws {
         guard let meeting = meeting(id), let transcript = library.chosenTranscript(meeting) else { return }
         report(id, tr("\(provider.writerName) is writing the minutes"), all: 0.7)
-        let key = provider.kind == .ollama ? "" : try Keychain.key(provider.id, at: provider.keyPlace, settings)
         let brief = MinutesWriter.Brief(language: settings.minutesLanguage, instructions: settings.minutesInstructions, keywords: settings.keywords,
                                         kind: meeting.kind ?? settings.minutesKind, prompt: settings.minutesPrompt)
         let run = try await LLMClient(http: HTTP(meeting: id)).writeMinutes(provider, key: key, transcript: transcript, meeting: meeting, brief: brief)
+        try Task.checkCancellation()
         let kept = try library.add(run, in: id)
         update(id) { m in
             m.use(minutes: run.id, kept: kept, keepingEdits: false)

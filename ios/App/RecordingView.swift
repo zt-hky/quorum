@@ -12,37 +12,41 @@ struct RecordingView: View {
     var body: some View {
         if let recording = model.recording {
             VStack(spacing: 0) {
-                head(recording)
-                if let warning = recording.meter.warning {
-                    Label(warning, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Ink.warning)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Ink.warning.opacity(0.1), in: .rect(cornerRadius: 12)).padding(.horizontal, 20)
-                }
+                head(recording.meter)
+                Warning(meter: recording.meter)
                 LiveWords()
                 foot
-            }
-            .confirmationDialog(tr("End this recording?"), isPresented: $asksToStop, titleVisibility: .visible) {
-                Button(tr("Stop and save"), role: .destructive, action: model.stop)
-                Button(tr("Keep recording"), role: .cancel) {}
             }
             .sensoryFeedback(.success, trigger: starred)
         }
     }
 
-    private func head(_ recording: PhoneModel.Recording) -> some View {
+    private func head(_ meter: PhoneModel.Meter) -> some View {
         VStack(spacing: 14) {
             HStack {
-                Button(tr("Back to the meetings"), systemImage: "chevron.down") { model.showsRecording = false }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
+                Button(tr("Back to the meetings"), systemImage: "chevron.down") {
+                    keep()
+                    model.showsRecording = false
+                }
+                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
                 Spacer()
                 HStack(spacing: 10) {
                     RecordDot()
-                    Text(clock(recording.meter.elapsed)).font(.title2.weight(.semibold)).monospacedDigit().accessibilityLabel(tr("Recording"))
-                        .accessibilityValue(clock(recording.meter.elapsed))
+                    Elapsed(meter: meter).font(.title2.weight(.semibold))
                 }
                 Spacer()
                 Button(tr("Stop"), systemImage: "stop.fill") { asksToStop = true }.labelStyle(.iconOnly).buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(Ink.recordFill)
+                    // On the button itself, because iOS points the question at the view it belongs to.
+                    .confirmationDialog(tr("End this recording?"), isPresented: $asksToStop, titleVisibility: .visible) {
+                        Button(tr("Stop and save"), role: .destructive) {
+                            keep()
+                            model.stop()
+                        }
+                        Button(tr("Keep recording"), role: .cancel) {}
+                    }
             }
             .controlSize(.large)
-            Levels(levels: recording.meter.levels).frame(height: 44)
+            Levels(meter: meter).frame(height: 44)
         }
         .padding(.horizontal, 20).padding(.vertical, 10)
     }
@@ -50,12 +54,14 @@ struct RecordingView: View {
     private var foot: some View {
         HStack(spacing: 10) {
             TextField(tr("Quick note"), text: $note).focused($writes).submitLabel(.send).onSubmit {
-                model.note(note)
-                note = ""
+                keep()
                 // The next note is often not far.
                 writes = true
             }
-            .padding(.horizontal, 16).frame(minHeight: 46).glassEffect(.regular.interactive(), in: .capsule)
+            .padding(.horizontal, 16).frame(minHeight: 46)
+            // The field itself is only as high as its text.
+            .contentShape(.capsule).onTapGesture { writes = true }
+            .glassEffect(.regular.interactive(), in: .capsule)
             Button(tr("Mark this moment"), systemImage: "star.fill") {
                 model.note(note, starred: true)
                 note = ""
@@ -65,13 +71,43 @@ struct RecordingView: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 10)
     }
+
+    /// A note that was typed but not sent is a note too.
+    private func keep() {
+        model.note(note)
+        note = ""
+    }
+}
+
+// What reads the meter is a view of its own: the meter changes ten times a second, and the words and the notes around it do not.
+
+/// The time of the running recording.
+struct Elapsed: View {
+    let meter: PhoneModel.Meter
+
+    var body: some View {
+        let time = clock(meter.elapsed)
+        Text(time).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).accessibilityLabel(tr("Recording, \(time)")).accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+private struct Warning: View {
+    let meter: PhoneModel.Meter
+
+    var body: some View {
+        if let warning = meter.warning {
+            Label(warning, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Ink.warning)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Ink.warning.opacity(0.1), in: .rect(cornerRadius: 12)).padding(.horizontal, 20)
+        }
+    }
 }
 
 /// The loudness of the last nine seconds.
 private struct Levels: View {
-    let levels: [Float]
+    let meter: PhoneModel.Meter
 
     var body: some View {
+        let levels = meter.levels
         Canvas { context, size in
             let step = size.width / CGFloat(levels.count), middle = size.height / 2
             for (i, level) in levels.enumerated() {
@@ -87,6 +123,9 @@ private struct Levels: View {
 /// The words as they are said, and the notes between them by their time. The newest stay in view until somebody scrolls up.
 private struct LiveWords: View {
     @Environment(PhoneModel.self) private var model
+    @State private var position = ScrollPosition(edge: .bottom)
+    @State private var follows = true
+    @State private var isMoved = false
 
     private struct Row: Identifiable {
         var id: String, t: Double, line: LiveLine? = nil, note: Moments.Stamp? = nil
@@ -103,6 +142,7 @@ private struct LiveWords: View {
                             Text(clock(line.t0)).font(.caption).monospacedDigit().foregroundStyle(Ink.quiet)
                             words(line).font(.title3)
                         }
+                        .accessibilityElement(children: .combine)
                     } else if let note = row.note {
                         Label(note.words.isEmpty ? tr("Marked at \(note.clock)") : note.words, systemImage: note.isStarred ? "star.fill" : "pencil").font(.callout)
                             .foregroundStyle(note.isStarred ? Ink.warning : Ink.mine).padding(.horizontal, 12).padding(.vertical, 8)
@@ -113,9 +153,28 @@ private struct LiveWords: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
         }
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .scrollPosition($position)
+        // New words and the keyboard both move the end.
+        .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentSize.height, $0.containerSize.height] } action: { _, _ in
+            if follows, !isMoved { position.scrollTo(edge: .bottom) }
+        }
+        .onScrollPhaseChange { _, phase, context in
+            isMoved = phase != .idle
+            // Two lines may have come while the finger was down.
+            if phase == .idle { follows = context.geometry.visibleRect.maxY > context.geometry.contentSize.height - 80 }
+        }
+        // Who writes a note or marks a moment wants to see it arrive.
+        .onChange(of: rows.count { $0.note != nil }) { showLatest() }
+        .overlay(alignment: .bottom) {
+            if !follows { Button(tr("Latest"), systemImage: "arrow.down", action: showLatest).buttonStyle(.glass).controlSize(.large).padding(.bottom, 8) }
+        }
         .defaultScrollAnchor(.top, for: .alignment)
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func showLatest() {
+        follows = true
+        position.scrollTo(edge: .bottom)
     }
 
     private var hint: String {

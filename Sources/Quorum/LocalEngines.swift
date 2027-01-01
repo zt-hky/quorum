@@ -246,7 +246,13 @@ final class ModelStore {
         case false?: delete(.with(job.neural))
         case nil: neural.broken.insert(job.neural)
         }
-        if isRight != true, let next = known.missing(job) {
+        #if os(iOS)
+            // It is tried again at the next start; a large download nobody asked for would not be quicker.
+            let replaces = isRight == false
+        #else
+            let replaces = isRight != true
+        #endif
+        if replaces, let next = known.missing(job) {
             download(.with(next), quietly: serving(job) != nil)
             // The other model is fine and may load the next time.
             if isRight == nil { replaced.insert(next) }
@@ -324,7 +330,7 @@ private final class MetalPhrases: PhraseModel {
     private let session: Session
 
     init(_ file: URL, _ token: CancellationToken) throws {
-        session = try Model(path: file.path).session()
+        session = try Model(path: file.path, options: LocalSpeech.chip).session()
         session.setCancellationToken(token)
     }
 
@@ -408,10 +414,17 @@ enum LocalSpeech {
         return model.role == .diarize ? SelfCheck.tellsApart(try diarize(sound, model: folder)) : SelfCheck.hears(try phrases(folder).text(of: sound, in: "vi"))
     }
 
+    /// Where a model runs that is not for the Neural Engine. iOS ends the graphics work of an app that is not in front.
+    #if os(iOS)
+        static let chip = ModelOptions(backend: .cpu)
+    #else
+        static let chip = ModelOptions()
+    #endif
+
     static func diarize(_ samples: [Int16], model: URL, token: CancellationToken = .init()) throws -> [SpeakerSpan] {
         // This one looks between its steps whether the task was cancelled.
         if isNeural(model) { return try Nemotron3(folder: model).diarize(samples).map { SpeakerSpan(speaker: $0.speaker, t0: $0.t0, t1: $0.t1) } }
-        let model = try Model(path: model.path), nemotron = DiarizeExtension.nemotron3Diar(.init(preset: .veryHighLatency))
+        let model = try Model(path: model.path, options: chip), nemotron = DiarizeExtension.nemotron3Diar(.init(preset: .veryHighLatency))
         let family = model.accepts(nemotron) ? nemotron : .sortformer(.init(preset: .veryHighLatency))
         let session = try model.diarizeSession()
         session.setCancellationToken(token)

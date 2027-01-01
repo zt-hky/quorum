@@ -403,7 +403,6 @@
 "Names already in your meetings stay." = "Tên đã ghi trong các cuộc họp vẫn giữ nguyên.";
 "Names and terms of your work, written the way they should appear." = "Tên riêng và thuật ngữ bạn hay dùng, viết đúng như bạn muốn thấy.";
 "Names and terms you add are written right, and listed here when somebody says them." = "Tên riêng và thuật ngữ bạn thêm sẽ được viết đúng, và hiện ở đây khi có người nhắc tới.";
-"Names this speaker" = "Đặt tên cho người nói này";
 "needs a look" = "cần xem lại";
 "Needs a look" = "Cần xem lại";
 "Never ask" = "Không hỏi";
@@ -514,8 +513,8 @@
 "Paste into the app's MCP settings file, then restart the app." = "Dán vào tệp cấu hình MCP của ứng dụng rồi mở lại ứng dụng đó.";
 "Paste it here" = "Dán vào đây";
 "Pause" = "Tạm dừng";
-"Paused for a moment, the Mac is busy" = "Tạm dừng một lát vì máy đang bận";
-"Paused until the Mac has cooled down" = "Tạm dừng, chờ máy nguội bớt";
+"Paused for a moment, this device is busy" = "Tạm dừng một lát vì máy đang bận";
+"Paused until this device has cooled down" = "Tạm dừng, chờ máy nguội bớt";
 "Paused until your call ends" = "Tạm dừng đến khi bạn gọi xong";
 "Paused while Low Power Mode is on" = "Tạm dừng vì đang bật Chế độ nguồn điện thấp";
 "People" = "Người nói";
@@ -945,3 +944,17 @@
 "“%@” is still being recorded." = "“%@” vẫn đang được ghi.";
 "“Nothing leaves this Mac” is on, so nothing went to %@." = "Đang bật “Không gì rời khỏi máy này” nên không gửi gì đến %@.";
 "⌘↩ marks this moment" = "⌘↩ để đánh dấu khoảnh khắc này";
+"The sound can be played when the recording ends." = "Ghi xong mới nghe lại được.";
+"Write down the words again?" = "Chép lời lại?";
+"What you corrected in the transcript is replaced." = "Những chỗ bạn đã sửa trong bản chép lời sẽ bị thay thế.";
+"No valid address yet" = "Chưa có địa chỉ hợp lệ";
+"No API key yet" = "Chưa có khóa API";
+"Delete the API key" = "Xóa khóa API";
+"Remove this AI?" = "Xóa AI này?";
+"Its API key is deleted from this iPhone too." = "Khóa API của AI này cũng bị xóa khỏi iPhone.";
+"The language changes when you close Settings." = "Ngôn ngữ sẽ đổi khi bạn đóng Cài đặt.";
+"This address means the iPhone itself. Enter the one your computer has in your network." = "Địa chỉ này là chính chiếc iPhone. Hãy nhập địa chỉ của máy tính trong mạng của bạn.";
+"Enter a whole address that begins with https://. Plain http:// is only for your own network." = "Nhập địa chỉ đầy đủ, bắt đầu bằng https://. http:// chỉ dùng được cho mạng nội bộ của bạn.";
+"If this AI runs in your own network, the iPhone must be in the same Wi-Fi or VPN, and Quorum must be allowed in Settings → Privacy & Security → Local Network." = "Nếu AI này chạy trong mạng của bạn, iPhone phải dùng cùng Wi-Fi hoặc VPN, và Quorum phải được bật trong Cài đặt → Quyền riêng tư & Bảo mật → Mạng cục bộ.";
+"This service does not list its models. Type the name of one." = "Dịch vụ này không đưa ra danh sách mô hình. Hãy tự nhập tên mô hình.";
+"Paused until the recording ends" = "Tạm dừng đến khi ghi xong";

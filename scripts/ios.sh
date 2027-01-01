@@ -13,6 +13,7 @@ case ${1:-} in
   screens)
     out=$2
     mkdir -p "$out"
+    touch "$out/begun"
     phone=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 phones = [d for r, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in ds if "iPhone" in d["name"]]
@@ -24,6 +25,9 @@ print(best[-1]["udid"])')
     xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
     xcrun simctl install "$phone" "$app"
     xcrun simctl privacy "$phone" grant microphone vn.io.kyng.quorum.ios
+    # The first launch on a fresh simulator takes longer than a picture waits.
+    SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=empty xcrun simctl launch --terminate-running-process "$phone" vn.io.kyng.quorum.ios >/dev/null
+    sleep 15
     for look in light dark; do
       xcrun simctl ui "$phone" appearance $look
       for screen in home empty minutes transcript notes recording settings; do
@@ -36,7 +40,8 @@ print(best[-1]["udid"])')
     if [ -n "${QUORUM_TRY:-}" ]; then
       SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=try timeout 900 xcrun simctl launch --console-pty --terminate-running-process "$phone" vn.io.kyng.quorum.ios | tee "$out/try.txt" || true
     fi
-    cp ~/Library/Logs/DiagnosticReports/Quorum*.ips "$out/" 2>/dev/null || true
+    # The Mac app leaves its reports in the same place.
+    find ~/Library/Logs/DiagnosticReports -name 'Quorum*.ips' -newer "$out/begun" -exec cp {} "$out/" \; 2>/dev/null || true
     ;;
   install)
     team=$2

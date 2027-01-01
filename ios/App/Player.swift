@@ -10,20 +10,30 @@ final class Player {
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private var timer: Timer?
     var rate: Float = 1 { didSet { player?.rate = rate } }
+    /// Playing takes the sound system away from a recording.
+    @ObservationIgnored var mayPlay: () -> Bool = { true }
+
+    init() {
+        // Headphones that are pulled out must not leave a meeting on the loudspeaker.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let isGone = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+            MainActor.assumeIsolated { if isGone, let self, self.isPlaying { self.pause() } }
+        }
+    }
 
     func open(_ id: String, _ file: URL) {
         guard meeting != id else { return }
         close()
+        // Not prepared to play: that takes the sound system already, also from a recording.
         player = try? AVAudioPlayer(contentsOf: file)
         player?.enableRate = true
-        player?.prepareToPlay()
         meeting = id
     }
 
     func toggle() { isPlaying ? pause() : play() }
 
     func play(from start: Double? = nil) {
-        guard let player else { return }
+        guard let player, mayPlay() else { return }
         if let start { player.currentTime = min(max(start, 0), player.duration) }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)

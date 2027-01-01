@@ -8,6 +8,9 @@
     enum Demo {
         private static let screen = ProcessInfo.processInfo.environment["QUORUM_SCREEN"]
 
+        /// The pages are only looked at: their models are empty files, which the app would find broken and replace by others from the internet.
+        static var isPicture: Bool { screen != nil && screen != "try" }
+
         static var asked: PhoneModel? {
             guard let screen else { return nil }
             let root = URL.temporaryDirectory.appending(path: "demo-\(UUID().uuidString)")

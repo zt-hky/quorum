@@ -19,7 +19,12 @@ struct QuorumApp: App {
             home.environment(model).tint(Ink.mine)
                 // Texts are not observed, so another language draws everything anew.
                 .id(model.settings.appLanguage)
-                .task { model.started() }
+                .task {
+                    #if DEBUG
+                        if Demo.isPicture { return }
+                    #endif
+                    model.started()
+                }
                 .onChange(of: phase) {
                     if phase == .active { model.woke() } else { model.flush() }
                 }

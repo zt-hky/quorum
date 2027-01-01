@@ -113,8 +113,8 @@ private extension LivePace.Rest {
     var reason: String {
         switch self {
         case .battery: tr("Paused while Low Power Mode is on")
-        case .heat: tr("Paused until the Mac has cooled down")
-        case .behind: tr("Paused for a moment, the Mac is busy")
+        case .heat: tr("Paused until this device has cooled down")
+        case .behind: tr("Paused for a moment, this device is busy")
         }
     }
 }

@@ -2,6 +2,17 @@
 
 Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quorum/releases).
 
+## Next
+
+**New**
+
+- An iPhone app, still being tried out. It records the room with the microphone, writes down the words on the phone, and an AI online of yours writes the minutes. It is built with Xcode; see [CONTRIBUTING](CONTRIBUTING.md).
+
+**Fixed**
+
+- A meeting deleted while it was being repaired after a crash came back.
+- A long title in Vietnamese or Japanese could stop an export.
+
 ## 0.4.0 (2026-12-31)
 
 **New**

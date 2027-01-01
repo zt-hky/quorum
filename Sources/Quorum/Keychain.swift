@@ -18,6 +18,15 @@ enum Keychain {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: "vn.io.kyng.quorum", kSecAttrAccount: account]
     }
 
+    /// What is saved with a key. On an iPhone it can be read while the phone is locked, which it is when the minutes are written.
+    private static func entry(_ value: String) -> [CFString: Any] {
+        #if os(iOS)
+            [kSecValueData: Data(value.utf8), kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        #else
+            [kSecValueData: Data(value.utf8)]
+        #endif
+    }
+
     static let changed = Notification.Name("vn.io.kyng.quorum.keys")
 
     private static func accounts(_ id: String) -> [String] { AppSettings.keyAccounts(id) }
@@ -48,9 +57,9 @@ enum Keychain {
         defer { DispatchQueue.main.async { NotificationCenter.default.post(name: changed, object: nil) } }
         guard !value.isEmpty else { return accounts(id).forEach { SecItemDelete(query($0) as CFDictionary) } }
         // An update in place: deleting first would lose a rotated token if the new one could not be added.
-        var status = SecItemUpdate(query(id) as CFDictionary, [kSecValueData: Data(value.utf8)] as CFDictionary)
+        var status = SecItemUpdate(query(id) as CFDictionary, entry(value) as CFDictionary)
         if status == errSecItemNotFound {
-            status = SecItemAdd(query(id).merging([kSecValueData: Data(value.utf8), kSecAttrLabel: "Quorum"]) { a, _ in a } as CFDictionary, nil)
+            status = SecItemAdd(query(id).merging(entry(value)) { a, _ in a }.merging([kSecAttrLabel: "Quorum"]) { a, _ in a } as CFDictionary, nil)
         }
         if status != errSecSuccess { throw ServiceError(tr("Keychain did not save the entry (code \(status)).")) }
     }
