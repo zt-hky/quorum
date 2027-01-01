@@ -114,7 +114,7 @@ scripts/package.sh               # tạo dist/Quorum-<version>.dmg
 scripts/test.sh
 ```
 
-App iPhone nằm cùng thư mục và dùng chung mã với app Mac. App cần Xcode và còn đang thử nghiệm: mở `ios/Quorum.xcodeproj`, hoặc cắm iPhone rồi chạy `scripts/ios.sh install <team>`.
+[App iPhone](docs/iphone.md) nằm cùng thư mục và dùng chung mã với app Mac. App cần Xcode và còn đang thử nghiệm: mở `ios/Quorum.xcodeproj`, hoặc cắm iPhone rồi chạy `scripts/ios.sh install <team>`.
 
 ## Ghi công và giấy phép
 

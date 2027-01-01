@@ -2,7 +2,7 @@
     import QuorumCore
     import SwiftUI
 
-    /// Debug builds only. `QUORUM_SCREEN=home|minutes|transcript|notes|recording|settings|ai|working|problem|island|empty` opens that page of a made-up library, and
+    /// Debug builds only. `QUORUM_SCREEN=` with a name of `view` below opens that page of a made-up library, and
     /// `QUORUM_SCREEN=try` fetches the real models, writes down the bundled clip of two voices and prints what came of it.
     @MainActor
     enum Demo {
@@ -38,6 +38,10 @@
             model.settings.languages = ["vi", "en"]
             model.settings.keywords = [Keyword("go-live"), Keyword("poly")]
             model.settings.liveTranscript = true
+            model.settings.outputs = screen == "empty" ? [] : [
+                Output(id: "notion", kind: "notion", name: "Notion", events: [.written], config: ["auth": "oauth", "workspace": "Kyng", "place": "x", "placeName": "Biên bản"]),
+                Output(id: "reminders", kind: "reminders", name: tr("Apple Reminders"), config: ["list": "Quorum"]),
+            ]
             if screen == "recording" { model.pretend("m3") }
             if screen == "island" { model.pretendIsland() }
             if screen == "working" { model.pretend("m2", at: tr("\("Gemini") is writing the minutes"), 0.6) }
@@ -49,11 +53,20 @@
             switch screen {
             case "minutes", "transcript", "notes": meeting(MeetingView.Page(rawValue: screen!)!)
             case "settings": SettingsView()
-            case "ai": SettingsView(adding: .init(name: "Hermes", kind: .openAI, baseURL: "http://192.168.1.20:8000/v1", model: ""))
-            case "working": HomeView(open: "m2")
-            case "problem": HomeView(open: "m4")
+            case "ai": editor
+            case "outputs": SettingsView(page: .outputs)
+            case "sync": SettingsView(page: .sync)
+            case "send": Color.clear.sheet(isPresented: .constant(true)) { Sending() }
+            case "tour": Tour { _ in }
+            case "tour2", "tour3", "tour4", "tour5", "tour6": tour(Int(screen!.suffix(1))! - 1)
+            case "notion": OutputDemo()
+            case "sample": RootView(open: Sample.id)
+            case "tasks": RootView(page: .tasks)
+            case "search": RootView(page: .search)
+            case "working": RootView(open: "m2")
+            case "problem": RootView(open: "m4")
             case "island": IslandPage()
-            default: HomeView()
+            default: RootView()
             }
         }
 
@@ -88,7 +101,24 @@
 
         private static func meeting(_ page: MeetingView.Page) -> some View {
             MeetingView.first = page
-            return HomeView(open: "m1")
+            return RootView(open: "m1")
+        }
+
+        private static func tour(_ page: Int) -> some View {
+            Tour.first = Tour.Page(rawValue: page)!
+            return Tour { _ in }
+        }
+
+        private struct OutputDemo: View { var body: some View { NavigationStack { OutputPage(id: "notion") } } }
+
+        private static var editor: some View {
+            WritersPage.first = .init(name: "Hermes", kind: .openAI, baseURL: "http://192.168.1.20:8000/v1", model: "")
+            return SettingsView(page: .writers)
+        }
+
+        private struct Sending: View {
+            @Environment(PhoneModel.self) private var model
+            var body: some View { if let meeting = model.meeting("m1") { SendSheet(meeting: meeting) } }
         }
 
         private static func fill(_ library: Library) throws {
@@ -108,7 +138,8 @@
                 m.notes = "[02:10] hỏi lại giá tấm poly\n[14:45] ★ chốt sân khấu"
             }
             try add("m2", "Go-live app đặt hàng", 27, 42) { $0.speakerNames = ["s1": "Lan"] }
-            try add("m3", "Họp", 0, 3) { $0.notes = "[12:20] ★ chốt dùng poly" }
+            if screen == "recording" || screen == "island" { try add("m3", "Họp", 0, 3) { $0.notes = "[12:20] ★ chốt dùng poly" } }
+            if screen == "sample" { try Sample.make(in: library) }
             try add("m4", "Phỏng vấn trưởng nhóm bán hàng", 52, 25) { $0.problems = ["Gemini: HTTP 429"] }
 
             let said: [(String, Double, String)] = [

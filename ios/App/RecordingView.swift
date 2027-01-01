@@ -1,57 +1,99 @@
 import QuorumCore
 import SwiftUI
+import TipKit
 
-/// The running recording: its time and sound, the words as they are said, and a line for notes.
+/// The running recording: its time and sound, the words as they are said, and under the thumb what one does meanwhile.
 struct RecordingView: View {
     @Environment(PhoneModel.self) private var model
     @State private var note = ""
     @State private var asksToStop = false
     @State private var starred = 0
+    /// The line for a note is open, in the place of the buttons.
+    @State private var notes = false
     @FocusState private var writes: Bool
 
     var body: some View {
         if let recording = model.recording {
-            VStack(spacing: 0) {
-                head(recording.meter)
-                Warning(meter: recording.meter)
-                LiveWords()
-                foot
-            }
-            .sensoryFeedback(.success, trigger: starred)
+            LiveWords()
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    VStack(spacing: 12) {
+                        head(recording.meter)
+                        Warning(meter: recording.meter)
+                    }
+                    .padding(.horizontal, 20).padding(.vertical, 8)
+                }
+                .safeAreaBar(edge: .bottom, spacing: 0) { Group { if notes { line } else { deeds } }.padding(.horizontal, 20).padding(.vertical, 12) }
+                // Large words would be read through the time.
+                .scrollEdgeEffectStyle(.hard, for: .all)
+                .sensoryFeedback(.success, trigger: starred)
+                .onAppear { StarTip.recordingShown() }
+                .onChange(of: writes) { if !writes, note.isEmpty { withMotion { notes = false } } }
         }
     }
 
     private func head(_ meter: PhoneModel.Meter) -> some View {
-        VStack(spacing: 14) {
-            HStack {
+        VStack(spacing: 10) {
+            ZStack {
+                HStack(spacing: 8) {
+                    RecordDot()
+                    Text(tr("Recording")).font(.subheadline.weight(.semibold)).accessibilityHidden(true)
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Button(tr("Back to the meetings"), systemImage: "chevron.down") {
                     keep()
                     model.showsRecording = false
                 }
-                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
-                Spacer()
-                HStack(spacing: 10) {
-                    RecordDot()
-                    Elapsed(meter: meter).font(.title2.weight(.semibold))
-                }
-                Spacer()
-                Button(tr("Stop"), systemImage: "stop.fill") { asksToStop = true }.labelStyle(.iconOnly).buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(Ink.recordFill)
-                    // On the button itself, because iOS points the question at the view it belongs to.
-                    .confirmationDialog(tr("End this recording?"), isPresented: $asksToStop, titleVisibility: .visible) {
-                        Button(tr("Stop and save"), role: .destructive) {
-                            keep()
-                            model.stop()
-                        }
-                        Button(tr("Keep recording"), role: .cancel) {}
-                    }
+                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).popoverTip(IslandTip()).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .controlSize(.large)
-            Levels(meter: meter).frame(height: 44)
+            // Read from across the table. Beside the keyboard the words need the room more.
+            if !notes { Elapsed(meter: meter).font(.system(.largeTitle, design: .rounded, weight: .semibold)).scaleEffect(1.25).padding(.vertical, 4).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            Levels(meter: meter).frame(height: notes ? 28 : 64)
         }
-        .padding(.horizontal, 20).padding(.vertical, 10)
     }
 
-    private var foot: some View {
+    /// Mark, stop, note: the largest in the middle, each in reach of either thumb.
+    private var deeds: some View {
+        HStack(alignment: .top) {
+            deed(tr("Mark"), "star.fill", Ink.warning) { star() }.accessibilityLabel(tr("Mark this moment")).popoverTip(StarTip())
+            Spacer()
+            Button { asksToStop = true } label: {
+                VStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 8).fill(.white).frame(width: 28, height: 28).frame(width: 76, height: 76).background(Ink.recordFill, in: .circle)
+                        .padding(5).overlay { Circle().strokeBorder(Ink.record.opacity(0.35), lineWidth: 2) }
+                    Text(tr("Stop")).font(.footnote.weight(.medium))
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain).sensoryFeedback(.impact(weight: .heavy), trigger: asksToStop)
+            // On the button itself, because iOS points the question at the view it belongs to.
+            .confirmationDialog(tr("End this recording?"), isPresented: $asksToStop, titleVisibility: .visible) {
+                Button(tr("Stop and save"), role: .destructive) {
+                    keep()
+                    model.stop()
+                }
+                Button(tr("Keep recording"), role: .cancel) {}
+            }
+            Spacer()
+            deed(tr("Note"), "square.and.pencil", Ink.mine) {
+                withMotion { notes = true }
+                writes = true
+            }
+        }
+        .padding(.horizontal, 12).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func deed(_ title: String, _ symbol: String, _ color: Color, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.title2).foregroundStyle(color).frame(width: 60, height: 60).glassEffect(.regular.interactive(), in: .circle).padding(.top, 13)
+                Text(title).font(.footnote.weight(.medium))
+            }
+            .frame(minWidth: 76).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var line: some View {
         HStack(spacing: 10) {
             TextField(tr("Quick note"), text: $note).focused($writes).submitLabel(.send).onSubmit {
                 keep()
@@ -62,14 +104,21 @@ struct RecordingView: View {
             // The field itself is only as high as its text.
             .contentShape(.capsule).onTapGesture { writes = true }
             .glassEffect(.regular.interactive(), in: .capsule)
-            Button(tr("Mark this moment"), systemImage: "star.fill") {
-                model.note(note, starred: true)
-                note = ""
-                starred += 1
+            Button(tr("Mark this moment"), systemImage: "star.fill", action: star).labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).tint(Ink.warning)
+            Button(tr("Close"), systemImage: "checkmark") {
+                keep()
+                writes = false
+                withMotion { notes = false }
             }
-            .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).tint(Ink.warning)
+            .labelStyle(.iconOnly).buttonStyle(.glassProminent).buttonBorderShape(.circle).controlSize(.large).tint(Ink.fill)
         }
-        .padding(.horizontal, 20).padding(.vertical, 10)
+    }
+
+    private func star() {
+        model.note(note, starred: true)
+        note = ""
+        starred += 1
+        StarTip().invalidate(reason: .actionPerformed)
     }
 
     /// A note that was typed but not sent is a note too.
@@ -97,23 +146,24 @@ private struct Warning: View {
     var body: some View {
         if let warning = meter.warning {
             Label(warning, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Ink.warning)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Ink.warning.opacity(0.1), in: .rect(cornerRadius: 12)).padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(Ink.warning.opacity(0.1), in: .rect(cornerRadius: 12))
         }
     }
 }
 
-/// The loudness of the last nine seconds.
-private struct Levels: View {
+/// The loudness of the last nine seconds, or of fewer.
+struct Levels: View {
     let meter: PhoneModel.Meter
+    var last = 90
 
     var body: some View {
-        let levels = meter.levels
+        let levels = meter.levels.suffix(last)
         Canvas { context, size in
             let step = size.width / CGFloat(levels.count), middle = size.height / 2
             for (i, level) in levels.enumerated() {
                 // Quiet speech must be seen too.
                 let height = max(CGFloat(level.squareRoot()) * size.height, 2)
-                context.fill(Path(roundedRect: CGRect(x: CGFloat(i) * step + 0.5, y: middle - height / 2, width: max(step - 1.5, 1), height: height), cornerRadius: 1), with: .color(Ink.mine))
+                context.fill(Path(roundedRect: CGRect(x: CGFloat(i) * step + 0.5, y: middle - height / 2, width: max(step - 1.5, 1), height: height), cornerRadius: step / 2), with: .color(Ink.mine))
             }
         }
         .accessibilityHidden(true)

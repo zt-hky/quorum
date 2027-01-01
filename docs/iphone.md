@@ -1,0 +1,38 @@
+# iPhone
+
+[Documentation](README.md)
+
+The iPhone app is still being tried out. It needs iOS 26.1 and is installed from Xcode ([how](../CONTRIBUTING.md)). With a free Apple Account it opens for seven days; installing it again gives seven more and keeps the meetings.
+
+It records what its microphone hears in the room. iOS lets no app hear the calls of other apps, so calls are for the Mac.
+
+## Who writes the minutes
+
+The words are written down on the phone. For the minutes there are two ways, under Settings → AI that writes the minutes:
+
+| | Apple Intelligence | An AI online |
+|---|---|---|
+| Needs | iPhone 15 Pro or later | An API key, or a server of your own |
+| Costs | Nothing | What the service asks |
+| The words | Stay on the iPhone | Go to the service |
+| Minutes | Shorter, and they miss more | Better |
+
+The iPhone uses the model that comes with iOS: on an iPhone 17 Pro, Air or later the one with 20 billion parameters, on others the one with 3 billion. It reads little at once, so a meeting is written in parts of about five minutes and put together.
+
+## Sync with the Mac
+
+1. On the Mac, open Settings → Share → Sync and choose iCloud Drive.
+2. On the iPhone, open Settings → Sync with the Mac and choose iCloud Drive, the same place.
+
+Quorum makes a folder `Quorum` there. Meetings with their sound, transcripts, minutes, notes, names of speakers and ticked tasks go both ways; settings, API keys and saved voices stay where they are. Sound takes about 14 MB an hour. The iPhone syncs when the app opens, after each change and when the list is pulled down.
+
+- A meeting edited on both sides is merged. Where both changed the same minutes, the other text stays as a version.
+- Deleting a meeting deletes it on the other device too, unless that one has an edit the first never saw.
+- Stopping the sync deletes nothing.
+- The files are not encrypted by Quorum. Check your company's rules first.
+
+Any folder both devices can open works, not only one in iCloud Drive.
+
+## Sending minutes
+
+Notion and Apple Reminders work as [on the Mac](sharing.md). iOS lets no app write into Apple Notes, so there the share sheet opens; with sync on, the Mac can make the note by itself and iCloud brings it to the iPhone. PDF, Word and Markdown files go through the share sheet too.

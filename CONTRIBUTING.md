@@ -17,7 +17,7 @@ The first build downloads the voice activity and voiceprint models and checks th
 
 Without a Mac at hand, push a branch and open a pull request: CI builds and tests the app on macOS, starts the same build on macOS 15, and attaches pictures of its screens from both, drawn from the sample meetings in `Tests/Demo`.
 
-The iPhone app (iOS 26 and later) needs Xcode. Open `ios/Quorum.xcodeproj`, or:
+The iPhone app (iOS 26.1 and later) needs Xcode. Open `ios/Quorum.xcodeproj`, or:
 
 ```bash
 scripts/ios.sh screens /tmp/ios-screens   # builds for the simulator and takes a picture of each page

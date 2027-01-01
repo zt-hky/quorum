@@ -42,6 +42,15 @@ final class PhoneModel {
     private(set) var meetings: [Meeting] = []
     private(set) var jobs: [String: Job] = [:]
     private(set) var recording: Recording?
+    let sync: SyncModel
+    /// Counted up when a sync changed what is on disk, for the pages that read it.
+    private(set) var synced = 0
+    /// When a title or notes were last typed, by meeting: a sync leaves such a meeting alone for a moment.
+    @ObservationIgnored private var typedAt: [String: Date] = [:]
+    var deliveries = Deliveries()
+    var sending: Set<String> = []
+    @ObservationIgnored var retryTask: Task<Void, Never>?
+    @ObservationIgnored var notionSessions: [String: OAuthSession] = [:]
     /// The page of the running recording is open.
     var showsRecording = false
     var alert: String?
@@ -68,6 +77,7 @@ final class PhoneModel {
         // Without its own folder the app can do nothing at all.
         library = try! Library(root: root)
         models = ModelStore(folder: library.models)
+        sync = SyncModel(library: library)
         let saved = UserDefaults.quorum.data(forKey: "settings")
         settings = AppSettings.load(saved)
         if saved == nil {
@@ -77,6 +87,7 @@ final class PhoneModel {
         }
         L10n.use(settings.appLanguage)
         meetings = library.stored()
+        deliveries = library.deliveries()
         models.becameReady = { [weak self] in self?.followLive() }
         player.mayPlay = { [weak self] in
             guard let self, self.recording != nil || self.isStarting else { return true }
@@ -93,6 +104,13 @@ final class PhoneModel {
         background.runsOut = { [weak self] in await self?.island.wait() }
         notices.open = { [weak self] in self?.show($0) }
         Deeds.phone = self
+        sync.busy = { [weak self] id in
+            guard let self else { return true }
+            return recording?.id == id || tasks[id] != nil || typedAt[id].map { $0.timeIntervalSinceNow > -10 } == true
+        }
+        sync.flush = { [weak self] in self?.flush() }
+        sync.reload = { [weak self] in self?.reload($0) }
+        sync.apply = { [weak self] in self?.apply($0) }
     }
 
     /// After the first picture is on the screen.
@@ -101,6 +119,8 @@ final class PhoneModel {
         guard !hasStarted else { return }
         hasStarted = true
         island.clear()
+        scheduleRetries()
+        sync.soon()
         models.renew(ModelJob.all)
         for meeting in meetings where meeting.state == .recording && meeting.id != recording?.id {
             Task {
@@ -117,6 +137,9 @@ final class PhoneModel {
     func woke() {
         recording?.recorder.wake()
         background.resume()
+        // A retry that came due while the app was away goes now.
+        scheduleRetries()
+        Task { await sync.now() }
         // Not the one of a recording that is about to begin.
         if recording == nil, !isStarting { island.end() }
     }
@@ -126,7 +149,7 @@ final class PhoneModel {
 
     // MARK: Meetings
 
-    func meeting(_ id: String) -> Meeting? { meetings.first { $0.id == id } }
+    func meeting(_ id: String?) -> Meeting? { meetings.first { $0.id == id } }
 
     func update(_ id: String, _ change: (inout Meeting) -> Void) {
         guard let i = meetings.firstIndex(where: { $0.id == id }) else { return }
@@ -142,15 +165,43 @@ final class PhoneModel {
     func type(_ id: String, _ change: (inout Meeting) -> Void) {
         guard let i = meetings.firstIndex(where: { $0.id == id }) else { return }
         change(&meetings[i])
+        typedAt[id] = .now
         late.later(id) { [weak self] in self?.save(id) }
     }
 
     private func save(_ id: String) {
         guard let meeting = meeting(id) else { return }
         do { try library.save(meeting) } catch { alert = tr("The meeting could not be saved: \(error.localizedDescription)") }
+        sync.soon()
     }
 
     func flush() { late.flush() }
+
+    /// A sync wrote into this meeting, or removed it.
+    private func reload(_ id: String) {
+        guard let meeting = library.meeting(id) else {
+            guard self.meeting(id) != nil else { return }
+            late.drop(id)
+            if player.meeting == id { player.close() }
+            meetings.removeAll { $0.id == id }
+            record { $0.forget(id) }
+            return
+        }
+        if let i = meetings.firstIndex(where: { $0.id == id }) {
+            if meetings[i] != meeting { meetings[i] = meeting }
+        } else {
+            meetings.insert(meeting, at: meetings.firstIndex { $0.startedAt < meeting.startedAt } ?? meetings.endIndex)
+        }
+    }
+
+    private func apply(_ report: Syncer.Report) {
+        // Other sound under the player: it opens it anew.
+        if let id = player.meeting, report.resounded.contains(id), !player.isPlaying {
+            player.close()
+            player.open(id, ["mic", "system"].compactMap { library.sound(id, $0) })
+        }
+        synced += 1
+    }
 
     func delete(_ id: String) {
         cancel(id)
@@ -158,8 +209,20 @@ final class PhoneModel {
         if player.meeting == id { player.close() }
         do {
             try library.delete(id)
+            sync.deleted(id)
             meetings.removeAll { $0.id == id }
+            record { $0.forget(id) }
         } catch { alert = error.localizedDescription }
+    }
+
+    /// The sample meeting, just written, in the list and open.
+    func showSample(_ id: String) {
+        guard let meeting = library.meeting(id) else { return }
+        cancel(id)
+        if player.meeting == id { player.close() }
+        meetings.removeAll { $0.id == id }
+        meetings.insert(meeting, at: meetings.firstIndex { $0.startedAt < meeting.startedAt } ?? meetings.endIndex)
+        opens = id
     }
 
     // MARK: Recording
@@ -253,6 +316,7 @@ final class PhoneModel {
         let (duration, gaps) = recording.recorder.stop(library: library, id: recording.id)
         self.recording = nil
         showsRecording = false
+        IslandTip.recordingEnded()
         update(recording.id) { m in
             (m.duration, m.gaps, m.state) = (duration, gaps, .recorded)
         }
@@ -322,8 +386,10 @@ final class PhoneModel {
 
     /// The AI that writes, when it is set up. A key that was saved for another host is not sent to this one.
     var writer: LLMProvider? {
-        guard let ai = settings.writer, !ai.model.isEmpty, ai.endpoint != nil else { return nil }
-        guard ai.kind != .ollama, keys.has(ai.id) else { return ai.needsKey ? nil : ai }
+        guard let ai = settings.writer else { return nil }
+        if ai.kind == .apple { return AppleWriter.problem(language: settings.minutesLanguage) == nil ? ai : nil }
+        guard !ai.model.isEmpty, ai.endpoint != nil else { return nil }
+        guard ai.takesKey, keys.has(ai.id) else { return ai.needsKey ? nil : ai }
         return (try? settings.keyAccount(ai.id, at: ai.keyPlace, saved: { keys.has($0) })) == nil ? nil : ai
     }
 
@@ -333,7 +399,7 @@ final class PhoneModel {
         guard tasks[id] == nil, let meeting = meeting(id) else { return }
         let provider = write ?? (settings.autoProcess != .never) ? writer : nil
         // Read now: the phone may be locked when the minutes are due, and a locked Keychain gives nothing.
-        let key = provider.map { provider in Result { provider.kind == .ollama ? "" : try Keychain.key(provider.id, at: provider.keyPlace, settings) } }
+        let key = provider.map { provider in Result { provider.takesKey ? try Keychain.key(provider.id, at: provider.keyPlace, settings) : "" } }
         background.begin(id, meeting.title, tr("Writing down the meeting"))
         if UIApplication.shared.applicationState == .active { notices.ask() }
         notices.forget(id)
@@ -344,6 +410,7 @@ final class PhoneModel {
                 if again || library.chosenTranscript(meeting) == nil { try await transcribe(id) }
                 if let provider, let key { try await self.write(id, provider, key.get()) }
                 update(id) { $0.state = .processed }
+                try await sendDue(id, askedForMinutes: provider != nil)
             } catch { problem = error.localizedDescription }
             // `cancel` has tidied up, and the meeting may be deleted or in work again.
             guard !Task.isCancelled else { return }
@@ -352,6 +419,20 @@ final class PhoneModel {
                 notices.post(id, meeting.title, problem ?? (provider == nil ? tr("The words are written down.") : tr("Minutes written")))
             }
             finish(id)
+        }
+    }
+
+    /// As at the end of the Mac's pipeline: every output that asks for it gets the meeting, and one that fails does not stop the others.
+    private func sendDue(_ id: String, askedForMinutes: Bool) async throws {
+        let hasMinutes = !library.minutes(id).isEmpty
+        for output in settings.outputs {
+            guard let meeting = meeting(id), output.isDue(meeting, hasMinutes: hasMinutes, askedForMinutes: askedForMinutes) else { continue }
+            try Task.checkCancellation()
+            report(id, tr("Sending to \(output.name)"), all: 0.95)
+            do { try await send(id, to: output.id) } catch {
+                try Task.checkCancellation()
+                update(id) { $0.problems.append("\(output.name): \(error.localizedDescription)") }
+            }
         }
     }
 
@@ -366,6 +447,7 @@ final class PhoneModel {
         jobs[id] = nil
         if island.meeting == id, recording?.id != id { island.end() }
         background.end(id)
+        sync.soon()
     }
 
     private func report(_ id: String, _ stage: String, _ fraction: Double? = nil, waits: Bool = false, all: Double) {
@@ -393,7 +475,7 @@ final class PhoneModel {
         guard let engine = await models.settled(.live) else { throw ServiceError(tr("The speech model is not here yet. Download it in Settings.")) }
         let (audio, map) = try await inTurn(id, looking, all: 0) {
             try await LocalSpeech.stoppable { token in
-                let samples = try Wav.read(library.audio(id, "mic")), map = try LocalSpeech.speech(in: samples, token: token)
+                let samples = try library.spoken(id), map = try LocalSpeech.speech(in: samples, token: token)
                 return (map.render(samples), map)
             }
         }
@@ -438,10 +520,15 @@ final class PhoneModel {
 
     private func write(_ id: String, _ provider: LLMProvider, _ key: String) async throws {
         guard let meeting = meeting(id), let transcript = library.chosenTranscript(meeting) else { return }
-        report(id, tr("\(provider.writerName) is writing the minutes"), all: 0.7)
+        let stage = tr("\(provider.writerName) is writing the minutes")
+        report(id, stage, all: 0.7)
         let brief = MinutesWriter.Brief(language: settings.minutesLanguage, instructions: settings.minutesInstructions, keywords: settings.keywords,
                                         kind: meeting.kind ?? settings.minutesKind, prompt: settings.minutesPrompt)
-        let run = try await LLMClient(http: HTTP(meeting: id)).writeMinutes(provider, key: key, transcript: transcript, meeting: meeting, brief: brief)
+        let work: @Sendable () async throws -> MinutesRun = {
+            try await LLMClient(http: HTTP(meeting: id)).writeMinutes(provider, key: key, transcript: transcript, meeting: meeting, brief: brief)
+        }
+        // A model on this iPhone waits for its turn like the ones for speech.
+        let run = provider.isLocal ? try await inTurn(id, stage, all: 0.7, work) : try await work()
         try Task.checkCancellation()
         let kept = try library.add(run, in: id)
         update(id) { m in
@@ -450,6 +537,17 @@ final class PhoneModel {
         }
     }
 }
+
+extension PhoneModel {
+    /// The system's own model, which costs nothing and keeps every word here.
+    func useApple(_ on: Bool) {
+        if !settings.providers.contains(where: { $0.id == LLMProvider.apple.id }) { settings.providers.insert(.apple, at: 0) }
+        settings.writers = on ? [LLMProvider.apple.id] : []
+        if on { settings.autoProcess = .afterStop }
+    }
+}
+
+extension PhoneModel: Sender {}
 
 /// What the Dynamic Island, the Lock Screen, Control Center and Siri do.
 extension PhoneModel: RecordingDeeds {

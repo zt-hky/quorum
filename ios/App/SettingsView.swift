@@ -1,107 +1,245 @@
 import QuorumCore
 import SwiftUI
 
+/// The first page: one row for each thing, which says how it stands.
 struct SettingsView: View {
+    /// What the sheet shows first.
+    enum Page: String, Identifiable, Hashable {
+        case all, writers, outputs, sync, recording, keywords, minutes, models
+        var id: String { rawValue }
+    }
+
     @Environment(PhoneModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var word = ""
-    /// The AI whose page was opened to add it. It enters the settings when something was filled in.
-    @State private var added: LLMProvider?
+    @State private var path: [Page]
     /// Used when the sheet closes: another language draws the whole app anew, which would close it at once.
     @State private var language: String?
+    @State private var showsTour = false
+
+    init(page: Page = .all) { _path = State(initialValue: page == .all ? [] : [page]) }
+
+    var body: some View {
+        let settings = model.settings
+        NavigationStack(path: $path) {
+            Form {
+                Section {
+                    row(.writers, "sparkles", Ink.mine, tr("AI that writes the minutes"), model.writer?.writerName ?? tr("None yet"), isMissing: model.writer == nil)
+                    row(.outputs, "paperplane.fill", Ink.of(Speaker.remote(4)), tr("Where minutes go"), settings.outputs.filter(\.isOn).map(\.name).joined(separator: ", "))
+                    row(.sync, "arrow.triangle.2.circlepath.icloud.fill", Ink.of(Speaker.remote(2)), tr("Sync with the Mac"), model.sync.place ?? tr("Off"))
+                }
+                Section {
+                    row(.recording, "mic.fill", Ink.record, tr("While recording"), settings.languages.map { L10n.name(of: $0) }.joined(separator: ", "))
+                    row(.minutes, "doc.text.fill", Ink.of(Speaker.remote(1)), tr("Minutes"), settings.minutesLanguage.isEmpty ? "" : L10n.name(of: settings.minutesLanguage))
+                    row(.keywords, "character.book.closed.fill", Ink.of(Speaker.remote(3)), tr("Keywords"), settings.keywords.isEmpty ? "" : "\(settings.keywords.count)")
+                    row(.models, "cpu.fill", Ink.quiet, tr("Models on this iPhone"), model.hasModels ? "" : tr("Not here yet"), isMissing: !model.hasModels)
+                }
+                Section {
+                    Picker(tr("Language of the app"), selection: Binding(get: { language ?? settings.appLanguage }, set: { language = $0 })) {
+                        Text(tr("As the iPhone")).tag("")
+                        ForEach(L10n.languages, id: \.code) { Text($0.name).tag($0.code) }
+                    }
+                    if let language, language != settings.appLanguage { Text(tr("The language changes when you close Settings.")).font(.subheadline).foregroundStyle(Ink.quiet) }
+                    Button(tr("Show the introduction again")) { showsTour = true }
+                } footer: { Text(tr("An iPhone lets no app hear calls of other apps. Quorum records what the microphone hears in the room; calls are recorded on the Mac.")) }
+            }
+            .navigationTitle(tr("Settings"))
+            .toolbar { done }
+            .navigationDestination(for: Page.self) { page in
+                Group {
+                    switch page {
+                    case .all, .writers: WritersPage()
+                    case .outputs: OutputsPage()
+                    case .sync: SyncPage()
+                    case .recording: RecordingSettings()
+                    case .keywords: KeywordsPage()
+                    case .minutes: MinutesSettings()
+                    case .models: ModelsPage()
+                    }
+                }
+                .scrollDismissesKeyboard(.interactively).navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .fullScreenCover(isPresented: $showsTour) { Tour(openSample: model.showSample) }
+        .onDisappear { if let language { model.settings.appLanguage = language } }
+    }
+
+    private var done: some ToolbarContent { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+
+    private func row(_ page: Page, _ symbol: String, _ color: Color, _ title: String, _ state: String, isMissing: Bool = false) -> some View {
+        NavigationLink(value: page) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.body.weight(.medium)).foregroundStyle(color).frame(width: 36, height: 36).background(color.opacity(0.12), in: .rect(cornerRadius: 10))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    if !state.isEmpty { Text(state).font(.subheadline).foregroundStyle(isMissing ? Ink.warning : Ink.quiet).lineLimit(1) }
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+}
+
+/// The AIs, and when they write.
+struct WritersPage: View {
+    @Environment(PhoneModel.self) private var model
+    /// The AI whose page was opened to add it. It enters the settings when something was filled in.
+    @State private var added: LLMProvider?
 
     #if DEBUG
-        init(adding: LLMProvider? = nil) { _added = State(initialValue: adding) }
+        /// The page the pictures begin with.
+        static var first: LLMProvider?
     #endif
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(model.settings.providers) { provider in
-                        NavigationLink { AIEditor(provider: provider) } label: {
-                            HStack(spacing: 12) {
-                                AITile(id: provider.id)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    let missing = model.missing(provider)
-                                    Text(provider.name.isEmpty ? provider.baseURL : provider.name)
-                                    Text(missing ?? provider.model).font(.subheadline).foregroundStyle(missing == nil ? Ink.quiet : Ink.warning)
-                                }
-                                Spacer()
-                                if model.settings.writers.contains(provider.id) { Image(systemName: "checkmark").foregroundStyle(Ink.mine).accessibilityLabel(tr("In use")) }
+        let apple = AppleWriter.problem(language: model.settings.minutesLanguage)
+        Form {
+            Section {
+                let isOn = model.settings.writer?.kind == .apple
+                Toggle(isOn: Binding(get: { isOn }, set: model.useApple)) {
+                    HStack(spacing: 12) {
+                        AITile(id: LLMProvider.apple.id)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(LLMProvider.apple.name)
+                            Text(apple ?? tr("Free, needs no internet")).font(.subheadline).foregroundStyle(apple == nil ? Ink.quiet : Ink.warning)
+                        }
+                    }
+                }
+                .disabled(apple != nil && !isOn)
+            } header: { Text(tr("On this iPhone")) } footer: { Text(tr("No word leaves the iPhone. Its model is small: a long meeting takes some minutes, and a large AI online writes better minutes.")) }
+            Section {
+                ForEach(model.settings.providers.filter { $0.kind != .apple }) { provider in
+                    NavigationLink { AIEditor(provider: provider) } label: {
+                        HStack(spacing: 12) {
+                            AITile(id: provider.id)
+                            VStack(alignment: .leading, spacing: 2) {
+                                let missing = model.missing(provider)
+                                Text(provider.name.isEmpty ? provider.baseURL : provider.name)
+                                Text(missing ?? provider.model).font(.subheadline).foregroundStyle(missing == nil ? Ink.quiet : Ink.warning)
                             }
+                            Spacer()
+                            if model.settings.writers.contains(provider.id) { Image(systemName: "checkmark").foregroundStyle(Ink.mine).accessibilityLabel(tr("In use")) }
                         }
                     }
-                    Menu(tr("Add AI"), systemImage: "plus") {
-                        ForEach(LLMProvider.templates.filter { t in !t.isLocal && !model.settings.providers.contains { $0.id == t.id } }) { t in
-                            Button(t.name) { added = t }
+                }
+                if model.writer != nil {
+                    Toggle(tr("Write minutes when a recording ends"), isOn: Binding(get: { model.settings.autoProcess != .never }, set: { model.settings.autoProcess = $0 ? .afterStop : .never }))
+                }
+            } header: { Text(tr("Online")) } footer: { Text(tr("The words of the meeting go to the AI you choose, the sound never does.")) }
+            Section(tr("Add AI")) {
+                ForEach(LLMProvider.templates.filter { t in !t.isLocal && !model.settings.providers.contains { $0.id == t.id } }) { t in
+                    Button { added = t } label: {
+                        HStack(spacing: 12) {
+                            AITile(id: t.id)
+                            Text(t.name).foregroundStyle(.primary)
                         }
-                        Divider()
-                        Button(tr("Another service, by its address…")) { added = .init(name: "", kind: .openAI, baseURL: "", model: "") }
-                    }
-                    if model.writer != nil {
-                        Toggle(tr("Write minutes when a recording ends"), isOn: Binding(get: { model.settings.autoProcess != .never }, set: { model.settings.autoProcess = $0 ? .afterStop : .never }))
-                    }
-                } header: { Text(tr("AIs that write minutes")) } footer: { Text(tr("The words of the meeting go to the AI you choose, the sound never does.")) }
-
-                Section(tr("While recording")) {
-                    Toggle(tr("Show the words as they are said"), isOn: $model.settings.liveTranscript)
-                    NavigationLink { Languages() } label: {
-                        LabeledContent(tr("Languages spoken"), value: model.settings.languages.map { L10n.name(of: $0) }.joined(separator: ", "))
                     }
                 }
+                Button(tr("Another service, by its address…"), systemImage: "link") { added = .init(name: "", kind: .openAI, baseURL: "", model: "") }
+            }
+        }
+        .navigationTitle(tr("AI that writes the minutes"))
+        .navigationDestination(item: $added) { AIEditor(provider: $0) }
+        #if DEBUG
+            .onAppear { (added, Self.first) = (Self.first ?? added, nil) }
+        #endif
+    }
+}
 
-                Section {
-                    ForEach(model.settings.keywords) { Text($0.text) }.onDelete { model.settings.keywords.remove(atOffsets: $0) }
-                    TextField(tr("Add a name or term"), text: $word).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit(addWord)
-                } header: { Text(tr("Keywords")) } footer: { Text(tr("Names and terms of your work, written the way they should appear.")) }
+private struct RecordingSettings: View {
+    @Environment(PhoneModel.self) private var model
 
-                Section(tr("Minutes")) {
-                    Picker(tr("Language of the minutes"), selection: $model.settings.minutesLanguage) {
-                        Text(tr("As the app")).tag("")
-                        ForEach(["vi", "en"], id: \.self) { Text(L10n.name(of: $0)).tag($0) }
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            Section { Toggle(tr("Show the words as they are said"), isOn: $model.settings.liveTranscript) } footer: { Text(tr("Uses more battery. The transcript after the recording is made either way.")) }
+            Section {
+                ForEach(AppSettings.spokenLanguages, id: \.self) { code in
+                    let isOn = model.settings.languages.contains(code)
+                    Button {
+                        if !isOn { model.settings.languages.append(code) } else if model.settings.languages.count > 1 { model.settings.languages.removeAll { $0 == code } }
+                    } label: {
+                        HStack {
+                            Text(L10n.name(of: code)).foregroundStyle(.primary)
+                            Spacer()
+                            if isOn { Image(systemName: "checkmark").foregroundStyle(Ink.mine).accessibilityHidden(true) }
+                        }
+                        .contentShape(.rect)
                     }
-                    TextField(tr("Instructions for the writer"), text: $model.settings.minutesInstructions, axis: .vertical).lineLimit(1...5)
+                    .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
                 }
+            } header: { Text(tr("Languages spoken")) } footer: { Text(tr("Fewer languages mean fewer mistakes.")) }
+        }
+        .navigationTitle(tr("While recording"))
+    }
+}
 
+private struct KeywordsPage: View {
+    @Environment(PhoneModel.self) private var model
+    @State private var word = ""
+    @FocusState private var writes: Bool
+
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            Section {
+                TextField(tr("Add a name or term"), text: $word).focused($writes).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit {
+                    add()
+                    // The next word is often not far.
+                    writes = true
+                }
+                ForEach(model.settings.keywords) { Text($0.text) }.onDelete { model.settings.keywords.remove(atOffsets: $0) }
+            } footer: { Text(tr("Names and terms of your work, written the way they should appear.")) }
+        }
+        .navigationTitle(tr("Keywords")).onDisappear(perform: add)
+    }
+
+    private func add() {
+        let new = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !new.isEmpty, !model.settings.keywords.contains(where: { $0.text == new }) { withMotion { model.settings.keywords.insert(Keyword(new), at: 0) } }
+        word = ""
+    }
+}
+
+private struct MinutesSettings: View {
+    @Environment(PhoneModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            Picker(tr("Language of the minutes"), selection: $model.settings.minutesLanguage) {
+                Text(tr("As the app")).tag("")
+                ForEach(["vi", "en"], id: \.self) { Text(L10n.name(of: $0)).tag($0) }
+            }
+            Section(tr("Instructions for the writer")) { TextField(tr("Such as: short sentences, tasks first"), text: $model.settings.minutesInstructions, axis: .vertical).lineLimit(4...10) }
+        }
+        .navigationTitle(tr("Minutes"))
+    }
+}
+
+private struct ModelsPage: View {
+    @Environment(PhoneModel.self) private var model
+
+    var body: some View {
+        Form {
+            if !model.hasModels { ModelCard().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            // All that take up room, also when another one is missing.
+            let here = LocalModel.all.filter { model.models.isReady($0.id) }
+            if !here.isEmpty {
                 Section {
-                    // All that take up room, also when another one is missing.
-                    ForEach(LocalModel.all.filter { model.models.isReady($0.id) }) { one in
+                    ForEach(here) { one in
                         LabeledContent { Text(one.bytes.formatted(.byteCount(style: .file).locale(L10n.locale))) } label: {
                             HStack(spacing: 12) {
                                 AITile(id: one.id)
                                 Text(one.name)
                             }
                         }
-                            .swipeActions(allowsFullSwipe: false) { Button(tr("Delete"), role: .destructive) { model.models.delete(one) } }
+                        .swipeActions(allowsFullSwipe: false) { Button(tr("Delete"), role: .destructive) { model.models.delete(one) } }
                     }
-                    if !model.hasModels { ModelCard().listRowInsets(EdgeInsets()) }
-                } header: { Text(tr("Models on this iPhone")) }
-
-                Section {
-                    Picker(tr("Language of the app"), selection: Binding(get: { language ?? model.settings.appLanguage }, set: { language = $0 })) {
-                        Text(tr("As the iPhone")).tag("")
-                        ForEach(L10n.languages, id: \.code) { Text($0.name).tag($0.code) }
-                    }
-                    if let language, language != model.settings.appLanguage { Text(tr("The language changes when you close Settings.")).font(.subheadline).foregroundStyle(Ink.quiet) }
-                } footer: { Text(tr("An iPhone lets no app hear calls of other apps. Quorum records what the microphone hears in the room; calls are recorded on the Mac.")) }
+                } footer: { Text(tr("They turn speech into words and tell speakers apart without the internet. Swipe to delete one.")) }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(tr("Settings")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
-            .navigationDestination(item: $added) { AIEditor(provider: $0) }
         }
-        .onDisappear {
-            addWord()
-            if let language { model.settings.appLanguage = language }
-        }
-    }
-
-    private func addWord() {
-        let new = word.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !new.isEmpty, !model.settings.keywords.contains(where: { $0.text == new }) { model.settings.keywords.append(Keyword(new)) }
-        word = ""
+        .navigationTitle(tr("Models on this iPhone"))
     }
 }
 
@@ -113,31 +251,10 @@ private extension PhoneModel {
 
     /// What an AI still needs before it can be asked. `typed`: a key stands in the field and is saved before the question.
     func missing(_ provider: LLMProvider, typed: Bool = false) -> String? {
+        if provider.kind == .apple { return AppleWriter.problem(language: settings.minutesLanguage) }
         if provider.endpoint == nil { return tr("No valid address yet") }
         if !typed, isKeyLost(provider) || provider.needsKey && !keys.has(provider.id) { return tr("No API key yet") }
         return provider.model.isEmpty ? tr("No model chosen") : nil
-    }
-}
-
-private struct Languages: View {
-    @Environment(PhoneModel.self) private var model
-
-    var body: some View {
-        List(AppSettings.spokenLanguages, id: \.self) { code in
-            let isOn = model.settings.languages.contains(code)
-            Button {
-                if !isOn { model.settings.languages.append(code) } else if model.settings.languages.count > 1 { model.settings.languages.removeAll { $0 == code } }
-            } label: {
-                HStack {
-                    Text(L10n.name(of: code)).foregroundStyle(.primary)
-                    Spacer()
-                    if isOn { Image(systemName: "checkmark").foregroundStyle(Ink.mine).accessibilityHidden(true) }
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
-        }
-        .navigationTitle(tr("Languages spoken")).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -206,7 +323,7 @@ private struct AIEditor: View {
     private var service: some View {
         Section {
             TextField(tr("Name"), text: $provider.name).autocorrectionDisabled()
-            Picker(tr("Type of API"), selection: $provider.kind) { ForEach(LLMProvider.Kind.allCases, id: \.self) { Text($0.name).tag($0) } }
+            Picker(tr("Type of API"), selection: $provider.kind) { ForEach(LLMProvider.Kind.servers, id: \.self) { Text($0.name).tag($0) } }
             TextField(tr("Address"), text: $provider.baseURL, prompt: Text(verbatim: provider.kind.example)).focused($focus, equals: .address)
                 .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
         } header: { Text(tr("Service")) } footer: {

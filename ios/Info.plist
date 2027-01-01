@@ -64,6 +64,8 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Quorum records your voice in the meeting.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Quorum adds the tasks of a meeting to Reminders.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Quorum reaches an AI on your own network when you choose one.</string>
 	<key>NSAppTransportSecurity</key>

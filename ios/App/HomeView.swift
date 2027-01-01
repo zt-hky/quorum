@@ -1,79 +1,49 @@
 import QuorumCore
 import SwiftUI
+import TipKit
 
-/// All meetings, and the button that starts the next one.
+/// All meetings, the newest large and drawn with its own sound.
 struct HomeView: View {
     @Environment(PhoneModel.self) private var model
-    @State private var path: [String]
-    @State private var search = ""
-    @State private var searches = false
-    /// The meetings with the words of the search; nil until they are known.
-    @State private var found: Set<String>?
-    @State private var spoken = SpokenWords()
-    @State private var showsSettings = false
-    @State private var goner: Meeting?
-
-    init(open: String? = nil) { _path = State(initialValue: open.map { [$0] } ?? []) }
+    @Binding var path: [String]
+    let openSettings: (SettingsView.Page) -> Void
 
     var body: some View {
-        @Bindable var model = model
-        let days = days
+        let meetings = model.meetings.filter { $0.id != model.recording?.id }
         NavigationStack(path: $path) {
             List {
-                if search.isEmpty {
-                    SetupCards { showsSettings = true }
-                    StillOpen { path.append($0) }
-                }
-                ForEach(days, id: \.date) { day in
-                    Section(Self.name(day.date)) {
-                        ForEach(day.meetings) { meeting in
-                            NavigationLink(value: meeting.id) { MeetingRow(meeting: meeting) }
-                                .swipeActions { Button(tr("Delete"), systemImage: "trash") { goner = meeting }.tint(Ink.recordFill) }
-                        }
+                SetupCards(openSettings: openSettings)
+                if let newest = meetings.first {
+                    ZStack {
+                        // The link of a list would draw its arrow beside the card.
+                        NavigationLink(value: newest.id) { EmptyView() }.opacity(0)
+                        NewestMeeting(meeting: newest)
                     }
+                    .modifier(MeetingDeeds(meeting: newest)).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 8, trailing: 20))
+                }
+                if meetings.count > 2 { TipView(model.sync.isOn ? AnyTip(PullTip()) : AnyTip(SwipeTip())).listRowSeparator(.hidden) }
+                ForEach(Self.days(meetings.dropFirst()), id: \.date) { day in
+                    Section(Self.name(day.date)) { ForEach(day.meetings) { MeetingLink(meeting: $0) } }
                 }
             }
             .listStyle(.plain)
-            .overlay {
-                if !search.isEmpty {
-                    if days.isEmpty { ContentUnavailableView.search(text: search) }
-                } else if model.meetings.isEmpty { Welcome() }
+            .overlay { if model.meetings.isEmpty, model.isSetUp { NoMeetings() } }
+            .refreshable {
+                PullTip().invalidate(reason: .actionPerformed)
+                await model.sync.now()
             }
-            .navigationTitle("Quorum")
+            .onChange(of: model.sync.lastRun) { PullTip.synced() }
+            .navigationTitle(tr("Meetings"))
             .navigationDestination(for: String.self) { MeetingView(id: $0) }
-            .searchable(text: $search, isPresented: $searches, prompt: tr("Search names and what was said"))
-            .task(id: Asked(text: search, isOpen: searches, meetings: model.meetings)) {
-                guard searches || !search.isEmpty else { return found = nil }
-                // Not at every letter of a word being typed.
-                if found != nil { try? await Task.sleep(for: .milliseconds(150)) }
-                guard !Task.isCancelled else { return }
-                // Already when the field opens, so that the transcripts are read before the first word is typed.
-                let result = await spoken.meetings(with: search, in: model.meetings, of: model.library)
-                if !Task.isCancelled { found = search.isEmpty ? nil : result }
+            .toolbar {
+                if model.sync.isOn { ToolbarItem(placement: .topBarTrailing) { SyncSign { openSettings(.sync) } } }
+                ToolbarItem(placement: .topBarTrailing) { Button(tr("Settings"), systemImage: "gearshape") { openSettings(.all) } }
             }
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Settings"), systemImage: "gearshape") { showsSettings = true } } }
-            // A bar, unlike an inset, fades the rows that pass under it.
-            .scrollEdgeEffectStyle(.hard, for: .bottom)
-            .safeAreaBar(edge: .bottom) { RecordButton().padding(.horizontal, 20).padding(.bottom, 8) }
         }
-        .onChange(of: model.opens, initial: true) {
-            guard let meeting = model.opens else { return }
-            (path, showsSettings, model.opens) = ([meeting], false, nil)
-        }
-        .sheet(isPresented: $showsSettings) { SettingsView() }
-        .fullScreenCover(isPresented: $model.showsRecording) { RecordingView() }
-        .confirmationDialog(tr("Delete this meeting?"), isPresented: .init(get: { goner != nil }, set: { if !$0 { goner = nil } }), titleVisibility: .visible, presenting: goner) { meeting in
-            Button(tr("Delete"), role: .destructive) { model.delete(meeting.id) }
-        } message: { Text(tr("The sound, the transcript and the minutes of “\($0.title)” are deleted from this phone for good.")) }
-        .alert("Quorum", isPresented: .init(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) { Button(tr("OK")) {} } message: { Text(model.alert ?? "") }
     }
 
-    private struct Asked: Equatable { var text: String, isOpen: Bool, meetings: [Meeting] }
-
-    private var days: [(date: Date, meetings: [Meeting])] {
-        let found = search.isEmpty ? nil : found
-        let shown = model.meetings.filter { $0.id != model.recording?.id && found?.contains($0.id) ?? true }
-        return Dictionary(grouping: shown) { Calendar.current.startOfDay(for: $0.startedAt) }.sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
+    private static func days(_ meetings: some Sequence<Meeting>) -> [(date: Date, meetings: [Meeting])] {
+        Dictionary(grouping: meetings) { Calendar.current.startOfDay(for: $0.startedAt) }.sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
     }
 
     private static func name(_ day: Date) -> String {
@@ -84,204 +54,215 @@ struct HomeView: View {
     }
 }
 
-/// What is still to be done from the last meetings, as on the first page of the Mac app.
-private struct StillOpen: View {
-    @Environment(PhoneModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var textSize
-    let open: (String) -> Void
-    @State private var tasks = OpenTasks()
-    /// A task that was just ticked stays for a moment, so that one sees what happened.
-    @State private var ticked: Set<String> = []
-    @State private var showsAll = false
-
-    /// The meetings below stay in sight.
-    private static let few = 3
-
-    var body: some View {
-        Group {
-            if !tasks.items.isEmpty {
-                Section {
-                    ForEach(showsAll ? tasks.items[...] : tasks.items.prefix(Self.few)) { row($0) }
-                    if tasks.items.count > Self.few {
-                        Button(showsAll ? tr("Show fewer") : tr("Show all \(tasks.items.count)")) { withMotion { showsAll.toggle() } }
-                            .font(.subheadline.weight(.medium)).foregroundStyle(Ink.mine)
-                    }
-                } header: {
-                    HStack {
-                        Text(tr("Still open"))
-                        Spacer()
-                        Text("\(tasks.items.count)").monospacedDigit()
-                    }
-                }
-            } else {
-                // Something has to be there for the task below to run.
-                Color.clear.frame(height: 0).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).accessibilityHidden(true)
-            }
-        }
-        .environment(\.defaultMinListRowHeight, 0)
-        .task(id: [model.meetings.map { "\($0.id) \($0.minutesID ?? "") \($0.title)" }.joined(), "\(model.jobs.count)"]) { await tasks.load(model.meetings, from: model.library) }
-    }
-
-    private func row(_ item: OpenTasks.Item) -> some View {
-        let done = ticked.contains(item.id)
-        return HStack(alignment: .top, spacing: 12) {
-            Button { finish(item) } label: {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(done ? Ink.fill : Ink.mine.opacity(0.7)).frame(minWidth: 32)
-                    .padding(.vertical, 10).contentShape(.rect)
-            }
-            .buttonStyle(.plain).padding(.vertical, -10).accessibilityLabel(tr("Not done")).accessibilityHint(item.action.task).sensoryFeedback(.success, trigger: done)
-            Button { open(item.meeting) } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.action.task).strikethrough(done).foregroundStyle(done ? AnyShapeStyle(Ink.quiet) : AnyShapeStyle(.primary)).lineLimit(textSize.isAccessibilitySize ? nil : 3)
-                    facts(item).font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-            }
-            .buttonStyle(.plain).accessibilityHint(tr("Open the meeting"))
-        }
-        .padding(.vertical, 2).alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
-    }
-
-    /// Who, by when and from which meeting; the name in the colour they speak in there.
-    private func facts(_ item: OpenTasks.Item) -> Text {
-        let rest = [item.action.due, item.title].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
-        guard let owner = item.action.owner, !owner.isEmpty else { return Text(rest) }
-        let color = model.meeting(item.meeting)?.color(of: owner) ?? Ink.quiet
-        return Text("\(Text(owner).foregroundStyle(color)) · \(rest)")
-    }
-
-    private func finish(_ item: OpenTasks.Item) {
-        guard ticked.insert(item.id).inserted else { return }
-        Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            withMotion {
-                do { try tasks.finish(item, in: model.library) } catch { model.alert = tr("The minutes could not be saved: \(error.localizedDescription)") }
-                ticked.remove(item.id)
-            }
-        }
-    }
-}
-
 extension Meeting {
     /// An owner has the colour of their voice, or of the first when several voices have their name.
     func color(of owner: String) -> Color? { speakerNames.filter { $0.value == owner }.keys.min().map(Ink.of) }
 }
 
-/// Searches names, notes and transcripts away from the main thread. What was read of a meeting is kept until its files change.
-private actor SpokenWords {
-    private var cache: [String: (changed: Date, transcript: String?, words: Query.Index)] = [:]
+/// Whether the Mac has the same meetings.
+private struct SyncSign: View {
+    @Environment(PhoneModel.self) private var model
+    let open: () -> Void
 
-    func meetings(with text: String, in meetings: [Meeting], of library: Library) -> Set<String> {
-        let query = Query(text)
-        var found: Set<String> = []
-        for meeting in meetings {
-            if Task.isCancelled { break }
-            let words = words(of: meeting, library)
-            if query.matches(([meeting.title, meeting.notes] + meeting.namedOthers).joined(separator: " ")) || words.map({ query.matches($0) }) == true { found.insert(meeting.id) }
+    var body: some View {
+        let sync = model.sync
+        Button(action: open) {
+            switch sync.state {
+            case .working: Image(systemName: "arrow.triangle.2.circlepath.icloud")
+            case .problem: Image(systemName: "exclamationmark.icloud").foregroundStyle(Ink.warning)
+            default: Image(systemName: sync.waiting > 0 ? "icloud.and.arrow.down" : "checkmark.icloud")
+            }
         }
-        return found
+        .accessibilityLabel(tr("Sync with the Mac"))
     }
+}
 
-    private func words(of meeting: Meeting, _ library: Library) -> Query.Index? {
-        let folder = library.folder(meeting.id).appending(path: "transcripts")
-        guard let changed = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { return nil }
-        if let known = cache[meeting.id], known.changed == changed, known.transcript == meeting.transcriptID { return known.words }
-        guard let transcript = library.chosenTranscript(meeting) else { return nil }
-        let words = Query.Index(transcript.turns.flatMap(\.words))
-        cache[meeting.id] = (changed, meeting.transcriptID, words)
-        return words
+/// What can be done to a meeting without opening it: by a swipe, or a long press.
+struct MeetingDeeds: ViewModifier {
+    @Environment(PhoneModel.self) private var model
+    let meeting: Meeting
+    @State private var deletes = false
+    @State private var sends = false
+
+    func body(content: Content) -> some View {
+        content
+            .swipeActions(edge: .trailing) { Button(tr("Delete"), systemImage: "trash") { deletes = true }.tint(Ink.recordFill) }
+            .swipeActions(edge: .leading) { if meeting.transcriptID != nil { Button(tr("Send"), systemImage: "paperplane") { sends = true }.tint(Ink.fill) } }
+            .contextMenu {
+                if meeting.transcriptID != nil { Button(tr("Send…"), systemImage: "paperplane") { sends = true } }
+                Button(tr("Delete"), systemImage: "trash", role: .destructive) { deletes = true }
+            }
+            .sheet(isPresented: $sends) { SendSheet(meeting: meeting) }
+            .confirmationDialog(tr("Delete this meeting?"), isPresented: $deletes, titleVisibility: .visible) {
+                Button(tr("Delete"), role: .destructive) { withMotion { model.delete(meeting.id) } }
+            } message: { Text(model.goodbye(meeting)) }
+    }
+}
+
+extension PhoneModel {
+    /// What deleting a meeting means.
+    func goodbye(_ meeting: Meeting) -> String {
+        sync.isOn ? tr("“\(meeting.title)” is deleted from this iPhone and from the Mac that syncs with it.")
+            : tr("The sound, the transcript and the minutes of “\(meeting.title)” are deleted from this phone for good.")
+    }
+}
+
+/// A meeting of a list.
+struct MeetingLink: View {
+    let meeting: Meeting
+
+    var body: some View {
+        NavigationLink(value: meeting.id) { MeetingRow(meeting: meeting) }.modifier(MeetingDeeds(meeting: meeting))
+            .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20))
+    }
+}
+
+/// The newest meeting: who spoke when, and what it was about.
+private struct NewestMeeting: View {
+    @Environment(PhoneModel.self) private var model
+    @Environment(OpenTasks.self) private var tasks
+    @Environment(\.dynamicTypeSize) private var textSize
+    let meeting: Meeting
+    @State private var peaks: [UInt8] = []
+    @State private var times: SpokenTimes?
+
+    var body: some View {
+        let open = tasks.items.count { $0.meeting == meeting.id }, people = meeting.namedOthers
+        VStack(alignment: .leading, spacing: 12) {
+            SpokenWave(mic: peaks, system: [], isRoom: true, voices: times, duration: meeting.duration).equatable().frame(height: 44)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(meeting.title).font(.title2.bold()).lineLimit(textSize.isAccessibilitySize ? nil : 3)
+                Text(tr("\(meeting.startedAt.dayAndTime), \(length(meeting.duration))")).font(.subheadline).foregroundStyle(Ink.quiet)
+            }
+            if model.jobs[meeting.id] != nil || !meeting.problems.isEmpty { MeetingState(meeting: meeting) } else if let summary = tasks.summaries[meeting.id], !summary.isEmpty {
+                Text(summary).foregroundStyle(.primary).lineSpacing(2).lineLimit(textSize.isAccessibilitySize ? nil : 3)
+            }
+            if open > 0 || !people.isEmpty {
+                HStack(spacing: 8) {
+                    People(meeting: meeting)
+                    Spacer(minLength: 0)
+                    if open > 0 { Tag(text: tr("\(open) to do"), symbol: "checklist", color: Ink.mine) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(18).background(Ink.mine.opacity(0.07), in: .rect(cornerRadius: 26)).contentShape(.rect(cornerRadius: 26))
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        .task(id: [meeting.id, meeting.transcriptID ?? "", "\(meeting.duration)"]) {
+            let file = model.library.peaks(meeting.id, "mic"), library = model.library, meeting = meeting
+            let read = await Task.detached { ((try? Data(contentsOf: file)).map(Array.init) ?? [], library.chosenTranscript(meeting).map { SpokenTimes($0.turns) }) }.value
+            if !Task.isCancelled { (peaks, times) = read }
+        }
+    }
+}
+
+/// Those with a name, as circles in the colours of their voices.
+private struct People: View {
+    let meeting: Meeting
+
+    var body: some View {
+        let named = meeting.speakerNames.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }
+        HStack(spacing: -6) {
+            ForEach(named.prefix(5), id: \.key) { speaker, name in
+                Avatar(name: name, color: Ink.of(speaker)).background(.background, in: .circle).overlay { Circle().strokeBorder(.background, lineWidth: 1.5) }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityElement().accessibilityLabel(named.map(\.value).joined(separator: ", "))
     }
 }
 
 private struct MeetingRow: View {
     @Environment(PhoneModel.self) private var model
+    @Environment(OpenTasks.self) private var tasks
     @Environment(\.dynamicTypeSize) private var textSize
     let meeting: Meeting
 
     var body: some View {
-        let job = model.jobs[meeting.id], isLarge = textSize.isAccessibilitySize
-        HStack(alignment: .top, spacing: 12) {
+        let isLarge = textSize.isAccessibilitySize, open = tasks.items.count { $0.meeting == meeting.id }
+        HStack(alignment: .top, spacing: 14) {
             // A recording that was cut off gets its length and its peaks together, after it is on the screen.
-            SoundFace(file: model.library.peaks(meeting.id, "mic")).id(meeting.duration)
+            SoundFace(file: model.library.peaks(meeting.id, "mic")).id(meeting.duration).frame(width: 48, height: 48).background(Ink.hover, in: .rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 3) {
                 Text(meeting.title).font(.body.weight(.semibold)).lineLimit(isLarge ? nil : 2)
-                if let job {
-                    HStack(spacing: 6) {
-                        ThinkingMark(size: 12, isOn: !job.waits)
-                        if job.waits { Text(job.stage) } else { ThinkingText(text: job.stage) }
-                    }
-                    .font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(isLarge ? nil : 1)
-                } else {
-                    Text(details).font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(isLarge ? nil : 1)
-                    if !meeting.problems.isEmpty {
-                        // A label of a list would push its words as far in as those of the other rows.
-                        HStack(spacing: 4) {
-                            Image(systemName: "exclamationmark.triangle.fill").imageScale(.small).accessibilityHidden(true)
-                            Text(tr("Needs a look"))
-                        }
-                        .font(.subheadline).foregroundStyle(Ink.warning)
-                    }
+                if model.jobs[meeting.id] != nil || !meeting.problems.isEmpty { MeetingState(meeting: meeting) } else if let summary = tasks.summaries[meeting.id], !summary.isEmpty {
+                    Text(summary).font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(isLarge ? nil : 2)
                 }
+                HStack(spacing: 10) {
+                    Text(tr("\(meeting.startedAt.time), \(length(meeting.duration))"))
+                    if open > 0 { Label("\(open)", systemImage: "checklist").labelStyle(Counted()).foregroundStyle(Ink.mine).accessibilityLabel(tr("\(open) to do")) }
+                }
+                .font(.footnote).foregroundStyle(Ink.quiet).monospacedDigit()
             }
         }
-        .padding(.vertical, 4).alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 62 }
     }
 
-    private var details: String {
-        ([meeting.startedAt.time, length(meeting.duration)] + [meeting.namedOthers.joined(separator: ", ")]).filter { !$0.isEmpty }.joined(separator: " · ")
+    private struct Counted: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 3) {
+                configuration.icon.imageScale(.small)
+                configuration.title
+            }
+        }
+    }
+}
+
+/// What is being done with a meeting, or that something went wrong.
+private struct MeetingState: View {
+    @Environment(PhoneModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
+    let meeting: Meeting
+
+    var body: some View {
+        if let job = model.jobs[meeting.id] {
+            HStack(spacing: 6) {
+                ThinkingMark(size: 12, isOn: !job.waits)
+                if job.waits { Text(job.stage) } else { ThinkingText(text: job.stage) }
+            }
+            .font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 1)
+        } else {
+            // A label of a list would push its words as far in as those of the other rows.
+            HStack(spacing: 4) {
+                Image(systemName: "exclamationmark.triangle.fill").imageScale(.small).accessibilityHidden(true)
+                Text(tr("Needs a look"))
+            }
+            .font(.subheadline).foregroundStyle(Ink.warning)
+        }
+    }
+}
+
+extension Date {
+    /// "Today 11:05", "Fri, 8 Jan, 11:05"
+    var dayAndTime: String {
+        if Calendar.current.isDateInToday(self) { return tr("Today at \(time)") }
+        if Calendar.current.isDateInYesterday(self) { return tr("Yesterday at \(time)") }
+        return formatted(Date.FormatStyle(locale: L10n.locale).weekday(.abbreviated).day().month(.abbreviated).hour().minute())
     }
 }
 
 /// "17 min"
 func length(_ seconds: Double) -> String { seconds < 60 ? tr("\(Int(seconds)) s") : tr("\(Int((seconds / 60).rounded())) min") }
 
-private struct RecordButton: View {
-    @Environment(PhoneModel.self) private var model
-
-    var body: some View {
-        if let recording = model.recording {
-            Button { model.showsRecording = true } label: {
-                HStack(spacing: 10) {
-                    RecordDot()
-                    Text(tr("Recording")).fontWeight(.semibold).accessibilityHidden(true)
-                    Spacer()
-                    Elapsed(meter: recording.meter).fontWeight(.semibold)
-                    Image(systemName: "chevron.up").foregroundStyle(Ink.quiet).accessibilityHidden(true)
-                }
-                .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 36)
-            }
-            .buttonStyle(.glass)
-        } else {
-            Button(action: model.record) {
-                Label(tr("Record meeting"), systemImage: "largecircle.fill.circle").font(.headline).frame(maxWidth: .infinity, minHeight: 36)
-            }
-            .buttonStyle(.glassProminent).tint(Ink.recordFill)
-        }
-    }
-}
-
 /// What is still missing before a recording becomes minutes, each with the one button that brings it.
 private struct SetupCards: View {
     @Environment(PhoneModel.self) private var model
-    let openSettings: () -> Void
+    let openSettings: (SettingsView.Page) -> Void
 
     var body: some View {
         if !model.hasModels { ModelCard().listRowSeparator(.hidden) }
         if model.writer == nil {
-            Card(symbol: "sparkles", title: tr("Choose who writes the minutes"), text: tr("An AI online of yours, such as Gemini, or any address that speaks the API of OpenAI.")) {
-                Button(tr("Choose an AI"), action: openSettings).buttonStyle(.bordered)
+            let hasApple = AppleWriter.problem(language: model.settings.minutesLanguage) == nil
+            Card(symbol: "sparkles", title: tr("Choose who writes the minutes"), text: hasApple ? tr("Apple Intelligence writes on this iPhone, free and without the internet. An AI online writes better.")
+                : tr("An AI online of yours, such as Gemini, or any address that speaks the API of OpenAI.")) {
+                HStack {
+                    if hasApple { Button(tr("Use Apple Intelligence")) { withMotion { model.useApple(true) } }.buttonStyle(.borderedProminent).tint(Ink.fill) }
+                    Button(tr("Choose an AI")) { openSettings(.writers) }.buttonStyle(.bordered)
+                }
             }
             .listRowSeparator(.hidden)
         }
         // Under the cards; without them it stands in the middle of the page.
         if model.meetings.isEmpty, !model.isSetUp { NoMeetings().listRowSeparator(.hidden) }
     }
-}
-
-private struct Welcome: View {
-    @Environment(PhoneModel.self) private var model
-
-    var body: some View { if model.isSetUp { NoMeetings() } }
 }
 
 private struct NoMeetings: View {

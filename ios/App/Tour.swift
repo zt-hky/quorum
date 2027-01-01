@@ -1,0 +1,234 @@
+import AVFoundation
+import QuorumCore
+import SwiftUI
+
+/// What opens at the first start, and again from Settings: one idea on a page, and one large button under the thumb.
+struct Tour: View {
+    enum Page: Int, CaseIterable { case meet, record, words, writer, everywhere, ready }
+
+    /// What a button of the page does.
+    private struct Deed {
+        let title: String
+        let act: () -> Void
+
+        init(_ title: String, _ act: @escaping () -> Void) {
+            self.title = title
+            self.act = act
+        }
+    }
+
+    @Environment(PhoneModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var textSize
+    private let openSample: (String) -> Void
+    @State private var page = Page.meet
+    /// The settings opened from here, over the tour: it goes on where it was.
+    @State private var settings: SettingsView.Page?
+    @State private var microphone = AVAudioApplication.shared.recordPermission
+    /// Why the sample meeting could not be made.
+    @State private var problem: String?
+    /// Where the user goes from here; done once the tour is gone, which would be in the way of what opens.
+    @State private var next: (() -> Void)?
+
+    init(openSample: @escaping (String) -> Void) {
+        self.openSample = openSample
+        #if DEBUG
+            _page = State(initialValue: Self.first)
+        #endif
+    }
+
+    #if DEBUG
+        /// The page the pictures begin with.
+        static var first = Page.meet
+    #endif
+
+    /// Neither finished nor skipped yet.
+    static var isDue: Bool { !UserDefaults.quorum.bool(forKey: "toured") }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            top
+            TabView(selection: $page) {
+                ForEach(Page.allCases, id: \.self) { content($0).tag($0) }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            dots
+            buttons
+        }
+        .background(Color(uiColor: .systemBackground)).tint(Ink.mine)
+        .sheet(item: $settings) { SettingsView(page: $0) }
+        // The user may have been to the Settings of the iPhone.
+        .onChange(of: phase) { microphone = AVAudioApplication.shared.recordPermission }
+        .onChange(of: page) { AccessibilityNotification.ScreenChanged().post() }
+        .onDisappear { next?() }
+    }
+
+    private var top: some View {
+        HStack {
+            if page != .meet {
+                Button(tr("Back"), systemImage: "chevron.left") { go(Page(rawValue: page.rawValue - 1)!) }
+                    .labelStyle(.iconOnly).font(.headline).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+            }
+            Spacer()
+            // On the last page "Start" does the same.
+            if page != .ready {
+                Button { leave() } label: { Text(tr("Skip the introduction")).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+            }
+        }
+        .frame(minHeight: 44).padding(.horizontal, 16)
+    }
+
+    private func content(_ one: Page) -> some View {
+        let said = words(of: one)
+        return GeometryReader { area in
+            ScrollView {
+                VStack(spacing: 20) {
+                    // Very large words need the room of the drawing.
+                    if !textSize.isAccessibilitySize {
+                        TourScene(page: one, isShown: page == one).frame(height: min(area.size.height * 0.58, 340))
+                    }
+                    VStack(spacing: 10) {
+                        Text(said.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+                        Text(said.text).foregroundStyle(Ink.quiet)
+                    }
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    state(of: one)
+                }
+                .padding(.horizontal, 24).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: area.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private func words(of page: Page) -> (title: String, text: String) {
+        switch page {
+        case .meet: (tr("Put the phone on the table"), tr("Quorum records the meeting, writes down what is said and turns it into minutes."))
+        case .record: (tr("One button records"), tr("It goes on while the phone is locked. The star marks a moment that matters."))
+        case .words: (tr("The words stay on this iPhone"), tr("Two speech models turn sound into words here, without the internet. They are fetched once."))
+        case .writer: (tr("Choose who writes the minutes"), tr("Apple Intelligence writes on this iPhone. An AI online writes better, and gets the words of the meeting, never the sound."))
+        case .everywhere: (tr("On the Mac too"), tr("Sync through a folder in iCloud Drive. Minutes can also go to Notion, Apple Notes and Reminders."))
+        case .ready: (tr("You are ready"), tr("“Record meeting” is always at the bottom of the app."))
+        }
+    }
+
+    /// What is settled already, or what stands in the way.
+    @ViewBuilder private func state(of page: Page) -> some View {
+        switch page {
+        case .meet: EmptyView()
+        case .record:
+            switch microphone {
+            case .granted: settled(tr("The microphone is allowed"))
+            case .denied: warning(tr("Quorum may not use the microphone. Allow it in Settings → Apps → Quorum."))
+            default: EmptyView()
+            }
+        case .words:
+            // The card has the progress, the way to stop it and why it failed.
+            if model.hasModels { settled(tr("The speech models are here")) } else if isFetching { ModelCard() }
+        case .writer:
+            if let writer = model.writer { settled(tr("\(writer.writerName) writes your minutes")) }
+        case .everywhere:
+            if model.sync.isOn { settled(tr("Sync is on")) }
+        case .ready:
+            if let problem { warning(problem) }
+        }
+    }
+
+    private func settled(_ text: String) -> some View {
+        Label(text, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).foregroundStyle(Ink.done)
+    }
+
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Ink.warning)
+    }
+
+    /// The download runs, or ended badly.
+    private var isFetching: Bool {
+        model.wanted.contains {
+            switch model.models.status[$0.id] {
+            case .downloading, .failed: true
+            default: false
+            }
+        }
+    }
+
+    private var dots: some View {
+        HStack(spacing: 7) {
+            ForEach(Page.allCases, id: \.self) { one in
+                Capsule().fill(one == page ? Ink.mine : Ink.quiet.opacity(0.3)).frame(width: one == page ? 20 : 7, height: 7)
+            }
+        }
+        .animation(Motion.spring, value: page)
+        .padding(.vertical, 12)
+        .accessibilityElement()
+        .accessibilityLabel(tr("Page \(page.rawValue + 1) of \(Page.allCases.count)"))
+        .accessibilityAdjustableAction { direction in
+            if let other = Page(rawValue: page.rawValue + (direction == .increment ? 1 : -1)) { go(other) }
+        }
+    }
+
+    private var buttons: some View {
+        let (main, other) = deeds
+        return VStack(spacing: 4) {
+            Button(action: main.act) {
+                Text(main.title).font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.glassProminent).tint(Ink.fill)
+            // Its room stays when there is none, or the large button would move from page to page.
+            Button { other?.act() } label: {
+                Text(other?.title ?? " ").font(.subheadline.weight(.medium)).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+            }
+            .opacity(other == nil ? 0 : 1).disabled(other == nil).accessibilityHidden(other == nil)
+        }
+        // Larger would push the page away.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .padding(.horizontal, 24).padding(.bottom, 4)
+    }
+
+    /// The large button of the page, and the smaller one under it.
+    private var deeds: (Deed, Deed?) {
+        let onward = Deed(tr("Continue")) { if let after = Page(rawValue: page.rawValue + 1) { go(after) } }
+        let later = Deed(tr("Later"), onward.act)
+        switch page {
+        case .meet: return (onward, nil)
+        case .record:
+            return (microphone == .undetermined ? Deed(tr("Allow microphone"), askMicrophone) : onward, nil)
+        case .words:
+            if model.hasModels || isFetching { return (onward, nil) }
+            let bytes = model.wanted.filter { model.models.status[$0.id] != .ready }.reduce(0) { $0 + $1.bytes }
+            return (Deed(tr("Download \(bytes.formatted(.byteCount(style: .file).locale(L10n.locale)))")) { model.wanted.forEach { model.models.download($0) } }, later)
+        case .writer:
+            if model.writer != nil { return (onward, nil) }
+            let choose = Deed(tr("Choose an AI")) { settings = .writers }
+            return AppleWriter.problem(language: model.settings.minutesLanguage) == nil ? (Deed(tr("Use Apple Intelligence")) { model.useApple(true) }, choose) : (choose, later)
+        case .everywhere:
+            return model.sync.isOn ? (onward, nil) : (Deed(tr("Set up sync")) { settings = .sync }, later)
+        case .ready:
+            return (Deed(tr("Start")) { leave() }, Deed(tr("Look around with a sample meeting"), look))
+        }
+    }
+
+    private func go(_ other: Page) { withMotion { page = other } }
+
+    private func askMicrophone() {
+        Task {
+            let allowed = await AVAudioApplication.requestRecordPermission()
+            microphone = AVAudioApplication.shared.recordPermission
+            // A refusal stays on the page, which says how to change it.
+            if allowed, page == .record { go(.words) }
+        }
+    }
+
+    private func look() {
+        do {
+            let meeting = try Sample.make(in: model.library)
+            leave { openSample(meeting.id) }
+        } catch { problem = error.localizedDescription }
+    }
+
+    private func leave(then: (() -> Void)? = nil) {
+        UserDefaults.quorum.set(true, forKey: "toured")
+        next = then
+        dismiss()
+    }
+}

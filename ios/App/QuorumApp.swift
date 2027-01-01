@@ -1,5 +1,6 @@
 import QuorumCore
 import SwiftUI
+import TipKit
 
 @main
 struct QuorumApp: App {
@@ -7,6 +8,11 @@ struct QuorumApp: App {
     @State private var model: PhoneModel
 
     init() {
+        #if DEBUG
+            if !Demo.isPicture { Tips.begin() }
+        #else
+            Tips.begin()
+        #endif
         #if DEBUG
             _model = State(initialValue: Demo.asked ?? PhoneModel())
         #else
@@ -36,7 +42,7 @@ struct QuorumApp: App {
         #if DEBUG
             Demo.view
         #else
-            HomeView()
+            RootView()
         #endif
     }
 }

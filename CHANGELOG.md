@@ -6,7 +6,10 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 
 **New**
 
-- An iPhone app, still being tried out. It records the room with the microphone, writes down the words on the phone, and an AI online of yours writes the minutes. It looks and reads like the Mac app: open tasks, the sound coloured by speaker, and the light of an AI at work. A Live Activity shows the recording in the Dynamic Island and on the Lock Screen, with buttons to mark a moment and to stop, and a recording begins from Control Center, the Lock Screen, the Action button, a widget or Siri. It is built with Xcode; see [CONTRIBUTING](CONTRIBUTING.md).
+- An iPhone app, still being tried out. It records the room with the microphone, writes down the words on the phone, and Apple Intelligence on the phone or an AI online of yours writes the minutes. Meetings, open tasks and search each have a tab, and an introduction shows the way at the first start. It looks and reads like the Mac app: open tasks, the sound coloured by speaker, and the light of an AI at work. A Live Activity shows the recording in the Dynamic Island and on the Lock Screen, with buttons to mark a moment and to stop, and a recording begins from Control Center, the Lock Screen, the Action button, a widget or Siri. It is built with Xcode; see [CONTRIBUTING](CONTRIBUTING.md).
+
+- Sync between the Mac and the iPhone through a folder in iCloud Drive: Settings → Share → Sync. Meetings with their sound, transcripts, minutes, notes and deletions reach the other device, and edits made on both are merged. See [the iPhone page](docs/iphone.md).
+- The iPhone sends minutes to Notion and Apple Reminders like the Mac, and to Apple Notes and other apps through the share sheet.
 
 **Fixed**
 

@@ -12,6 +12,10 @@
 		9DAEC4217BF6F36727AB46A8 /* LiveTranscript.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E8FD543E46E71EB4D28F3C /* LiveTranscript.swift */; };
 		0C740976E80CB4D9885873CF /* LocalEngines.swift in Sources */ = {isa = PBXBuildFile; fileRef = B020A14AB416499F490B03DB /* LocalEngines.swift */; };
 		0BF0BA36BA4C99375FCB342C /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532DF12E0EAC7D3BF7AE4F1C /* Look.swift */; };
+		D342D4716737E824B323A947 /* AppleReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0546C9728B7CF172A068CD /* AppleReminders.swift */; };
+		EDEFC2E2E086BCEF4FE0C636 /* OutputParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09900A620DCBEB1E56673D90 /* OutputParts.swift */; };
+		BA98F0995C2494D0068F7554 /* Sending.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18CD5714D47E140DC7AC8118 /* Sending.swift */; };
+		62B6479B819C870AF53D00E2 /* Syncing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 185944F7C482EF0D6008C9C8 /* Syncing.swift */; };
 		0EC77D49507890A203B9B4A1 /* OpenTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5EBC30C39AED3D6CC4A5A7 /* OpenTasks.swift */; };
 		6BAB9461CFF782B4F2AE8C79 /* SpokenWave.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F9EAA8E03DA2E285E46429 /* SpokenWave.swift */; };
 		36104C64611DA58F5B5EAA5B /* Thinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6D236020CEE79B3F9B9B63D /* Thinking.swift */; };
@@ -36,6 +40,10 @@
 		E3E8FD543E46E71EB4D28F3C /* LiveTranscript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveTranscript.swift; path = ../Sources/Quorum/LiveTranscript.swift; sourceTree = "<group>"; };
 		B020A14AB416499F490B03DB /* LocalEngines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalEngines.swift; path = ../Sources/Quorum/LocalEngines.swift; sourceTree = "<group>"; };
 		532DF12E0EAC7D3BF7AE4F1C /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Look.swift; path = ../Sources/Quorum/Look.swift; sourceTree = "<group>"; };
+		2E0546C9728B7CF172A068CD /* AppleReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleReminders.swift; path = ../Sources/Quorum/AppleReminders.swift; sourceTree = "<group>"; };
+		09900A620DCBEB1E56673D90 /* OutputParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OutputParts.swift; path = ../Sources/Quorum/OutputParts.swift; sourceTree = "<group>"; };
+		18CD5714D47E140DC7AC8118 /* Sending.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Sending.swift; path = ../Sources/Quorum/Sending.swift; sourceTree = "<group>"; };
+		185944F7C482EF0D6008C9C8 /* Syncing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Syncing.swift; path = ../Sources/Quorum/Syncing.swift; sourceTree = "<group>"; };
 		7D5EBC30C39AED3D6CC4A5A7 /* OpenTasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenTasks.swift; path = ../Sources/Quorum/OpenTasks.swift; sourceTree = "<group>"; };
 		02F9EAA8E03DA2E285E46429 /* SpokenWave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpokenWave.swift; path = ../Sources/Quorum/SpokenWave.swift; sourceTree = "<group>"; };
 		D6D236020CEE79B3F9B9B63D /* Thinking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Thinking.swift; path = ../Sources/Quorum/Thinking.swift; sourceTree = "<group>"; };
@@ -104,6 +112,10 @@
 				B020A14AB416499F490B03DB,
 				D6D236020CEE79B3F9B9B63D,
 				02F9EAA8E03DA2E285E46429,
+				2E0546C9728B7CF172A068CD,
+				09900A620DCBEB1E56673D90,
+				18CD5714D47E140DC7AC8118,
+				185944F7C482EF0D6008C9C8,
 				7D5EBC30C39AED3D6CC4A5A7,
 				532DF12E0EAC7D3BF7AE4F1C,
 			);
@@ -252,6 +264,10 @@
 				0C740976E80CB4D9885873CF,
 				36104C64611DA58F5B5EAA5B,
 				6BAB9461CFF782B4F2AE8C79,
+				D342D4716737E824B323A947,
+				EDEFC2E2E086BCEF4FE0C636,
+				BA98F0995C2494D0068F7554,
+				62B6479B819C870AF53D00E2,
 				0EC77D49507890A203B9B4A1,
 				0BF0BA36BA4C99375FCB342C,
 			);
@@ -358,7 +374,7 @@
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -375,7 +391,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";

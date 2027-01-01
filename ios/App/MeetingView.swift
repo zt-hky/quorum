@@ -1,6 +1,6 @@
 import QuorumCore
 import SwiftUI
-import UniformTypeIdentifiers
+import TipKit
 
 /// One meeting: its minutes, its words and the notes, over a player of the sound.
 struct MeetingView: View {
@@ -22,6 +22,7 @@ struct MeetingView: View {
     @State private var renames = false
     @State private var title = ""
     @State private var deletes = false
+    @State private var sends = false
 
     #if DEBUG
         /// The page the pictures begin with.
@@ -34,6 +35,9 @@ struct MeetingView: View {
             content(meeting, job)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { tools(meeting) }
+                // The page has a bar of its own for the thumb.
+                .toolbarVisibility(.hidden, for: .tabBar)
+                .sheet(isPresented: $sends) { SendSheet(meeting: meeting) }
                 .alert(tr("Rename the meeting"), isPresented: $renames) {
                     TextField(tr("Title"), text: $title)
                     Button(tr("Cancel"), role: .cancel) {}
@@ -47,20 +51,24 @@ struct MeetingView: View {
                         dismiss()
                         model.delete(id)
                     }
-                } message: { Text(tr("The sound, the transcript and the minutes of “\(meeting.title)” are deleted from this phone for good.")) }
+                } message: { Text(model.goodbye(meeting)) }
                 .confirmationDialog(tr("Write down the words again?"), isPresented: $replaces, titleVisibility: .visible) {
                     Button(tr("Write down the words again"), role: .destructive) { work(again: true, write: false) }
                 } message: { Text(tr("What you corrected in the transcript is replaced.")) }
                 // Again at every step of the work: a new result often has the ID of the one before it.
-                .task(id: [meeting.transcriptID, meeting.minutesID, job?.stage, meeting.state.rawValue, "\(model.recording == nil) \(misses)"]) {
+                .task(id: [meeting.transcriptID, meeting.minutesID, job?.stage, meeting.state.rawValue, "\(model.recording == nil) \(misses) \(model.synced)"]) {
                     // A cut recording is mended first, and a running one needs the microphone.
-                    if meeting.state != .recording, model.recording == nil { model.player.open(id, model.library.audio(id, "mic")) }
+                    if meeting.state != .recording, model.recording == nil { model.player.open(id, ["mic", "system"].compactMap { model.library.sound(id, $0) }) }
                     await load(meeting)
                 }
+                .onAppear { SwipeTip.meetingOpened() }
                 .onDisappear {
                     model.flush()
                     if model.player.meeting == id { model.player.pause() }
                 }
+        } else {
+            // It was deleted on the Mac.
+            Color.clear.onAppear { dismiss() }
         }
     }
 
@@ -90,7 +98,9 @@ struct MeetingView: View {
         }
         .safeAreaBar(edge: .bottom) {
             Group {
-                if model.recording == nil { PlayerBar(meeting: meeting, transcript: transcript) } else { Text(Self.busy).font(.footnote).foregroundStyle(Ink.quiet).frame(maxWidth: .infinity) }
+                if model.recording != nil { Text(Self.busy).font(.footnote).foregroundStyle(Ink.quiet).frame(maxWidth: .infinity) } else if model.library.sound(id, "mic") != nil {
+                    PlayerBar(meeting: meeting, transcript: transcript)
+                }
             }
             .padding(.horizontal, 16).padding(.bottom, 6)
         }
@@ -169,13 +179,10 @@ struct MeetingView: View {
 
     @ViewBuilder private func minutes(_ meeting: Meeting, _ job: PhoneModel.Job?) -> some View {
         if let run {
-            MinutesPage(minutes: run.minutes, meeting: meeting, play: play) { i in
-                var new = run
-                new.minutes.body[i].done.toggle()
-                save {
-                    try model.library.save(new, in: id)
-                    self.run = new
-                }
+            MinutesPage(minutes: run.minutes, meeting: meeting, hasSound: model.library.sound(id, "mic") != nil, play: play) { i in
+                var new = run.minutes
+                new.body[i].done.toggle()
+                save { self.run = try model.library.edit(run, to: new, in: id) }
             }
         } else if job == nil, loaded {
             if transcript == nil, !model.hasModels { ModelCard() } else if model.writer == nil { Text(tr("Choose an AI in Settings, and it writes the minutes here.")).foregroundStyle(Ink.quiet) } else {
@@ -186,11 +193,8 @@ struct MeetingView: View {
 
     @ViewBuilder private func words(_ meeting: Meeting, _ job: PhoneModel.Job?) -> some View {
         if let transcript {
-            TranscriptPage(transcript: transcript, meeting: meeting, play: play) { new in
-                save {
-                    try model.library.save(new, in: id)
-                    self.transcript = new
-                }
+            TranscriptPage(transcript: transcript, meeting: meeting, play: play) { shown, turn, text in
+                save { self.transcript = try model.library.correct(turn, of: shown, to: text, in: id) }
             }
         } else if job == nil, loaded {
             if model.hasModels {
@@ -210,7 +214,10 @@ struct MeetingView: View {
     /// What could not be saved does not stay on the page either: it is read again.
     private func save(_ work: () throws -> Void) {
         edits += 1
-        do { try work() } catch {
+        do {
+            try work()
+            model.sync.soon()
+        } catch {
             misses += 1
             model.alert = error.localizedDescription
         }
@@ -219,13 +226,7 @@ struct MeetingView: View {
     @ToolbarContentBuilder private func tools(_ meeting: Meeting) -> some ToolbarContent {
         let isBusy = model.jobs[id] != nil
         ToolbarItem(placement: .topBarTrailing) {
-            Menu(tr("Share"), systemImage: "square.and.arrow.up") {
-                ForEach([ExportFormat.pdf, .docx, .md]) { format in share(meeting, format, format.name) }
-                    .disabled(run == nil && transcript == nil && meeting.notes.isEmpty)
-                Divider()
-                share(meeting, nil, tr("Audio"))
-            }
-            .disabled(meeting.state == .recording)
+            Button(tr("Send"), systemImage: "paperplane") { sends = true }.disabled(meeting.state == .recording)
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu(tr("More"), systemImage: "ellipsis") {
@@ -240,18 +241,13 @@ struct MeetingView: View {
                     Button(transcript == nil ? tr("Write down the words") : tr("Write down the words again"), systemImage: "waveform") {
                         if transcript?.edited == true { replaces = true } else { work(again: true, write: false) }
                     }
-                    .disabled(!model.hasModels)
+                    .disabled(!model.hasModels || model.library.sound(id, "mic") == nil)
                 }
                 .disabled(isBusy)
                 Divider()
                 Button(tr("Delete"), systemImage: "trash", role: .destructive) { deletes = true }
             }
         }
-    }
-
-    private func share(_ meeting: Meeting, _ format: ExportFormat?, _ name: String) -> some View {
-        ShareLink(item: SharedFile(format: format, meeting: meeting, minutes: run?.minutes, transcript: transcript, sound: model.library.audio(id, "mic")),
-                  preview: SharePreview(meeting.title)) { Text(name) }
     }
 
     /// Minutes that are there already are written again as the kind chosen.
@@ -261,41 +257,6 @@ struct MeetingView: View {
             model.update(id) { $0.kind = kind }
             if run != nil { work(write: true) }
         })
-    }
-}
-
-/// A file that is made when somebody takes it: a document, or without a `format` the sound.
-private struct SharedFile: Transferable {
-    let format: ExportFormat?, meeting: Meeting, minutes: Minutes?, transcript: Transcript?, sound: URL
-
-    static var transferRepresentation: some TransferRepresentation {
-        made(.pdf)
-        made(.docx)
-        made(.md)
-        made(nil)
-    }
-
-    /// Each under its own type: apps offer themselves by it.
-    private static func made(_ format: ExportFormat?) -> some TransferRepresentation<SharedFile> {
-        let type: UTType = if let format { UTType(filenameExtension: format.rawValue, conformingTo: format == .md ? .text : .data) ?? .data } else { .wav }
-        return FileRepresentation<SharedFile>(exportedContentType: type) { try SentTransferredFile($0.file()) }
-            .suggestedFileName { $0.name }
-            .exportingCondition { $0.format == format }
-    }
-
-    private var name: String { "\(ExportFormat.fileName(meeting)).\(format?.rawValue ?? "wav")" }
-
-    /// In the folder that goes together with the meeting.
-    private func file() throws -> URL {
-        let folder = Library.mailFolder(meeting.id), url = folder.appending(path: name)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let format {
-            try format.data(meeting, minutes: minutes, transcript: transcript, notes: true).write(to: url, options: .atomic)
-        } else if !FileManager.default.fileExists(atPath: url.path) {
-            // A second name for the same file: an hour of sound is 115 MB.
-            try FileManager.default.linkItem(at: sound, to: url)
-        }
-        return url
     }
 }
 
@@ -340,18 +301,20 @@ private struct Problems: View {
 
 private struct MinutesPage: View {
     @Environment(\.dynamicTypeSize) private var size
-    let minutes: Minutes, meeting: Meeting
+    let minutes: Minutes, meeting: Meeting, hasSound: Bool
     let play: (Double) -> Void
     let tick: (Int) -> Void
 
     var body: some View {
         let blocks = minutes.body, numbers = Minutes.Block.numbers(blocks)
         VStack(alignment: .leading, spacing: 10) {
+            TipView(TimeTip())
             ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
                 row(block, i, numbers[i]).padding(.leading, CGFloat(block.indent) * 18).padding(.top, block.kind.isHeading && i > 0 ? 14 : 0)
             }
         }
         .lineSpacing(3).textSelection(.enabled)
+        .onAppear { if hasSound, blocks.contains(where: { $0.t != nil }) { TimeTip.minutesShown() } }
     }
 
     @ViewBuilder private func row(_ block: Minutes.Block, _ i: Int, _ number: Int) -> some View {
@@ -368,7 +331,7 @@ private struct MinutesPage: View {
             }
             .font(.title3.bold()).accessibilityAddTraits(.isHeader)
         case .subheading: text(block).font(.headline).accessibilityAddTraits(.isHeader)
-        case .paragraph: line(block) { text(block) }
+        case .paragraph: line(block) { text(block).font(isLead(i) ? .title3 : .body) }
         case .bullet: line(block) { marked("•", block) }
         case .numbered: line(block) { marked("\(number).", block) }
         case .quote: text(block).foregroundStyle(Ink.quiet).padding(.leading, 12).overlay(alignment: .leading) { Capsule().fill(.quaternary).frame(width: 3) }
@@ -377,6 +340,9 @@ private struct MinutesPage: View {
         case .table: table(block.rows)
         }
     }
+
+    /// The first words under "Summary", which many read and nothing else.
+    private func isLead(_ i: Int) -> Bool { i > 0 && minutes.body[i - 1].kind == .heading && minutes.body[i - 1].part == .summary }
 
     /// "1/3": how many of the tasks of this section are done.
     private func tasks(under heading: Int) -> String? {
@@ -409,7 +375,7 @@ private struct MinutesPage: View {
             .buttonStyle(.plain).padding(-8).accessibilityLabel(block.text.plain).accessibilityAddTraits(block.done ? .isSelected : []).sensoryFeedback(.selection, trigger: block.done)
             VStack(alignment: .leading, spacing: 6) {
                 text(block).strikethrough(block.done).foregroundStyle(block.done ? Ink.quiet : .primary)
-                let owner = block.owner ?? "", due = due(block)
+                let owner = block.owner ?? "", due = block.action.dayText
                 if !owner.isEmpty || !due.isEmpty {
                     let tags = Group {
                         if !owner.isEmpty { Tag(text: owner, symbol: "person.fill", color: meeting.color(of: owner) ?? Ink.mine) }
@@ -422,10 +388,6 @@ private struct MinutesPage: View {
                 }
             }
         }
-    }
-
-    private func due(_ block: Minutes.Block) -> String {
-        block.action.day?.formatted(Date.FormatStyle(locale: L10n.locale).weekday(.abbreviated).day().month(.abbreviated)) ?? block.due ?? ""
     }
 
     private func table(_ rows: [[RichText]]) -> some View {
@@ -490,16 +452,20 @@ private struct TranscriptPage: View {
 
     let transcript: Transcript, meeting: Meeting
     let play: (Double) -> Void
-    let save: (Transcript) -> Void
+    let save: (_ shown: Transcript, _ turn: Turn, _ text: String) -> Void
     @State private var speaker: String?
     @State private var name = ""
     @State private var edit: Edit?
-    @State private var corrected: Transcript?
+    @State private var corrected: (edit: Edit, text: String)?
     /// The turn that is heard.
     @State private var now: Int?
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 18) { ForEach(transcript.turns) { row($0) } }
+        LazyVStack(alignment: .leading, spacing: 18) {
+            TipView(NameTip())
+            ForEach(transcript.turns) { row($0) }
+        }
+            .onAppear { if Set(transcript.turns.map(\.speaker)).count > 1 { NameTip.speakersShown() } }
             .background { Follower(turns: transcript.turns, now: $now) }
             .alert(tr("Who is this?"), isPresented: .init(get: { speaker != nil }, set: { if !$0 { speaker = nil } }), presenting: speaker) { speaker in
                 TextField(tr("Name"), text: $name)
@@ -508,16 +474,10 @@ private struct TranscriptPage: View {
             }
             // Saved once the sheet is gone, which would be in the way of a message that it failed.
             .sheet(item: $edit, onDismiss: {
-                if let corrected { save(corrected) }
+                if let corrected { save(corrected.edit.transcript, corrected.edit.turn, corrected.text) }
                 corrected = nil
             }) { edit in
-                TurnEditor(edit.turn.text) { text in
-                    var new = edit.transcript
-                    guard let i = new.turns.firstIndex(where: { $0.id == edit.turn.id }) else { return }
-                    new.turns[i].setText(text)
-                    new.edited = true
-                    corrected = new
-                }
+                TurnEditor(edit.turn.text) { corrected = (edit, $0) }
             }
     }
 
@@ -653,39 +613,54 @@ private struct PlayerBar: View {
     @Environment(PhoneModel.self) private var model
     let meeting: Meeting, transcript: Transcript?
     @State private var peaks: [UInt8] = []
+    /// The other side of a call, from the Mac.
+    @State private var others: [UInt8] = []
     /// When each turn is said, to colour the sound.
     @State private var times: SpokenTimes?
     @State private var dragged: Double?
 
+    /// The steps and the speed, which few need all the time.
+    @State private var isOpen = false
+
     var body: some View {
         let player = model.player
-        VStack(spacing: 2) {
-            HStack(spacing: 10) {
-                Now(player: player, dragged: dragged)
-                Track(player: player, meeting: meeting, peaks: peaks, times: times, dragged: $dragged)
-                Text(clock(meeting.duration)).foregroundStyle(Ink.quiet).accessibilityHidden(true)
-            }
-            .font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1)
-            ZStack {
-                HStack(spacing: 20) {
-                    skip(-10, "gobackward.10", tr("Back 10 seconds"))
-                    Button(player.isPlaying ? tr("Pause") : tr("Play"), systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
-                        .labelStyle(.iconOnly).font(.title3).foregroundStyle(.white).frame(width: 44, height: 44).background(Ink.fill, in: .circle)
-                    skip(10, "goforward.10", tr("Forward 10 seconds"))
-                }
-                Menu {
-                    Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
-                        ForEach([0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.name($0)).tag($0) }
+        VStack(spacing: 4) {
+            HStack(spacing: 12) {
+                Button(player.isPlaying ? tr("Pause") : tr("Play"), systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
+                    .labelStyle(.iconOnly).font(.title3).foregroundStyle(.white).contentTransition(.symbolEffect(.replace)).frame(width: 46, height: 46).background(Ink.fill, in: .circle)
+                Track(player: player, meeting: meeting, peaks: (peaks, others), times: times, dragged: $dragged)
+                Button { withMotion { isOpen.toggle() } } label: {
+                    HStack(spacing: 4) {
+                        Now(player: player, dragged: dragged)
+                        Image(systemName: "chevron.up").imageScale(.small).foregroundStyle(Ink.quiet).rotationEffect(.degrees(isOpen ? 180 : 0))
                     }
-                } label: { Text(Self.name(player.rate)).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.primary).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
-                    .accessibilityLabel(tr("Speed")).accessibilityValue(Self.name(player.rate))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityLabel(isOpen ? tr("Fewer controls") : tr("More controls"))
+            }
+            if isOpen {
+                HStack {
+                    Text(clock(meeting.duration)).font(.footnote).monospacedDigit().foregroundStyle(Ink.quiet).frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityLabel(tr("Length \(clock(meeting.duration))"))
+                    skip(-10, "gobackward.10", tr("Back 10 seconds"))
+                    skip(10, "goforward.10", tr("Forward 10 seconds"))
+                    Menu {
+                        Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
+                            ForEach([0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.name($0)).tag($0) }
+                        }
+                    } label: { Text(Self.name(player.rate)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.primary).frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing) }
+                        .accessibilityLabel(tr("Speed")).accessibilityValue(Self.name(player.rate))
+                }
+                .padding(.horizontal, 8)
             }
         }
-        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6).glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 7).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 30))
         // Larger digits would leave the sound no room.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .task(id: meeting.duration) { peaks = (try? Data(contentsOf: model.library.peaks(meeting.id, "mic"))).map(Array.init) ?? [] }
+        .task(id: meeting.duration) {
+            peaks = (try? Data(contentsOf: model.library.peaks(meeting.id, "mic"))).map(Array.init) ?? []
+            others = (try? Data(contentsOf: model.library.peaks(meeting.id, "system"))).map(Array.init) ?? []
+        }
         .task(id: transcript?.turns) {
             guard let turns = transcript?.turns else { return times = nil }
             times = await Task.detached { SpokenTimes(turns) }.value
@@ -710,12 +685,12 @@ private struct Now: View {
 
 /// The whole recording from left to right, each stretch in the colour of who spoke. A finger on it chooses the moment.
 private struct Track: View {
-    let player: Player, meeting: Meeting, peaks: [UInt8], times: SpokenTimes?
+    let player: Player, meeting: Meeting, peaks: (mic: [UInt8], system: [UInt8]), times: SpokenTimes?
     @Binding var dragged: Double?
 
     var body: some View {
         GeometryReader { area in
-            let width = area.size.width, wave = SpokenWave(mic: peaks, system: [], isRoom: true, voices: times, duration: meeting.duration).equatable()
+            let width = area.size.width, wave = SpokenWave(mic: peaks.mic, system: peaks.system, isRoom: !peaks.system.contains { $0 > 2 }, voices: times, duration: meeting.duration).equatable()
             ZStack(alignment: .leading) {
                 wave.opacity(0.42)
                 wave.mask(alignment: .leading) { Played(share: share, width: width) }
