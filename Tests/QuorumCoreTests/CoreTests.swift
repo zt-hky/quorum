@@ -19,6 +19,19 @@ private func temporary() -> URL {
 }
 
 @Suite struct AudioTests {
+    @Test func partsOfAMeetingAreJoinedWithoutRepeating() {
+        let first = Minutes(title: "A", summary: "a", topics: [.init(title: "Price", points: [.init("480 million", t: 10)])], decisions: [.init("Two stages", t: 20)],
+                            actions: [.init(task: "Send the contract", owner: "Đức", t: 30)], questions: [])
+        let second = Minutes(title: "B", summary: "b", topics: [.init(title: "price", points: [.init("50 million a year", t: 400)]), .init(title: "Demo", points: [])],
+                             decisions: [.init("two stages", t: 410), .init("99.5 percent", t: 420)], actions: [.init(task: "send the contract"), .init(task: "Make a demo")],
+                             questions: [.init("When in Bình Dương?")])
+        let whole = MinutesWriter.joined([first, second])
+        #expect(whole.topics.map(\.title) == ["Price", "Demo"])
+        #expect(whole.topics[0].points.map(\.t) == [10, 400])
+        #expect(whole.decisions.map(\.text) == ["Two stages", "99.5 percent"])
+        #expect(whole.actions.map(\.owner) == ["Đức", nil] && whole.questions.count == 1)
+    }
+
     @Test func gapsBecomeSilenceSoTracksStayAligned() throws {
         let url = temporary().appending(path: "a.wav")
         let writer = try TrackWriter(url: url, start: 100)

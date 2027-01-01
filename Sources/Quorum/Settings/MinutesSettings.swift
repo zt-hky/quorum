@@ -265,7 +265,7 @@ struct ServiceAddress: View {
     @Binding var provider: LLMProvider
 
     var body: some View {
-        Picker(tr("Type of API"), selection: $provider.kind) { ForEach(LLMProvider.Kind.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) } }
+        Picker(tr("Type of API"), selection: $provider.kind) { ForEach(LLMProvider.Kind.servers, id: \.self) { Text(verbatim: $0.name).tag($0) } }
         AddressField(title: tr("Address"), text: $provider.baseURL, prompt: provider.kind.example)
         EndpointNote(address: provider.baseURL, endpoint: provider.endpoint)
     }

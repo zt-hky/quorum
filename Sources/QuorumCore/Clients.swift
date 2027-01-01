@@ -224,6 +224,7 @@ public struct LLMClient: Sendable {
         case .ollama:
             let r = try await http.json("GET", HTTP.endpoint(base, "/api/tags"))
             return (r["models"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }.sorted()
+        case .apple: return []
         case .openAI, .responses, .anthropic, .gemini:
             let r = try await http.json("GET", HTTP.endpoint(base, "/models"), headers: headers(provider, key))
             // Google's own API says "models" and "name", the others "data" and "id".
@@ -235,6 +236,7 @@ public struct LLMClient: Sendable {
         switch provider.kind {
         case .openAI, .responses, .ollama: return bearer(key)
         case .gemini: return key.isEmpty ? [:] : ["x-goog-api-key": key]
+        case .apple: return [:]
         case .anthropic:
             let version = ["anthropic-version": "2023-06-01"]
             if key.isEmpty { return version }
@@ -277,7 +279,7 @@ public struct LLMClient: Sendable {
     public func ask(_ provider: LLMProvider, key: String, baseURL: String? = nil, system: String, user: String, schema: String = "\"json\"") async throws -> Reply {
         let base = baseURL ?? provider.baseURL, http = try await carrier(provider, base)
         let messages = [["role": "system", "content": system], ["role": "user", "content": user]]
-        let url = try provider.endpoint(at: base), headers = headers(provider, key)
+        let headers = headers(provider, key)
         /// `isCut`: the answer ended at a limit, so what there is of it is of no use.
         func reply(_ text: String?, isCut: Bool = false, _ usage: Any?, _ input: String, _ output: String) throws -> Reply {
             if isCut { throw ServiceError(tr("\(provider.name) stopped in the middle of its answer.")) }
@@ -292,7 +294,7 @@ public struct LLMClient: Sendable {
         /// Asked for in pieces, because a proxy such as Cloudflare gives up on a server that says nothing for 100 seconds, and the minutes of
         /// a long meeting take longer.
         func request(_ body: [String: Any], _ more: [String: Any] = [:]) async throws -> [[String: Any]] {
-            let events: [[String: Any]]
+            let url = try provider.endpoint(at: base), events: [[String: Any]]
             do {
                 events = try await http.events(url, headers: headers, body.merging(more) { $1 })
             } catch let error as ServiceError where [400, 422].contains(error.status) && [.openAI, .responses].contains(provider.kind) {
@@ -341,13 +343,14 @@ public struct LLMClient: Sendable {
         case .ollama:
             // Ollama cuts the prompt to its default context without a word, so the size is always stated.
             let context = MinutesWriter.tokens(system + user) * 5 / 4 + 6_000
-            let r = try await http.json("POST", url, headers: headers,
+            let r = try await http.json("POST", provider.endpoint(at: base), headers: headers,
                                         ["model": provider.model, "messages": messages, "stream": false, "think": false,
                                          "options": ["num_ctx": context, "temperature": 0.2]], raw: ("format", schema))
             guard let message = (r["message"] as? [String: Any])?["content"] as? String, !message.isEmpty else {
                 throw ServiceError(tr("\(provider.name) returned an empty answer."))
             }
             return Reply(text: message, inputTokens: r["prompt_eval_count"] as? Int, outputTokens: r["eval_count"] as? Int)
+        case .apple: return Reply(text: try await AppleWriter.answer(system, user))
         }
     }
 
@@ -379,15 +382,20 @@ public struct LLMClient: Sendable {
             brief.kind = minutes.kind
             return minutes
         }
-        let parts = MinutesWriter.parts(MinutesWriter.lines(transcript, meeting), budget: provider.budget)
-        guard !parts.isEmpty else { throw ServiceError(tr("The transcript has no speech to write minutes from.")) }
-        var drafts: [Minutes] = []
-        for part in parts { drafts.append(try await ask(MinutesWriter.system(brief), MinutesWriter.user(lines: part, meeting: meeting))) }
-        var result = drafts[0]
-        if drafts.count > 1 {
-            brief.asksTerms = false
-            let joined = drafts.enumerated().map { "## Part \($0 + 1)\n\(Markdown.document(meeting, minutes: $1, transcript: nil))" }
-            result = try await ask(MinutesWriter.mergeSystem(brief), joined.joined(separator: "\n\n"))
+        let lines = MinutesWriter.lines(transcript, meeting)
+        guard !lines.isEmpty else { throw ServiceError(tr("The transcript has no speech to write minutes from.")) }
+        var result: Minutes
+        if provider.kind == .apple { result = try await AppleWriter.minutes(lines, meeting, brief) } else {
+            var drafts: [Minutes] = []
+            for part in MinutesWriter.parts(lines, budget: provider.budget) {
+                drafts.append(try await ask(MinutesWriter.system(brief), MinutesWriter.user(lines: part, meeting: meeting)))
+            }
+            result = drafts[0]
+            if drafts.count > 1 {
+                brief.asksTerms = false
+                let joined = drafts.enumerated().map { "## Part \($0 + 1)\n\(Markdown.document(meeting, minutes: $1, transcript: nil))" }
+                result = try await ask(MinutesWriter.mergeSystem(brief), joined.joined(separator: "\n\n"))
+            }
         }
         let took = start.duration(to: clock.now)
         var run = MinutesRun(providerID: provider.id, name: provider.writerName, transcriptID: transcript.id,

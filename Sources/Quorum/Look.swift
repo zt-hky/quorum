@@ -87,6 +87,7 @@ struct AITile: View {
         case _ where id.hasPrefix("tiny"): "paperplane.fill"
         case "nemotron-3", "nemotron-3-ane", "sortformer": "person.2.fill"
         case "ollama": "laptopcomputer"
+        case "apple": "apple.intelligence"
         case _ where id.contains("gemini"): "sparkle"
         default: "sparkles"
         }

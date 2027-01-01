@@ -49,6 +49,11 @@ public struct LLMProvider: Codable, Hashable, Identifiable, Sendable {
     /// The API it speaks, which says nothing about whose service it is: many speak the ones of OpenAI and Anthropic.
     public enum Kind: String, Codable, CaseIterable, Sendable {
         case openAI, responses, anthropic, gemini, ollama
+        /// No API but the model of the system, on this device.
+        case apple
+
+        /// What can stand behind an address.
+        public static let servers = allCases.filter { $0 != .apple }
 
         public var name: String {
             switch self {
@@ -57,6 +62,7 @@ public struct LLMProvider: Codable, Hashable, Identifiable, Sendable {
             case .anthropic: tr("Anthropic compatible (Messages)")
             case .gemini: "Gemini"
             case .ollama: "Ollama"
+            case .apple: "Apple Intelligence"
             }
         }
 
@@ -66,6 +72,7 @@ public struct LLMProvider: Codable, Hashable, Identifiable, Sendable {
             case .openAI, .responses, .anthropic: "https://example.com/v1"
             case .gemini: "https://generativelanguage.googleapis.com/v1beta"
             case .ollama: "http://192.168.1.10:11434"
+            case .apple: ""
             }
         }
     }
@@ -101,8 +108,11 @@ public struct LLMProvider: Codable, Hashable, Identifiable, Sendable {
     /// Where its API key goes: the host, and the machine it is reached from.
     public var keyPlace: String { (sshHost.isEmpty ? "" : "\(sshHost) → ") + (URL(string: baseURL)?.host()?.lowercased() ?? "") }
 
-    /// A server of the user's own is mostly set up without one, and Ollama has none.
-    public var needsKey: Bool { kind != .ollama && !HTTPDelivery.isOwnNetwork(URL(string: baseURL)?.host() ?? "") }
+    /// Ollama and Apple's model have none.
+    public var takesKey: Bool { kind != .ollama && kind != .apple }
+
+    /// A server of the user's own is mostly set up without one.
+    public var needsKey: Bool { takesKey && !HTTPDelivery.isOwnNetwork(URL(string: baseURL)?.host() ?? "") }
 
     /// Where the transcript goes, whole as in the documentation of a service.
     public var endpoint: URL? { try? endpoint(at: baseURL) }
@@ -114,6 +124,7 @@ public struct LLMProvider: Codable, Hashable, Identifiable, Sendable {
         case .anthropic: try HTTP.endpoint(base, "/messages")
         case .gemini: try HTTP.endpoint(base, "/models/\(RequestTemplate.encoded(model)):streamGenerateContent").appending(queryItems: [.init(name: "alt", value: "sse")])
         case .ollama: try HTTP.endpoint(base, "/api/chat")
+        case .apple: throw ServiceError(tr("No valid address yet"))
         }
     }
 
@@ -123,12 +134,14 @@ public struct LLMProvider: Codable, Hashable, Identifiable, Sendable {
     /// The transcript stays on this Mac. Ollama passes models with "cloud" in their tag on to its hosting service; `hostedModel` is what
     /// it said itself. Before a transcript is sent it is asked again (`LLMClient.host`).
     public var isLocal: Bool {
+        if kind == .apple { return true }
         guard isLocalAddress else { return false }
         return model.isEmpty || !(model == hostedModel || isCloudName)
     }
 
     /// The way to a model on this Mac, which needs no key and no account.
     public static let local = LLMProvider(id: "ollama", name: "Ollama", kind: .ollama, baseURL: "http://127.0.0.1:11434", model: "", budget: 16_000)
+    public static let apple = LLMProvider(id: "apple", name: "Apple Intelligence", kind: .apple, baseURL: "", model: "")
     private static let gemini = LLMProvider(id: "gemini", name: "Gemini", kind: .openAI,
                                             baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", model: "")
     private static let openAI = LLMProvider(id: "openai", name: "OpenAI", kind: .openAI, baseURL: "https://api.openai.com/v1", model: "")

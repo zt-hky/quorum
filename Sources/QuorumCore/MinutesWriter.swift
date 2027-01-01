@@ -13,6 +13,8 @@ public enum MinutesWriter {
         public var prompt: String
         /// Whether to ask for the terms of the user's work too, which only the transcript itself can tell.
         var asksTerms = true
+        /// A small model makes tables of everything.
+        var asksTables = true
         public init(language: String = "", instructions: String = "", keywords: [Keyword] = [], kind: MinutesKind? = nil, prompt: String = "") {
             self.language = language
             self.instructions = instructions
@@ -70,9 +72,11 @@ public enum MinutesWriter {
             "- A machine heard the transcript, so words may be wrong. Correct obvious mishearings from the context; leave names and numbers alone.",
             "- \"t\" is the time at the start of the line that says it, copied as it is.",
             "- decisions holds only what everybody settled on, not proposals. actions holds only tasks that somebody took or was given.",
-            "- Only when the talk compared several things by the same aspects or listed figures, add to that topic \"table\": rows of text cells, the first row naming the columns.",
             "- A list with nothing in it is [].",
         ]
+        if brief.asksTables {
+            lines.append("- Only when the talk compared several things by the same aspects or listed figures, add to that topic \"table\": rows of text cells, the first row naming the columns.")
+        }
         if brief.asksTerms {
             lines.append("""
                 - terms holds at most 10 words that a machine is likely to hear wrong in the next meeting too: products, systems, companies, projects, \
@@ -103,6 +107,31 @@ public enum MinutesWriter {
 
     public static func system(_ brief: Brief) -> String {
         "You write the minutes of a meeting from its transcript.\n\nAnswer with:\n\(shape(brief))\n\n\(guide(brief))\n\n\(rules(brief))"
+    }
+
+    /// For a model whose answer is held to a form by other means, and which has little room: the guide of every kind would fill a quarter of it.
+    static func smallSystem(_ brief: Brief) -> String {
+        let kinds = brief.kind == nil ? "Kinds of meeting:\n\(MinutesKind.guessed.map { "- \($0.rawValue): \($0.sign)" }.joined(separator: "\n"))\n\n" : ""
+        var known = brief
+        known.kind = brief.kind ?? .general
+        return "You write the minutes of a meeting from its transcript.\n\n\(kinds)\(guide(known))\n\n\(rules(brief))"
+    }
+
+    /// Minutes of consecutive parts as one, without a writer: what repeats is there once. The title and summary stay those of the first.
+    static func joined(_ parts: [Minutes]) -> Minutes {
+        func once<T>(_ items: [T], _ text: (T) -> String) -> [T] {
+            var seen: Set<String> = []
+            return items.filter { seen.insert(text($0).lowercased()).inserted }
+        }
+        var out = parts[0], topics: [Minutes.Topic] = []
+        for topic in parts.flatMap(\.topics) {
+            if let i = topics.firstIndex(where: { $0.title.lowercased() == topic.title.lowercased() }) { topics[i].points += topic.points } else { topics.append(topic) }
+        }
+        out.topics = topics
+        out.decisions = once(parts.flatMap(\.decisions), \.text)
+        out.actions = once(parts.flatMap(\.actions), \.task)
+        out.questions = once(parts.flatMap(\.questions), \.text)
+        return out
     }
 
     public static func mergeSystem(_ brief: Brief) -> String {
