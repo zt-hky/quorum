@@ -29,7 +29,7 @@ public enum AppleWriter {
         // About five minutes of talk. Given more it still fits, but the model leaves out most tasks; measured on an iPhone 17 Pro Max.
         let budget = 1_500
         let drafts = try await inParts(lines, budget) { part in
-            let draft = try await write(MinutesWriter.user(lines: part, meeting: meeting), meeting, brief)
+            let draft = MinutesWriter.grounded(try await write(MinutesWriter.user(lines: part, meeting: meeting), meeting, brief), in: part)
             // The first part decides for the others.
             brief.kind = brief.kind ?? draft.kind ?? .general
             return draft
@@ -144,8 +144,8 @@ public enum AppleWriter {
         let topic = Schema(name: "Topic", properties: [field("title", "subject"), field("points", "what was said about it", points("Point", "main point, one full sentence"))])
         let action = Schema(name: "Action", properties: [
             field("task", "what to do, starting with a verb, with what it is about"), field("owner", "name of the speaker who said they will do it, or who was asked to", optional: true),
-            field("due", "day or date it has to be done by, in the words of the talk; never the time of a line", optional: true),
-            field("dueDate", "that deadline as YYYY-MM-DD", optional: true), time,
+            field("due", "deadline in the very words of the talk, such as “thứ sáu này” or “by Friday”; left out when nobody named one", optional: true),
+            field("dueDate", "only with due: that deadline as YYYY-MM-DD", optional: true), time,
         ])
         let isLecture = brief.kind == .lecture
         var fields = [
@@ -154,7 +154,7 @@ public enum AppleWriter {
             field("topics", "the 1-4 subjects of this talk, in their order, each with its reasons, numbers and names", Schema(arrayOf: topic, maximumElements: 4)),
             field("decisions", "what everybody settled on", points("Decision", "what was decided")),
             field("actions", "every task: each time a speaker says that they will do, send, check, ask or prepare something, or is asked to", Schema(arrayOf: action, maximumElements: 12)),
-            field("questions", isLecture ? "questions to review the lecture" : "what is still open", points("Question", isLecture ? "a question to review the lecture" : "what is still open")),
+            field("questions", isLecture ? "questions to review the lecture" : "what was asked and nobody answered, or was put off", points("Question", isLecture ? "a question to review the lecture" : "what is still open")),
         ]
         if brief.kind == nil { fields.insert(field("kind", "kind of meeting", Schema(name: "Kind", anyOf: MinutesKind.guessed.map(\.rawValue))), at: 0) }
         return try GenerationSchema(root: Schema(name: "Minutes", properties: fields), dependencies: [])

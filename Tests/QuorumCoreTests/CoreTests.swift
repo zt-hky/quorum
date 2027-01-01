@@ -19,6 +19,15 @@ private func temporary() -> URL {
 }
 
 @Suite struct AudioTests {
+    @Test func aDeadlineNobodySaidIsLeftOut() {
+        func task(_ due: String?, _ day: String?) -> Minutes.Action { .init(task: "Send it", due: due, dueDate: day) }
+        let minutes = Minutes(title: "A", summary: "a", topics: [.init(title: "Empty", points: [])], decisions: [],
+                              actions: [task("Thứ sáu", "2026-12-04"), task("2026-12-02", "2026-12-02"), task("08:30", nil), task("không rõ", nil), task(nil, "2026-12-02")], questions: [])
+        let kept = MinutesWriter.grounded(minutes, in: ["[08:30] Đức: Em gửi vào thứ sáu, tức là mùng 4."])
+        #expect(kept.actions.map(\.due) == ["Thứ sáu", nil, nil, nil, nil])
+        #expect(kept.actions.map(\.dueDate) == ["2026-12-04", nil, nil, nil, nil] && kept.topics.isEmpty)
+    }
+
     @Test func partsOfAMeetingAreJoinedWithoutRepeating() {
         let first = Minutes(title: "A", summary: "a", topics: [.init(title: "Price", points: [.init("480 million", t: 10)])], decisions: [.init("Two stages", t: 20)],
                             actions: [.init(task: "Send the contract", owner: "Đức", t: 30)], questions: [])

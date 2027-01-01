@@ -117,6 +117,20 @@ public enum MinutesWriter {
         return "You write the minutes of a meeting from its transcript.\n\n\(kinds)\(guide(known))\n\n\(rules(brief))"
     }
 
+    /// What a small model makes up where nothing was said: a deadline that is not in the words of the talk, and subjects without a word.
+    static func grounded(_ minutes: Minutes, in lines: ArraySlice<String>) -> Minutes {
+        let talk = lines.joined(separator: "\n").lowercased()
+        var out = minutes
+        for i in out.actions.indices {
+            guard let due = out.actions[i].due, Markdown.day(due) == nil, seconds(ofClock: due) == nil, talk.contains(due.lowercased()) else {
+                (out.actions[i].due, out.actions[i].dueDate) = (nil, nil)
+                continue
+            }
+        }
+        out.topics.removeAll { $0.points.isEmpty }
+        return out
+    }
+
     /// Minutes of consecutive parts as one, without a writer: what repeats is there once. The title and summary stay those of the first.
     static func joined(_ parts: [Minutes]) -> Minutes {
         func once<T>(_ items: [T], _ text: (T) -> String) -> [T] {
