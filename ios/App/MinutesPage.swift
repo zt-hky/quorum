@@ -28,7 +28,7 @@ struct MinutesPage: View {
                         Button(starter.name) { add(MinutesPrompt(name: starter.name, text: starter.text)) }
                     }
                 } label: {
-                    Label(tr("New prompt"), systemImage: "plus")
+                    Label(tr("New prompt"), systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                 }
             }
             Section(tr("For every meeting")) {

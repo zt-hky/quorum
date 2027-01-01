@@ -157,6 +157,15 @@ public enum Moments {
         notes.isEmpty || notes.hasSuffix("\n") ? notes + line : notes + "\n" + line
     }
 
+    /// Notes with one more line that is about the moment `seconds`, before the first one that is about a later moment.
+    public static func adding(_ line: String, at seconds: Double, to notes: String) -> String {
+        var lines = notes.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let later = lines.firstIndex { stamp(of: $0).flatMap { QuorumCore.seconds(ofClock: $0.clock) }.map { $0 > seconds.rounded(.down) } ?? false }
+        guard let later else { return adding(line, to: notes) }
+        lines.insert(line, at: later)
+        return lines.joined(separator: "\n")
+    }
+
     public static func marks(in notes: String) -> [(t: Double, text: String)] {
         notes.split(whereSeparator: \.isNewline).compactMap { line in
             guard let stamp = stamp(of: String(line)), stamp.isStarred, let t = seconds(ofClock: stamp.clock) else { return nil }

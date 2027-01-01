@@ -10,7 +10,6 @@ struct RecordingView: View {
     @State private var starred = 0
     /// The line for a note is open, in the place of the buttons.
     @State private var notes = false
-    @FocusState private var writes: Bool
 
     var body: some View {
         if let recording = model.recording {
@@ -22,12 +21,11 @@ struct RecordingView: View {
                     }
                     .padding(.horizontal, 20).padding(.vertical, 8).background { Aura(meter: recording.meter).ignoresSafeArea() }
                 }
-                .safeAreaBar(edge: .bottom, spacing: 0) { Group { if notes { line } else { deeds } }.padding(.horizontal, 20).padding(.vertical, 12) }
+                .safeAreaBar(edge: .bottom, spacing: 0) { Group { if notes { NoteLine(text: $note, mark: star, keep: keep) { withMotion { notes = false } } } else { deeds } }.padding(.horizontal, 20).padding(.vertical, 12) }
                 // Large words would be read through the time.
                 .scrollEdgeEffectStyle(.hard, for: .all)
                 .sensoryFeedback(.success, trigger: starred)
                 .onAppear { StarTip.recordingShown() }
-                .onChange(of: writes) { if !writes, note.isEmpty { withMotion { notes = false } } }
         }
     }
 
@@ -64,10 +62,7 @@ struct RecordingView: View {
                 }
                 Button(tr("Keep recording"), role: .cancel) {}
             }
-            deed(tr("Quick note"), "square.and.pencil", Ink.mine) {
-                withMotion { notes = true }
-                writes = true
-            }
+            deed(tr("Quick note"), "square.and.pencil", Ink.mine) { withMotion { notes = true } }
         }
         .padding(8).glassEffect(.regular, in: .capsule).dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -75,27 +70,6 @@ struct RecordingView: View {
     private func deed(_ title: String, _ symbol: String, _ color: Color, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Image(systemName: symbol).font(.title2.weight(.semibold)).foregroundStyle(color).frame(width: 76, height: 84).contentShape(.rect) }
             .buttonStyle(.plain).accessibilityLabel(title).accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-    }
-
-    private var line: some View {
-        HStack(spacing: 10) {
-            TextField(tr("Quick note"), text: $note).focused($writes).submitLabel(.send).onSubmit {
-                keep()
-                // The next note is often not far.
-                writes = true
-            }
-            .padding(.horizontal, 16).frame(minHeight: 46)
-            // The field itself is only as high as its text.
-            .contentShape(.capsule).onTapGesture { writes = true }
-            .glassEffect(.regular.interactive(), in: .capsule)
-            Button(tr("Mark this moment"), systemImage: "star.fill", action: star).labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).tint(Ink.warning)
-            Button(tr("Close"), systemImage: "checkmark") {
-                keep()
-                writes = false
-                withMotion { notes = false }
-            }
-            .labelStyle(.iconOnly).buttonStyle(.glassProminent).buttonBorderShape(.circle).controlSize(.large).tint(Ink.fill)
-        }
     }
 
     private func star() {
@@ -109,6 +83,35 @@ struct RecordingView: View {
     private func keep() {
         model.note(note)
         note = ""
+    }
+}
+
+/// A line for a note, with the star and the button that ends the writing. Beside a recording and beside the player.
+struct NoteLine: View {
+    @Binding var text: String
+    let mark: () -> Void, keep: () -> Void, close: () -> Void
+    @FocusState private var writes: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            TextField(tr("Quick note"), text: $text).focused($writes).submitLabel(.send).onSubmit {
+                keep()
+                // The next note is often not far.
+                writes = true
+            }
+            .padding(.horizontal, 16).frame(minHeight: 46)
+            // The field itself is only as high as its text.
+            .contentShape(.capsule).onTapGesture { writes = true }
+            .glassEffect(.regular.interactive(), in: .capsule)
+            Button(tr("Mark this moment"), systemImage: "star.fill", action: mark).labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).tint(Ink.warning)
+            Button(tr("Close"), systemImage: "checkmark") {
+                keep()
+                close()
+            }
+            .labelStyle(.iconOnly).buttonStyle(.glassProminent).buttonBorderShape(.circle).controlSize(.large).tint(Ink.fill)
+        }
+        .onAppear { writes = true }
+        .onChange(of: writes) { if !writes, text.isEmpty { close() } }
     }
 }
 

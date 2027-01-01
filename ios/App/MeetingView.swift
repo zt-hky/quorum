@@ -2,7 +2,7 @@ import QuorumCore
 import SwiftUI
 import TipKit
 
-/// One meeting: its minutes, its words and the notes, over a player of the sound.
+/// One meeting: its minutes, its words and the notes side by side, over a player of the sound.
 struct MeetingView: View {
     enum Page: String, CaseIterable {
         case minutes, transcript, notes
@@ -28,8 +28,7 @@ struct MeetingView: View {
     @Environment(\.dismiss) private var dismiss
     let id: String
     @State private var page: Page?
-    /// The sound was played, so its bar is there.
-    @State private var hasHeard = false
+    @State private var stage = Stage()
     @State private var run: MinutesRun?
     @State private var transcript: Transcript?
     @State private var loaded = false
@@ -97,33 +96,39 @@ struct MeetingView: View {
 
     private func content(_ meeting: Meeting, _ job: PhoneModel.Job?) -> some View {
         // A running recording has the microphone, so nothing can be played.
-        let hasSound = model.recording == nil && model.library.sound(id, "mic") != nil
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                head(meeting)
-                Pages(page: Binding(get: { shown(meeting) }, set: { page = $0 }), hasSound: hasSound)
-                if let job { Working(job: job) { model.cancel(id) } } else { Problems(meeting: meeting, again: offers(meeting) ? nil : retry) }
-                switch shown(meeting) {
-                case .minutes: minutes(meeting, job)
-                case .transcript: words(meeting, job)
-                case .notes: NotesPage(meeting: meeting, play: play)
+        let hasSound = model.recording == nil && model.library.sound(id, "mic") != nil, here = shown(meeting)
+        return ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(Page.allCases, id: \.self) { one in
+                    Leaf(page: one, isHere: one == here, stage: stage) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            head(meeting)
+                            Pages(page: Binding(get: { here }, set: { page = $0 }))
+                            if let job { Working(job: job) { model.cancel(id) } } else { Problems(meeting: meeting, again: offers(meeting) ? nil : retry) }
+                        }
+                    } content: {
+                        switch one {
+                        case .minutes: minutes(meeting, job, isHere: one == here)
+                        case .transcript: words(meeting, job, isHere: one == here)
+                        case .notes: NotesPage(meeting: meeting, isHere: one == here, play: play)
+                        }
+                    }
+                    .containerRelativeFrame(.horizontal).zIndex(one == here ? 1 : 0)
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 24)
+            .scrollTargetLayout()
         }
+        .scrollPosition(id: Binding(get: { here }, set: { if let new = $0, new != here { page = new } })).scrollTargetBehavior(.paging).scrollIndicators(.hidden)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stage.room = $0 }
+        .modifier(Faded())
         // The bar of the app is not here.
         .contentMargins(.bottom, 0, for: .scrollContent)
-        // Return makes a new line in the notes, so nothing else puts the keyboard away.
-        .scrollDismissesKeyboard(.interactively)
         .background(alignment: .top) {
             VoiceField(voices: voices).frame(height: 360).mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)).ignoresSafeArea()
         }
-        // A bar rather than an inset: what scrolls under it fades.
-        .safeAreaBar(edge: .bottom) {
-            if hasHeard, hasSound { PlayerBar(meeting: meeting, transcript: transcript).padding(.horizontal, 16).padding(.bottom, 4).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if hasSound { PlayerBar(meeting: meeting, transcript: transcript).padding(.horizontal, 12).padding(.bottom, 4) }
         }
-        // Also when a time on the page was tapped.
-        .onChange(of: model.player.isPlaying) { if model.player.isPlaying { withMotion { hasHeard = true } } }
         .onChange(of: transcript?.turns) { voices = transcript.map { SpokenTimes($0.turns).voices } ?? [] }
     }
 
@@ -182,7 +187,7 @@ struct MeetingView: View {
             let speakers = Set(transcript?.turns.map(\.speaker) ?? []).sorted()
             HStack(spacing: 12) {
                 if speakers.count > 1 { Faces(people: speakers.map { (meeting.name(of: $0), Ink.of($0)) }) }
-                if shown(meeting) == .minutes, let run {
+                if let run {
                     Facts {
                         if let kind = run.minutes.kind { Fact(kind.symbol, kind.name) }
                         Fact("sparkles", run.name).accessibilityLabel(tr("Written by \(run.name)"))
@@ -199,9 +204,9 @@ struct MeetingView: View {
         renames = true
     }
 
-    @ViewBuilder private func minutes(_ meeting: Meeting, _ job: PhoneModel.Job?) -> some View {
+    @ViewBuilder private func minutes(_ meeting: Meeting, _ job: PhoneModel.Job?, isHere: Bool) -> some View {
         if let run {
-            WrittenPage(minutes: run.minutes, meeting: meeting, hasSound: model.library.sound(id, "mic") != nil, play: play) { i in
+            WrittenPage(minutes: run.minutes, meeting: meeting, hasSound: model.library.sound(id, "mic") != nil, isHere: isHere, play: play) { i in
                 var new = run.minutes
                 new.body[i].done.toggle()
                 save { self.run = try model.library.edit(run, to: new, in: id) }
@@ -213,9 +218,9 @@ struct MeetingView: View {
         }
     }
 
-    @ViewBuilder private func words(_ meeting: Meeting, _ job: PhoneModel.Job?) -> some View {
+    @ViewBuilder private func words(_ meeting: Meeting, _ job: PhoneModel.Job?, isHere: Bool) -> some View {
         if let transcript {
-            TranscriptPage(transcript: transcript, meeting: meeting, play: play) { shown, turn, text in
+            TranscriptPage(transcript: transcript, meeting: meeting, isHere: isHere, play: play) { shown, turn, text in
                 save { self.transcript = try model.library.correct(turn, of: shown, to: text, in: id) }
             }
         } else if job == nil, loaded {
@@ -308,20 +313,20 @@ private struct Problems: View {
 
 private struct WrittenPage: View {
     @Environment(\.dynamicTypeSize) private var size
-    let minutes: Minutes, meeting: Meeting, hasSound: Bool
+    let minutes: Minutes, meeting: Meeting, hasSound: Bool, isHere: Bool
     let play: (Double) -> Void
     let tick: (Int) -> Void
 
     var body: some View {
         let blocks = minutes.body, numbers = Minutes.Block.numbers(blocks)
         VStack(alignment: .leading, spacing: 10) {
-            TipView(TimeTip())
+            if isHere { TipView(TimeTip()) }
             ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
                 row(block, i, numbers[i]).padding(.leading, CGFloat(block.indent) * 18).padding(.top, block.kind.isHeading && i > 0 ? 14 : 0)
             }
         }
         .lineSpacing(3).textSelection(.enabled)
-        .onAppear { if hasSound, blocks.contains(where: { $0.t != nil }) { TimeTip.minutesShown() } }
+        .onChange(of: isHere, initial: true) { if isHere, hasSound, blocks.contains(where: { $0.t != nil }) { TimeTip.minutesShown() } }
     }
 
     @ViewBuilder private func row(_ block: Minutes.Block, _ i: Int, _ number: Int) -> some View {
@@ -457,7 +462,7 @@ private struct TranscriptPage: View {
         var id: Int { turn.id }
     }
 
-    let transcript: Transcript, meeting: Meeting
+    let transcript: Transcript, meeting: Meeting, isHere: Bool
     let play: (Double) -> Void
     let save: (_ shown: Transcript, _ turn: Turn, _ text: String) -> Void
     @State private var speaker: String?
@@ -469,10 +474,10 @@ private struct TranscriptPage: View {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 18) {
-            TipView(NameTip())
+            if isHere { TipView(NameTip()) }
             ForEach(transcript.turns) { row($0) }
         }
-            .onAppear { if Set(transcript.turns.map(\.speaker)).count > 1 { NameTip.speakersShown() } }
+            .onChange(of: isHere, initial: true) { if isHere, Set(transcript.turns.map(\.speaker)).count > 1 { NameTip.speakersShown() } }
             .background { Follower(turns: transcript.turns, now: $now) }
             .alert(tr("Who is this?"), isPresented: .init(get: { speaker != nil }, set: { if !$0 { speaker = nil } }), presenting: speaker) { speaker in
                 TextField(tr("Name"), text: $name)
@@ -519,6 +524,7 @@ private struct TranscriptPage: View {
     }
 
     @ViewBuilder private func deeds(_ turn: Turn) -> some View {
+        Button(tr("Mark this moment"), systemImage: "star") { model.note("", starred: true, at: turn.t0, in: meeting.id) }
         Button(tr("Correct the text…"), systemImage: "pencil") { edit = Edit(transcript: transcript, turn: turn) }
         Button(tr("Name this speaker…"), systemImage: "person") { ask(turn.speaker) }
         Button(tr("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = turn.text }
@@ -581,7 +587,7 @@ private struct TurnEditor: View {
 /// The notes, read with their moments to tap. A tap on the words writes in them.
 private struct NotesPage: View {
     @Environment(PhoneModel.self) private var model
-    let meeting: Meeting
+    let meeting: Meeting, isHere: Bool
     let play: (Double) -> Void
     @FocusState private var writes: Bool
 
@@ -598,7 +604,7 @@ private struct NotesPage: View {
                 .accessibilityAction(named: tr("Edit")) { writes = true }
             }
         }
-        .lineSpacing(3)
+        .lineSpacing(3).onChange(of: isHere) { if !isHere { writes = false } }
     }
 
     private var reads: Bool { !writes && !meeting.notes.isEmpty }
@@ -616,18 +622,76 @@ private struct NotesPage: View {
 
 // MARK: Pages and sound
 
-/// What there is of a meeting, and the play button. It scrolls with the page: the app has one bar, and a meeting has none.
-private struct Pages: View {
-    @Environment(PhoneModel.self) private var model
-    @Binding var page: MeetingView.Page
-    let hasSound: Bool
+/// How far the pages of a meeting are scrolled. Their head belongs to all of them, so all have it at the same height.
+@MainActor @Observable
+private final class Stage {
+    /// Where the page in front came to rest, no farther than the head is high.
+    var rest: CGFloat = 0
+    /// The height of the head, and the one of the screen.
+    var head: CGFloat = 0
+    var room: CGFloat = 0
+    @ObservationIgnored var offsets: [MeetingView.Page: CGFloat] = [:]
+}
+
+/// What scrolls under the buttons above and the player below fades. iOS does that by itself only for a page that is not inside another one.
+private struct Faded: ViewModifier {
+    @State private var edges = EdgeInsets()
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { edges = $0 }
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: edges.top)
+                    Color.black
+                    // Of the player, whose lower half and the keyboard below it have nothing behind them.
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: min(edges.bottom, 56))
+                    Color.clear.frame(height: max(edges.bottom - 56, 0))
+                }
+                .padding(.top, -edges.top).padding(.bottom, -edges.bottom)
+            }
+    }
+}
+
+/// One page of a meeting, which scrolls by itself. A swipe to the side moves the pages and not their head: each draws it at the place where
+/// the others have it, and it is seen on the one in front.
+private struct Leaf<Head: View, Content: View>: View {
+    let page: MeetingView.Page, isHere: Bool, stage: Stage
+    @ViewBuilder let head: Head
+    @ViewBuilder let content: Content
+    @State private var position = ScrollPosition(edge: .top)
 
     var body: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 0) { ForEach(MeetingView.Page.allCases, id: \.self, content: button) }.padding(3).background(Ink.hover, in: .capsule)
-            if hasSound { play }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                head.padding(.horizontal, 20).opacity(isHere ? 1 : 0)
+                    .visualEffect { head, place in head.offset(x: -place.frame(in: .scrollView(axis: .horizontal)).minX) }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if isHere { stage.head = $0 } }
+                content.padding(.horizontal, 20)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 24)
+            // A short page can be scrolled as far as the ones beside it.
+            .frame(minHeight: stage.rest > 0 ? stage.room + stage.rest : 0, alignment: .top)
         }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge).sensoryFeedback(.selection, trigger: page)
+        .scrollPosition($position).scrollClipDisabled()
+        // Return makes a new line in the notes, so nothing else puts the keyboard away.
+        .scrollDismissesKeyboard(.interactively)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in stage.offsets[page] = new }
+        .onScrollPhaseChange { _, phase in if phase == .idle, isHere { stage.rest = min(max(stage.offsets[page] ?? 0, 0), stage.head) } }
+        .onChange(of: stage.rest) {
+            // With the head out of sight each page stays where it was read.
+            if !isHere, stage.rest < stage.head || stage.offsets[page] ?? 0 < stage.head { position.scrollTo(y: stage.rest) }
+        }
+        .allowsHitTesting(isHere).accessibilityHidden(!isHere)
+    }
+}
+
+/// What there is of a meeting. A swipe to the side does the same.
+private struct Pages: View {
+    @Binding var page: MeetingView.Page
+
+    var body: some View {
+        HStack(spacing: 0) { ForEach(MeetingView.Page.allCases, id: \.self, content: button) }.padding(3).background(Ink.hover, in: .capsule)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge).sensoryFeedback(.selection, trigger: page)
     }
 
     private func button(_ one: MeetingView.Page) -> some View {
@@ -639,17 +703,9 @@ private struct Pages: View {
         .buttonStyle(.plain).accessibilityLabel(one.title).accessibilityAddTraits(isHere ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(one.title, systemImage: one.symbol) }
     }
-
-    private var play: some View {
-        let player = model.player, title = player.isPlaying ? tr("Pause") : tr("Play"), symbol = player.isPlaying ? "pause.fill" : "play.fill"
-        return Button(action: player.toggle) {
-            Image(systemName: symbol).font(.body).foregroundStyle(.white).contentTransition(.symbolEffect(.replace)).frame(width: 64, height: 46)
-                .background(Ink.fill, in: .capsule).contentShape(.capsule)
-        }
-        .buttonStyle(.plain).accessibilityLabel(title).accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-    }
 }
 
+/// The sound: play beside its time line, and below them the speed, the steps, and what one notes while listening.
 private struct PlayerBar: View {
     @Environment(PhoneModel.self) private var model
     let meeting: Meeting, transcript: Transcript?
@@ -659,36 +715,31 @@ private struct PlayerBar: View {
     /// When each turn is said, to colour the sound.
     @State private var times: SpokenTimes?
     @State private var dragged: Double?
-
-    /// The steps and the speed, which few need all the time.
-    @State private var isOpen = false
+    @State private var note = ""
+    /// What was heard when the first letter of the note was typed.
+    @State private var moment: Double?
+    /// The line for a note is open.
+    @State private var notes = false
+    @State private var starred = 0
 
     var body: some View {
         let player = model.player
-        VStack(spacing: 4) {
-            if isOpen {
-                HStack {
-                    skip(-10, "gobackward.10", tr("Back 10 seconds"))
-                    Text(clock(meeting.duration)).font(.footnote).monospacedDigit().foregroundStyle(Ink.quiet).frame(maxWidth: .infinity)
-                        .accessibilityLabel(tr("Length \(clock(meeting.duration))"))
-                    Menu {
-                        Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
-                            ForEach([0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { Text(Self.name($0)).tag($0) }
-                        }
-                    } label: { Text(Self.name(player.rate)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.primary).frame(minWidth: 52, minHeight: 44).contentShape(.rect) }
-                        .accessibilityLabel(tr("Speed")).accessibilityValue(Self.name(player.rate))
-                    skip(10, "goforward.10", tr("Forward 10 seconds"))
+        VStack(spacing: 8) {
+            if notes { NoteLine(text: $note, mark: star, keep: keep) { withMotion { notes = false } } }
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    play
+                    Track(player: player, meeting: meeting, peaks: (peaks, others), times: times, dragged: $dragged)
+                    Now(player: player, length: meeting.duration, dragged: dragged).frame(minWidth: 44, alignment: .trailing)
                 }
+                // Under the keyboard there is room for one of the two.
+                if !notes { deeds }
             }
-            HStack(spacing: 10) {
-                Track(player: player, meeting: meeting, peaks: (peaks, others), times: times, dragged: $dragged)
-                Button { withMotion { isOpen.toggle() } } label: {
-                    Now(player: player, dragged: dragged).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).frame(minWidth: 44, minHeight: 46).contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityLabel(isOpen ? tr("Fewer controls") : tr("More controls"))
-            }
+            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, notes ? 8 : 2).glassEffect(.regular, in: .rect(cornerRadius: 30))
         }
-        .padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 6).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 29))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge).sensoryFeedback(.success, trigger: starred)
+        .onChange(of: note) { old, _ in if old.isEmpty { moment = model.player.time } }
+        .onDisappear(perform: keep)
         .task(id: meeting.duration) {
             peaks = (try? Data(contentsOf: model.library.peaks(meeting.id, "mic"))).map(Array.init) ?? []
             others = (try? Data(contentsOf: model.library.peaks(meeting.id, "system"))).map(Array.init) ?? []
@@ -699,9 +750,54 @@ private struct PlayerBar: View {
         }
     }
 
-    private func skip(_ seconds: Double, _ symbol: String, _ title: String) -> some View {
-        Button(title, systemImage: symbol) { model.player.seek(model.player.time + seconds) }.labelStyle(.iconOnly).font(.title3).frame(width: 44, height: 44).contentShape(.rect)
-            .buttonStyle(.plain)
+    private var play: some View {
+        let player = model.player, title = player.isPlaying ? tr("Pause") : tr("Play"), symbol = player.isPlaying ? "pause.fill" : "play.fill"
+        return Button(action: player.toggle) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(.white).contentTransition(.symbolEffect(.replace)).frame(width: 46, height: 46)
+                .background(Ink.fill, in: .circle).contentShape(.circle)
+        }
+        .buttonStyle(.plain).accessibilityLabel(title).accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    }
+
+    private var deeds: some View {
+        HStack(spacing: 0) {
+            speed
+            deed(tr("Back 10 seconds"), "gobackward.10") { model.player.seek(model.player.time - 10) }
+            deed(tr("Forward 10 seconds"), "goforward.10") { model.player.seek(model.player.time + 10) }
+            deed(tr("Mark this moment"), "star.fill", Ink.warning, star).symbolEffect(.bounce, value: starred)
+            deed(tr("Quick note"), "square.and.pencil", Ink.mine) { withMotion { notes = true } }
+        }
+    }
+
+    private var speed: some View {
+        let player = model.player
+        return Menu {
+            Picker(tr("Speed"), selection: Binding(get: { player.rate }, set: { player.rate = $0 })) {
+                ForEach([0.75, 1, 1.25, 1.5, 1.75, 2] as [Float], id: \.self) { Text(Self.name($0)).tag($0) }
+            }
+        } label: {
+            Text(Self.name(player.rate)).font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(player.rate == 1 ? Color.primary : Ink.mine)
+                .frame(maxWidth: .infinity, minHeight: 46).contentShape(.rect)
+        }
+        .accessibilityLabel(tr("Speed")).accessibilityValue(Self.name(player.rate))
+    }
+
+    private func deed(_ title: String, _ symbol: String, _ color: Color = .primary, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Image(systemName: symbol).font(.title3).foregroundStyle(color).frame(maxWidth: .infinity, minHeight: 46).contentShape(.rect) }
+            .buttonStyle(.plain).accessibilityLabel(title).accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    }
+
+    private func star() {
+        add(starred: true)
+        starred += 1
+    }
+
+    /// A note that was typed but not sent is a note too.
+    private func keep() { add(starred: false) }
+
+    private func add(starred: Bool) {
+        model.note(note, starred: starred, at: note.isEmpty ? model.player.time : moment ?? model.player.time, in: meeting.id)
+        note = ""
     }
 
     private static func name(_ rate: Float) -> String { "\(Double(rate).formatted(.number.locale(L10n.locale)))×" }
@@ -710,9 +806,15 @@ private struct PlayerBar: View {
 // What reads the time is a view of its own: it changes five times a second, and the drawing of the sound does not.
 
 private struct Now: View {
-    let player: Player, dragged: Double?
+    let player: Player, length: Double, dragged: Double?
 
-    var body: some View { Text(clock(dragged ?? player.time)).accessibilityHidden(true) }
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(clock(dragged ?? player.time)).font(.footnote.weight(.semibold))
+            Text(clock(length)).font(.caption2).foregroundStyle(Ink.quiet)
+        }
+        .monospacedDigit().lineLimit(1).accessibilityHidden(true)
+    }
 }
 
 /// The whole recording from left to right, each stretch in the colour of who spoke. A finger on it chooses the moment.
@@ -726,8 +828,11 @@ private struct Track: View {
             ZStack(alignment: .leading) {
                 wave.opacity(0.42)
                 wave.mask(alignment: .leading) { Played(share: share, width: width) }
-                ForEach(Array(Moments.marks(in: meeting.notes).enumerated()), id: \.offset) { _, mark in
-                    Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(Ink.theirs).offset(x: min(mark.t / max(meeting.duration, 1), 1) * width - 6, y: -17)
+                ForEach(Array(meeting.notes.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { _, line in
+                    if let note = Moments.stamp(of: String(line)), let t = seconds(ofClock: note.clock) {
+                        Image(systemName: note.isStarred ? "star.fill" : "circle.fill").font(.system(size: note.isStarred ? 9 : 5)).foregroundStyle(note.isStarred ? Ink.theirs : Ink.mine)
+                            .frame(width: 12).offset(x: min(t / max(meeting.duration, 1), 1) * width - 6, y: -17)
+                    }
                 }
                 Needle(share: share, width: width)
             }

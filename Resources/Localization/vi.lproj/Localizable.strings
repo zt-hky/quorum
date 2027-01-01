@@ -10,6 +10,8 @@
 "%@ min" = "%@ phút";
 "%@ min for an hour of speech, measured on this Mac" = "%@ phút cho một giờ nói, đo trên máy này";
 "%@ of %@" = "%@/%@";
+"%@ of the time wrong" = "Sai %@ thời gian";
+"%@ of words wrong" = "Sai %@ số từ";
 "%@ people" = "%@ người";
 "%@ refused the key or the access (%@). %@" = "%@ từ chối khóa API hoặc quyền truy cập (%@). %@";
 "%@ returned an empty answer." = "%@ trả về câu trả lời trống.";
@@ -228,7 +230,6 @@
 "Delete table" = "Xóa bảng";
 "Delete the API key" = "Xóa khóa API";
 "Delete the model from this Mac" = "Xóa mô hình khỏi máy này";
-"Delete the stronger model?" = "Xóa mô hình mạnh hơn?";
 "Delete this meeting?" = "Xóa cuộc họp này?";
 "Delete “%@”?" = "Xóa “%@”?";
 "Deleting a meeting on one device deletes it on the other." = "Xóa cuộc họp trên máy này thì máy kia cũng xóa.";
@@ -275,9 +276,8 @@
 "Extension connected" = "Tiện ích đã kết nối";
 "Fast" = "Nhanh";
 "Fast and small, but it gets more words wrong." = "Nhanh và nhỏ gọn nhưng sai nhiều từ hơn.";
-"Fewer controls" = "Thu gọn trình phát";
 "Fewer languages mean fewer mistakes." = "Chọn càng ít, AI càng ít nhầm.";
-"Fewer wrong words" = "Ít chép sai hơn";
+"Fewer wrong words are better. Measured on a Mac with 240 clips of Vietnamese." = "Số từ chép sai, càng thấp càng tốt. Đo trên máy Mac với 240 đoạn tiếng Việt.";
 "Find anything that was said" = "Tìm lại mọi điều đã nói";
 "Find in the minutes…" = "Tìm trong biên bản…";
 "Find in the transcript" = "Tìm trong bản chép lời";
@@ -384,7 +384,6 @@
 "Leave empty if you only need the transcript." = "Bỏ trống nếu bạn chỉ cần bản chép lời.";
 "Leaves this Mac" = "Gửi lên mạng";
 "Lecture" = "Bài giảng";
-"Length %@" = "Thời lượng %@";
 "less than %@" = "dưới %@";
 "less than a minute left" = "còn chưa tới một phút";
 "Let an AI app read my meetings (MCP)" = "Cho ứng dụng AI đọc các cuộc họp (MCP)";
@@ -393,6 +392,7 @@
 "Listen to the recording" = "Nghe lại bản ghi âm";
 "Listening to the voice…" = "Đang nghe giọng…";
 "Live transcript" = "Phụ đề trực tiếp";
+"Live transcript, and the words while Quorum is not in front" = "Phụ đề trực tiếp, và chép lời khi Quorum chạy nền";
 "Look around with a sample meeting" = "Xem thử cuộc họp mẫu";
 "Look-up, nothing from a meeting" = "Tra cứu, không kèm nội dung cuộc họp";
 "Looking for speech" = "Đang tìm đoạn có tiếng nói";
@@ -439,7 +439,6 @@
 "Models on this iPhone" = "Mô hình trên iPhone";
 "More" = "Thao tác khác";
 "More choices" = "Lựa chọn khác";
-"More controls" = "Mở rộng trình phát";
 "More than one AI is switched on under Advanced. Choosing here leaves only one." = "Phần Nâng cao đang bật nhiều AI. Chọn ở đây thì chỉ còn một.";
 "Move" = "Di chuyển";
 "Move down" = "Chuyển xuống";
@@ -802,6 +801,7 @@
 "Speech to text on this Mac" = "Chép lời trên máy này";
 "Speech to text online" = "Chép lời qua mạng";
 "Speech to text, speakers told apart" = "Chép lời và tách người nói";
+"Speech to words" = "Chép lời";
 "Speed" = "Tốc độ";
 "Split after characters" = "Tách sau số ký tự";
 "Split here" = "Tách tại đây";
@@ -926,6 +926,7 @@
 "The recording, then what you chose" = "Bản ghi âm, sau đó là những phần bạn chọn";
 "The recordings could not be joined: %@" = "Không gộp được các bản ghi: %@";
 "The red button records. The bar gets small while you read; tap it and it is large again." = "Nút đỏ để ghi. Thanh dưới tự thu nhỏ khi bạn xem, chạm vào là to lại.";
+"The share of the time given to the wrong person, or to nobody. Less is better. Measured by the makers with 16 meetings in English." = "Phần thời gian nhận sai hoặc sót người nói, càng thấp càng tốt. Số của nhà làm mô hình, đo trên 16 cuộc họp tiếng Anh.";
 "The sign-in did not come back from the browser. Try again." = "Trình duyệt chưa trả kết quả đăng nhập. Hãy thử lại.";
 "The sign-in has ended. Open the output and sign in again." = "Phiên đăng nhập đã hết hạn. Mở nơi gửi này và đăng nhập lại.";
 "The sign-in has ended. Sign in again in Settings → Share." = "Phiên đăng nhập đã hết. Đăng nhập lại trong Cài đặt → Chia sẻ.";
@@ -949,6 +950,7 @@
 "The transcript, to write minutes" = "Bản chép lời, để viết biên bản";
 "The type and the address are in the documentation of the service. Most speak the first type." = "Xem loại API và địa chỉ trong tài liệu của dịch vụ. Phần lớn dùng loại đầu tiên.";
 "The voices could not be saved: %@" = "Không lưu được giọng nói: %@";
+"The words after a recording, while Quorum is in front" = "Chép lời sau khi ghi, khi Quorum đang mở";
 "The words appear here as they are said." = "Lời nói sẽ hiện ở đây khi có người nói.";
 "The words appear once the speech model is here. The recording is complete without them." = "Phụ đề sẽ hiện khi tải xong mô hình chép lời. Bản ghi âm vẫn đầy đủ.";
 "The words are written down." = "Đã chép lời xong.";
@@ -960,12 +962,12 @@
 "There is no placeholder {{%@}}." = "Không có biến {{%@}}.";
 "There is not enough free space to join these recordings: %@ is needed and %@ is free." = "Không đủ dung lượng trống để gộp các bản ghi này: cần %@, còn trống %@.";
 "These minutes have no tasks for Reminders." = "Biên bản này không có việc nào để thêm vào Lời nhắc.";
-"They turn speech into words and tell speakers apart without the internet. Swipe to delete one." = "Dùng để chép lời và tách người nói, không cần mạng. Vuốt để xóa.";
+"They work without the internet. Swipe to delete one." = "Chạy không cần mạng. Vuốt sang trái để xóa.";
 "This address is not valid: %@" = "Địa chỉ không hợp lệ: %@";
 "This address means the iPhone itself. Enter the one your computer has in your network." = "Địa chỉ này là chính chiếc iPhone. Hãy nhập địa chỉ của máy tính trong mạng của bạn.";
 "This device has no Apple Intelligence." = "Máy này không có Apple Intelligence.";
 "This file has no sound." = "Tệp này không có âm thanh.";
-"This iPhone gets it wrong, so the small model writes." = "iPhone này chạy mô hình ra kết quả sai, nên mô hình nhỏ sẽ chép lời.";
+"This iPhone gets it wrong, so another model does its work." = "iPhone này chạy mô hình ra kết quả sai, nên mô hình khác làm thay.";
 "This Mac" = "Máy này";
 "This meeting has no transcript or minutes to send yet." = "Cuộc họp chưa có bản chép lời hay biên bản để gửi.";
 "This meeting is sent to %@." = "Cuộc họp này sẽ được gửi tới %@.";
@@ -1007,6 +1009,7 @@
 "Type of API" = "Loại API";
 "Type what matters. The AI gives your notes priority in the minutes." = "Gõ điều cần nhớ. AI ưu tiên đưa ghi chú của bạn vào biên bản.";
 "Underline" = "Gạch chân";
+"Use %@" = "Dùng %@";
 "Use a token instead" = "Dùng token thay cho đăng nhập";
 "Use Apple Intelligence" = "Dùng Apple Intelligence";
 "Use automatically" = "Tự động dùng";
@@ -1046,6 +1049,7 @@
 "Whisper and online AI get them before they transcribe. Cohere on this Mac takes no words, so Quorum puts them right afterwards." = "Whisper và AI trực tuyến nhận danh sách này trước khi chép lời. Cohere trên máy Mac không nhận trước được, nên Quorum sửa lại sau khi chép.";
 "Who answers support that day?" = "Hôm đó ai trực hỗ trợ?";
 "Who is this?" = "Ai đây?";
+"Who speaks when, up to 8 people" = "Nhận ra ai đang nói, tối đa 8 người";
 "With %@" = "Bằng %@";
 "With %@ on this Mac" = "Bằng %@, ngay trên máy này";
 "With everything chosen under “What to send”." = "Kèm mọi phần đã chọn ở “Nội dung gửi”.";
@@ -1082,7 +1086,6 @@
 "Write, or type “/” for blocks" = "Viết ở đây hoặc gõ “/” để chèn";
 "Writes my minutes" = "Dùng để viết biên bản";
 "Writes one JSON file per meeting to the outbox folder, for another machine to collect." = "Ghi mỗi cuộc họp thành một tệp JSON vào thư mục outbox để máy khác đến lấy.";
-"Writes the words after a recording, while Quorum is in front." = "Chép lời sau khi ghi âm, khi Quorum đang mở trên màn hình.";
 "Writing down the meeting" = "Đang xử lý cuộc họp";
 "Writing down the words" = "Đang chép lời";
 "Writing the minutes" = "Viết biên bản";

@@ -137,6 +137,11 @@ private func transcript(_ turns: [Turn]) -> Transcript {
         var notes = Moments.adding(Moments.line(at: 754), to: "")
         notes = Moments.adding("hỏi lại vụ billing", to: notes)
         notes = Moments.adding(Moments.line(at: 3725, "chốt ngày"), to: notes + "\n")
+        // While the recording is heard again a note goes between the others, and what was written below one stays with it.
+        #expect(Moments.adding("[20:00] a", at: 1200, to: notes) == "[12:34] ★\nhỏi lại vụ billing\n[20:00] a\n[1:02:05] ★ chốt ngày")
+        #expect(Moments.adding("[00:05] a", at: 5.4, to: notes).hasPrefix("[00:05] a\n[12:34]"))
+        #expect(Moments.adding("[12:34] a", at: 754.9, to: "[12:34] ★\nfree") == "[12:34] ★\nfree\n[12:34] a")
+        #expect(Moments.adding("[00:05] a", at: 5, to: "") == "[00:05] a")
         #expect(notes == "[12:34] ★\nhỏi lại vụ billing\n[1:02:05] ★ chốt ngày")
         let marks = Moments.marks(in: notes + "\n[00:10] no star\n★ no time")
         #expect(marks.map(\.t) == [754, 3725] && marks.map(\.text) == ["", "chốt ngày"])

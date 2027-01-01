@@ -90,7 +90,7 @@ final class PhoneModel {
         deliveries = library.deliveries()
         models.becameReady = { [weak self] in
             self?.followLive()
-            Task { await self?.models.proveStrong() }
+            Task { await self?.proveStrong() }
         }
         player.mayPlay = { [weak self] in
             guard let self, self.recording != nil || self.isStarting else { return true }
@@ -125,7 +125,7 @@ final class PhoneModel {
         scheduleRetries()
         sync.soon()
         models.renew(ModelJob.all)
-        Task { await models.proveStrong() }
+        Task { await proveStrong() }
         for meeting in meetings where meeting.state == .recording && meeting.id != recording?.id {
             Task {
                 do {
@@ -143,7 +143,7 @@ final class PhoneModel {
         background.resume()
         // A retry that came due while the app was away goes now.
         scheduleRetries()
-        Task { await models.proveStrong() }
+        Task { await proveStrong() }
         Task { await sync.now() }
         // Not the one of a recording that is about to begin.
         if recording == nil, !isStarting { island.end() }
@@ -377,13 +377,18 @@ final class PhoneModel {
         }
     #endif
 
-    /// A line of the notes, with the moment it was written.
-    func note(_ text: String, starred: Bool = false) {
-        guard let recording else { return }
+    /// A line of the notes of any meeting, with the moment of the sound it is about.
+    func note(_ text: String, starred: Bool, at time: Double, in id: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard starred || !text.isEmpty else { return }
-        let line = starred ? Moments.line(at: recording.recorder.elapsed, text) : "[\(clock(recording.recorder.elapsed))] \(text)"
-        update(recording.id) { $0.notes = Moments.adding(line, to: $0.notes) }
+        let line = starred ? Moments.line(at: time, text) : "[\(clock(time))] \(text)"
+        update(id) { $0.notes = Moments.adding(line, at: time, to: $0.notes) }
+    }
+
+    /// A line of the notes of the running recording.
+    func note(_ text: String, starred: Bool = false) {
+        guard let recording else { return }
+        note(text, starred: starred, at: recording.recorder.elapsed, in: recording.id)
         if starred { island.mark(Moments.marks(in: meeting(recording.id)?.notes ?? "").count) }
     }
 
@@ -480,8 +485,10 @@ final class PhoneModel {
         guard let engine = await models.settled(.live) else { throw ServiceError(tr("The speech model is not here yet. Download it in Settings.")) }
         let (audio, map) = try await inTurn(id, looking, all: 0) {
             try await LocalSpeech.stoppable { token in
-                let samples = try library.spoken(id), map = try LocalSpeech.speech(in: samples, token: token)
-                return (map.render(samples), map)
+                var samples = try library.spoken(id)
+                let map = try LocalSpeech.speech(in: samples, token: token)
+                map.cut(&samples)
+                return (samples, map)
             }
         }
         guard map.count > 0 else { throw ServiceError(tr("No speech was found in this recording.")) }
@@ -506,9 +513,10 @@ final class PhoneModel {
             for i in spans.indices { spans[i].speaker = numbers[spans[i].speaker] ?? spans[i].speaker }
         }
 
-        await models.proveStrong()
-        let stage = tr("Writing down the words"), small = models.path(engine), strong = models.strong, speakers = spans
-        let strongFile = strong.map(models.path), chip = GraphicsChip()
+        var strong = strongSpeech
+        if let one = strong, await !models.proves(one) { strong = nil }
+        let stage = tr("Writing down the words"), small = models.path(engine), speakers = spans
+        let strongFile = strong.map(models.path), chip = GraphicsChip(for: strong ?? engine)
         let start = ContinuousClock.now
         let (turns, heard) = try await inTurn(id, stage, 0, all: 0.2) {
             let (words, heard) = try await PhoneSpeech.transcribe(audio, map, strong: strongFile, small: small, chip: chip, languages: settings.languages) { done in
@@ -520,7 +528,7 @@ final class PhoneModel {
         try Task.checkCancellation()
         guard !turns.isEmpty else { throw ServiceError(tr("No words were recognised.")) }
         let maker = strong.flatMap { heard.used.contains(.strong) ? $0 : nil } ?? engine
-        let name = heard.name(strong: strong?.name ?? engine.name, small: engine.name)
+        let name = heard.name(strong: maker.name, small: engine.name)
         let kept = try library.add(Transcript(engineID: maker.id, engineName: name, seconds: (ContinuousClock.now - start) / .seconds(1), turns: turns), in: id)
         update(id) { $0.use(transcript: maker.id, kept: kept, keepingEdits: false) }
     }

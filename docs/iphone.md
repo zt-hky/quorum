@@ -6,9 +6,13 @@ The iPhone app is still being tried out. It needs iOS 26.1 and is installed from
 
 It records what its microphone hears in the room. iOS lets no app hear the calls of other apps, so calls are for the Mac.
 
+## Hearing a meeting again
+
+Minutes, words and notes of a meeting lie side by side: swipe, or tap their symbols. The player below them has the play button beside the time line, the speed from 0.75× to 2×, and steps of 10 seconds. Its star marks the moment you hear and its pencil takes a note for it, as during the recording; both go into the notes at their place in time and show on the time line.
+
 ## Who writes the minutes
 
-The words are written down on the phone. Cohere Transcribe 2 Nano on the Neural Engine writes them during the recording and also works while the phone is locked. An iPhone with 8 GB of memory or more can have a stronger model too, Cohere Transcribe 2 Compact: switch on "Fewer wrong words" under Settings → Speech models, which downloads 1.4 GB. After a recording it writes the words while Quorum is in front. It runs on the graphics chip, which iOS refuses to apps in the background, so when you leave the app or lock the phone, Nano goes on with the work and the stronger model takes over again when you return. The transcript names the model, or both. After the download the stronger model hears a short clip once; if it gets that wrong or does not load, the page says so and Nano does all the work.
+The words are written down on the phone. Cohere Transcribe 2 Nano on the Neural Engine writes them during the recording and also works while the phone is locked. An iPhone with 8 GB of memory or more can have a stronger model too, Cohere Transcribe 2 Compact: fetch it under Settings → Speech models, 1.4 GB. That page has every model the phone can use with its full name, its size and how much it gets wrong, so they can be compared; the one with the tick writes down your recordings. After a recording it writes the words while Quorum is in front. It runs on the graphics chip, which iOS refuses to apps in the background, so when you leave the app or lock the phone, Nano goes on with the work and the stronger model takes over again when you return. The transcript names the model, or both. After the download the stronger model hears a short clip once; if it gets that wrong or does not load, the page says so and Nano does all the work.
 
 For the minutes there are two ways, under Settings → AI:
 
