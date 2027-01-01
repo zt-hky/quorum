@@ -10,8 +10,8 @@ struct AdvancedModels: View {
             ForEach(model.models.offered) { m in
                 let trouble = model.models.trouble(m), speed = model.models.speedText(m, on: model.mac)
                 HStack(spacing: Space.m) {
-                    AIRow(model: model, id: m.id, name: m.name, detail: trouble ?? speed ?? m.note.components(separatedBy: ". ")[0],
-                          more: [m.note, speed].compactMap(\.self).joined(separator: "\n"))
+                    AIRow(model: model, id: m.id, name: m.name, detail: [m.score, trouble ?? speed ?? m.note.components(separatedBy: ". ")[0]].compactMap(\.self).joined(separator: " · "),
+                          more: [m.note, m.score, speed].compactMap(\.self).joined(separator: "\n"))
                     Spacer(minLength: Space.s)
                     if model.models.isReady(m.id) {
                         Button(tr("Delete"), systemImage: "trash") { model.models.delete(m) }.labelStyle(.iconOnly).buttonStyle(.borderless).target()

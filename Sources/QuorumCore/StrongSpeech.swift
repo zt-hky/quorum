@@ -1,12 +1,11 @@
-/// The stronger speech model on an iPhone. It hears what was said after a recording, on the graphics chip, which iOS gives only to an app
+/// The stronger speech models on an iPhone. The chosen one hears what was said after a recording, on the graphics chip, which iOS gives only to an app
 /// in front; the small model of the live transcript does the rest on the Neural Engine.
 public enum StrongSpeech {
-    /// By its ID in `LocalModel`.
-    public static let model = "cohere-2-compact"
+    /// By the ID in `LocalModel`, with the memory an iPhone must have. Compact's weights of 1.4 GB and its buffers fit below what iOS lets
+    /// one app use on iPhones with 8 GB, which report somewhat less than that, and not on those with 6 GB.
+    public static let models: [String: UInt64] = ["cohere-2-compact": 7_000_000_000]
 
-    /// Its weights of 1.4 GB and its buffers fit below what iOS lets one app use on iPhones with 8 GB, which report somewhat less than
-    /// that, and not on those with 6 GB.
-    public static func fits(_ memory: UInt64) -> Bool { memory >= 7_000_000_000 }
+    public static func fits(_ model: String, _ memory: UInt64) -> Bool { models[model].map { memory >= $0 } ?? false }
 }
 
 /// Which of the two hears each phrase of one recording.

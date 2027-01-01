@@ -75,7 +75,8 @@ import Testing
     }
 
     @Test func onlyPhonesWithEightGigabytesCarryTheStrongModel() {
-        #expect(StrongSpeech.fits(7_900_000_000))
-        #expect(!StrongSpeech.fits(6 << 30))
+        #expect(StrongSpeech.fits("cohere-2-compact", 7_900_000_000))
+        #expect(!StrongSpeech.fits("cohere-2-compact", 6 << 30))
+        #expect(!StrongSpeech.fits("cohere-2-nano-ane", 16 << 30))
     }
 }

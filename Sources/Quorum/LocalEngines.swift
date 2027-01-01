@@ -19,6 +19,17 @@ struct LocalModel: Identifiable, Hashable {
     var isRetired = false
     /// Hears one sentence at a time, because it writes only one language per piece of audio.
     var byPhrase = false
+    /// How much it gets wrong, in percent, for comparing it with others of its role: words of 240 clips of Vietnamese, measured on a Mac
+    /// (docs/models.md), or time of 16 English meetings (AMI), as its makers give it. Nil where nobody measured it on the same sound.
+    var errors: Double?
+
+    /// "3.8% of words wrong"
+    var score: String? {
+        errors.map {
+            let share = ($0 / 100).formatted(.percent.precision(.fractionLength(1)).locale(L10n.locale))
+            return role == .diarize ? tr("\(share) of the time wrong") : tr("\(share) of words wrong")
+        }
+    }
 
     var bytes: Int64 { files.bytes }
 
@@ -37,18 +48,18 @@ struct LocalModel: Identifiable, Hashable {
 
     /// One file for transcribe.cpp, which runs it on Metal.
     private static func gguf(_ id: String, _ name: String, _ repo: String, _ file: String, _ bytes: Int64, _ sha256: String,
-                             role: Role = .transcribe, isRetired: Bool = false, byPhrase: Bool = false) -> LocalModel {
+                             role: Role = .transcribe, isRetired: Bool = false, byPhrase: Bool = false, errors: Double? = nil) -> LocalModel {
         LocalModel(id: id, name: name, files: ModelFiles(source: URL(string: "https://huggingface.co/handy-computer/\(repo)/resolve/main")!,
-                                                         files: [.init(file, bytes, sha256)]), role: role, isRetired: isRetired, byPhrase: byPhrase)
+                                                         files: [.init(file, bytes, sha256)]), role: role, isRetired: isRetired, byPhrase: byPhrase, errors: errors)
     }
 
     static let all = [
         gguf("cohere-2", "Cohere Transcribe 2", "cohere-transcribe-2.0-gguf", "cohere-transcribe-2.0-Q8_0.gguf",
-             2_352_361_856, "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca", byPhrase: true),
+             2_352_361_856, "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca", byPhrase: true, errors: 3.8),
         gguf("cohere-2-compact", "Cohere Transcribe 2 Compact", "cohere-transcribe-2.0-gguf", "cohere-transcribe-2.0-Q4_K_M.gguf",
-             1_404_711_296, "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890", byPhrase: true),
+             1_404_711_296, "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890", byPhrase: true, errors: 3.8),
         gguf("cohere-2-nano", "Cohere Transcribe 2 Nano", "cohere-transcribe-2.0-nano-gguf", "cohere-transcribe-2.0-nano-Q8_0.gguf",
-             527_797_280, "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89", byPhrase: true),
+             527_797_280, "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89", byPhrase: true, errors: 6.3),
         gguf("whisper-turbo", "Whisper large-v3-turbo", "whisper-large-v3-turbo-gguf", "whisper-large-v3-turbo-Q8_0.gguf",
              886_381_728, "257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220", isRetired: true),
         LocalModel(
@@ -73,7 +84,7 @@ struct LocalModel: Identifiable, Hashable {
                     .init("cohere_encoder_v3.mlmodelc/model.mil", 1_276_775, "f3e39a468d1056b3aaab655dc1d4a56fc51052c50f5ca75c647e4e72e7b1461a"),
                     .init("cohere_encoder_v3.mlmodelc/weights/weight.bin", 359_977_728, "6c7432dab450c7ada136c3b7efaceaac68cbddfba32c0cf664b07e79c8229475"),
                 ]),
-            folder: "cohere-transcribe-2.0-nano-neural", role: .live),
+            folder: "cohere-transcribe-2.0-nano-neural", role: .live, errors: 6.3),
         LocalModel(
             id: ModelJob.speakers.neural, name: "Nemotron 3 Diarization (Neural Engine)",
             files: ModelFiles(
@@ -85,10 +96,10 @@ struct LocalModel: Identifiable, Hashable {
                     .init("monolithic/v2/Nemotron3Diarizer_fast128.mlmodelc/model.mil", 502_794, "e7c029a46d9f327bec4c47fc34e5d32ee2cec9ce596950af0c403d05146b4ead"),
                     .init("monolithic/v2/Nemotron3Diarizer_fast128.mlmodelc/weights/weight.bin", 198_590_592, "e8c90d2d0e16787a420de6805fd5b7a95c116fac0163208b5bc4d8a9ae459ca4"),
                 ]),
-            folder: "nemotron-3-diarization-neural", role: .diarize),
+            folder: "nemotron-3-diarization-neural", role: .diarize, errors: 9.4),
         // For chips whose Neural Engine gets the one above wrong.
         gguf("nemotron-3", "Nemotron 3 Diarization", "Nemotron-3-Diarization-gguf", "Nemotron-3-Diarization-Q8_0.gguf",
-             108_664_384, "8bb6dbb3de10c94f2b413e83e0219f6a7c4a86e3a9be3074e2b46e17b9770028", role: .diarize, isRetired: true),
+             108_664_384, "8bb6dbb3de10c94f2b413e83e0219f6a7c4a86e3a9be3074e2b46e17b9770028", role: .diarize, isRetired: true, errors: 9.2),
         // What version 0.2 used. It works until a new one is here.
         gguf("sortformer", "Sortformer", "diar_streaming_sortformer_4spk-v2.1-gguf", "diar_streaming_sortformer_4spk-v2.1-Q8_0.gguf",
              139_310_336, "a5dacdc650790266c7a362e54e6bf51952015487edaa606c4e11632bc32442a9", role: .diarize, isRetired: true),
@@ -244,7 +255,7 @@ final class ModelStore {
     }
 
     /// The app ends by itself: a try that this cuts off is no crash.
-    func quit() { for id in ModelJob.all.map(\.neural) + [StrongSpeech.model] { LoadTries(id).clear() } }
+    func quit() { for id in ModelJob.all.map(\.neural) + StrongSpeech.models.keys { LoadTries(id).clear() } }
 
     #if os(iOS)
         func verdict(_ model: LocalModel) -> Bool? { neural.verdicts[model.id] }
@@ -623,8 +634,10 @@ final class VoiceprintModel {
             let pieces = seconds >= Voiceprint.minimum ? try pieces(of: voice) : []
             guard !pieces.isEmpty else { return nil }
             let vector = Self.middle(pieces)
-            let single = try Voiceprint.pieces(of: used).compactMap { s in
-                try self.vector(of: Array(audio[max(Int(s.t0 * Double(sampleRate)), 0)..<min(Int(s.t1 * Double(sampleRate)), audio.count)]))
+            // Who spoke may be known for longer than there is sound.
+            let single = try Voiceprint.pieces(of: used).compactMap { s -> [Float]? in
+                let from = max(Int(s.t0 * Double(sampleRate)), 0), to = min(Int(s.t1 * Double(sampleRate)), audio.count)
+                return from < to ? try self.vector(of: Array(audio[from..<to])) : nil
             }
             return VoiceSample(meeting: meeting, speaker: speaker, seconds: seconds, vector: vector,
                                agreement: pieces.count > 1 ? pieces.map { Voiceprint.likeness($0, vector) }.min() : nil, halves: Voiceprint.halves(single))

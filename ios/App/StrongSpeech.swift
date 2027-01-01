@@ -18,7 +18,7 @@ final class GraphicsChip: Sendable {
     }
 
     static let options = ModelOptions(backend: .metal)
-    /// Loads of the stronger model the app did not come back from.
+    /// Loads of `model` the app did not come back from.
     let tries: LoadTries
     private static let refusals = OSAllocatedUnfairLock(initialState: 0)
     /// The log is the only word of a refused command buffer.
@@ -31,9 +31,9 @@ final class GraphicsChip: Sendable {
     private let state = OSAllocatedUnfairLock(initialState: State())
     private nonisolated(unsafe) var observers: [any NSObjectProtocol] = []
 
-    @MainActor init() {
+    @MainActor init(for model: LocalModel) {
         _ = Self.listening
-        tries = LoadTries(StrongSpeech.model)
+        tries = LoadTries(model.id)
         let active = UIApplication.shared.applicationState == .active
         state.withLock { $0.isActive = active }
         func on(_ name: Notification.Name, _ change: @escaping @Sendable (inout State) -> Void) {
@@ -76,22 +76,40 @@ final class GraphicsChip: Sendable {
 }
 
 extension ModelStore {
-    /// The stronger model, once it is here and has proved itself on this chip.
-    var strong: LocalModel? {
-        let model = LocalModel.with(StrongSpeech.model)
-        return isReady(model.id) && verdict(model) == true && !isBroken(model) ? model : nil
+    /// Whether a stronger model is right on this chip. It is tried once before its first use, which only an app in front can do.
+    func proves(_ model: LocalModel) async -> Bool {
+        let chip = GraphicsChip(for: model)
+        if isReady(model.id), chip.front.allows {
+            await prove(model) { file in
+                guard chip.front.allows else { return nil }
+                let token = CancellationToken()
+                return try chip.attempt(token) { try LocalSpeech.isRight(model, at: file, token, on: GraphicsChip.options) }
+            }
+        }
+        return isReady(model.id) && verdict(model) == true && !isBroken(model)
+    }
+}
+
+extension PhoneModel {
+    /// All that can write down a recording on this phone, and what else of the kind takes up room.
+    var speechModels: [LocalModel] {
+        let memory = ProcessInfo.processInfo.physicalMemory, small = models.wanted(.live)
+        return LocalModel.all.filter { $0.role != .diarize && ($0 == small || StrongSpeech.fits($0.id, memory) || models.isReady($0.id)) }
     }
 
-    /// Tries the stronger model on this chip before its first use, which only an app in front can do.
-    func proveStrong() async {
-        let model = LocalModel.with(StrongSpeech.model), chip = GraphicsChip()
-        guard isReady(model.id), chip.front.allows else { return }
-        await prove(model) { file in
-            guard chip.front.allows else { return nil }
-            let token = CancellationToken()
-            return try chip.attempt(token) { try LocalSpeech.isRight(model, at: file, token, on: GraphicsChip.options) }
-        }
+    var speakerModels: [LocalModel] {
+        let wanted = models.wanted(.speakers)
+        return LocalModel.all.filter { $0.role == .diarize && ($0 == wanted || models.isReady($0.id)) }
     }
+
+    /// The stronger model for recordings; nil when the one of the live transcript writes them too. Until the user chooses, one that is here
+    /// is there to be used.
+    var strongSpeech: LocalModel? {
+        let chosen = settings.engines.first, here = speechModels.filter { StrongSpeech.models[$0.id] != nil && models.isReady($0.id) }
+        return here.first { $0.id == chosen } ?? (chosen == models.wanted(.live).id ? nil : here.first)
+    }
+
+    func proveStrong() async { if let strongSpeech { _ = await models.proves(strongSpeech) } }
 }
 
 /// The two models that hear a recording on an iPhone, each loaded when its turn first comes.
@@ -125,7 +143,7 @@ private final class PhoneEars: PhraseModel {
                 return try model.text(of: sound, in: language)
             }
             if let text { return text }
-        } catch { log.error("\(StrongSpeech.model): \(error)") }
+        } catch { log.error("\(strongFile.lastPathComponent): \(error)") }
         strong = nil
         return nil
     }
@@ -161,7 +179,7 @@ enum PhoneSpeech {
 
         private static func measure(_ models: ModelStore) async throws {
             print("SPEECH memory of this phone:", ProcessInfo.processInfo.physicalMemory)
-            let strong = LocalModel.with(StrongSpeech.model)
+            let strong = LocalModel.with("cohere-2-compact")
             for one in [models.wanted(.live), strong] where !models.isReady(one.id) {
                 models.download(one)
                 while case .downloading(let done) = models.status[one.id] {
@@ -171,13 +189,13 @@ enum PhoneSpeech {
                 if case .failed(let why) = models.status[one.id] { throw ServiceError(why) }
             }
             guard let small = await models.settled(.live) else { throw ServiceError("no small model") }
-            await models.proveStrong()
+            _ = await models.proves(strong)
             print("SPEECH strong model right on this chip:", models.verdict(strong).map { "\($0)" } ?? "unknown")
 
             guard let clip = Bundle.main.url(forResource: "two-voices", withExtension: "wav", subdirectory: "SelfCheck") else { throw CocoaError(.fileNoSuchFile) }
             let once = try Wav.read(clip)
             let samples = Array([[Int16]](repeating: once, count: sampleRate * 180 / once.count + 1).joined())
-            let seconds = Double(samples.count) / Double(sampleRate), chip = GraphicsChip()
+            let seconds = Double(samples.count) / Double(sampleRate), chip = GraphicsChip(for: strong)
             for (one, options) in [(strong, GraphicsChip.options), (small, LocalSpeech.chip)] {
                 let file = models.path(one)
                 let refused = chip.refused
@@ -189,7 +207,9 @@ enum PhoneSpeech {
                         watch.setEventHandler { peak.withLock { $0 = max($0, footprint()) } }
                         watch.resume()
                         defer { watch.cancel() }
-                        let clock = ContinuousClock(), map = try LocalSpeech.speech(in: samples), audio = map.render(samples)
+                        let clock = ContinuousClock(), map = try LocalSpeech.speech(in: samples)
+                        var audio = samples
+                        map.cut(&audio)
                         var start = clock.now
                         let ears = try LocalSpeech.phrases(file, on: options)
                         let load = (clock.now - start) / .seconds(1)

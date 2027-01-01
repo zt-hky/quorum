@@ -18,6 +18,8 @@ The live transcript and telling speakers apart run on the Neural Engine, which l
 
 On an iPhone, Fast on the Neural Engine writes the live transcript and whatever is done while the app is not in front. iPhones with 8 GB of memory or more can also download Balanced, which writes the words after a recording on the graphics chip while Quorum is in front ([iPhone](iphone.md)). The error rates above were measured on the Mac; on an iPhone neither they nor the speed of Balanced has been measured.
 
+In the lists of models these numbers stand as "words wrong", for Vietnamese. For telling speakers apart they show the diarization error rate, the share of the time given to the wrong person or to nobody: 9.4% for Nemotron 3 Diarization on the Neural Engine and 9.2% for the one on the graphics chip, on the 16 English test meetings of AMI, as [their](https://huggingface.co/FluidInference/nemotron-3-diarization-coreml) [makers](https://huggingface.co/handy-computer/Nemotron-3-Diarization-gguf) give them. Quorum has not measured these itself.
+
 Tried on 60 other clips of each set, and not offered: TinyASR (6.9% and 16.9%), Qwen3-ASR 1.7B (7.8% and 18.2%), Whisper large-v3-turbo (10.8% and 24.0%). TinyASR has a Vietnamese pack but none for Vietnamese and English together; its packs with English are for Spanish, Italian and Portuguese, Persian, Khmer, and Russian and Ukrainian.
 
 ## Writers
