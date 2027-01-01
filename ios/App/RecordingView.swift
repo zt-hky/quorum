@@ -20,7 +20,7 @@ struct RecordingView: View {
                         head(recording.meter)
                         Warning(meter: recording.meter)
                     }
-                    .padding(.horizontal, 20).padding(.vertical, 8)
+                    .padding(.horizontal, 20).padding(.vertical, 8).background { Aura(meter: recording.meter).ignoresSafeArea() }
                 }
                 .safeAreaBar(edge: .bottom, spacing: 0) { Group { if notes { line } else { deeds } }.padding(.horizontal, 20).padding(.vertical, 12) }
                 // Large words would be read through the time.
@@ -33,38 +33,29 @@ struct RecordingView: View {
 
     private func head(_ meter: PhoneModel.Meter) -> some View {
         VStack(spacing: 10) {
-            ZStack {
-                HStack(spacing: 8) {
-                    RecordDot()
-                    Text(tr("Recording")).font(.subheadline.weight(.semibold)).accessibilityHidden(true)
-                }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            HStack {
                 Button(tr("Back to the meetings"), systemImage: "chevron.down") {
                     keep()
                     model.showsRecording = false
                 }
-                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).popoverTip(IslandTip()).frame(maxWidth: .infinity, alignment: .leading)
+                .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).popoverTip(IslandTip())
+                Spacer()
+                RecordDot().padding(.trailing, 14)
             }
             // Read from across the table. Beside the keyboard the words need the room more.
-            if !notes { Elapsed(meter: meter).font(.system(.largeTitle, design: .rounded, weight: .semibold)).scaleEffect(1.25).padding(.vertical, 4).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            if !notes { Elapsed(meter: meter).font(.system(.largeTitle, design: .rounded, weight: .bold)).scaleEffect(1.7).padding(.vertical, 14).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
             Levels(meter: meter).frame(height: notes ? 28 : 64)
         }
     }
 
     /// Mark, stop, note: the largest in the middle, each in reach of either thumb.
     private var deeds: some View {
-        HStack(alignment: .top) {
-            deed(tr("Mark"), "star.fill", Ink.warning) { star() }.accessibilityLabel(tr("Mark this moment")).popoverTip(StarTip())
-            Spacer()
+        HStack(spacing: 18) {
+            deed(tr("Mark this moment"), "star.fill", Ink.warning) { star() }.symbolEffect(.bounce, value: starred).popoverTip(StarTip())
             Button { asksToStop = true } label: {
-                VStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 8).fill(.white).frame(width: 28, height: 28).frame(width: 76, height: 76).background(Ink.recordFill, in: .circle)
-                        .padding(5).overlay { Circle().strokeBorder(Ink.record.opacity(0.35), lineWidth: 2) }
-                    Text(tr("Stop")).font(.footnote.weight(.medium))
-                }
-                .contentShape(.rect)
+                RoundedRectangle(cornerRadius: 9).fill(.white).frame(width: 30, height: 30).frame(width: 84, height: 84).background(Ink.recordFill, in: .circle).contentShape(.circle)
             }
-            .buttonStyle(.plain).sensoryFeedback(.impact(weight: .heavy), trigger: asksToStop)
+            .buttonStyle(.plain).accessibilityLabel(tr("Stop")).sensoryFeedback(.impact(weight: .heavy), trigger: asksToStop)
             // On the button itself, because iOS points the question at the view it belongs to.
             .confirmationDialog(tr("End this recording?"), isPresented: $asksToStop, titleVisibility: .visible) {
                 Button(tr("Stop and save"), role: .destructive) {
@@ -73,24 +64,17 @@ struct RecordingView: View {
                 }
                 Button(tr("Keep recording"), role: .cancel) {}
             }
-            Spacer()
-            deed(tr("Note"), "square.and.pencil", Ink.mine) {
+            deed(tr("Quick note"), "square.and.pencil", Ink.mine) {
                 withMotion { notes = true }
                 writes = true
             }
         }
-        .padding(.horizontal, 12).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(8).glassEffect(.regular, in: .capsule).dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func deed(_ title: String, _ symbol: String, _ color: Color, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.title2).foregroundStyle(color).frame(width: 60, height: 60).glassEffect(.regular.interactive(), in: .circle).padding(.top, 13)
-                Text(title).font(.footnote.weight(.medium))
-            }
-            .frame(minWidth: 76).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
+        Button(action: act) { Image(systemName: symbol).font(.title2.weight(.semibold)).foregroundStyle(color).frame(width: 76, height: 84).contentShape(.rect) }
+            .buttonStyle(.plain).accessibilityLabel(title).accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 
     private var line: some View {
@@ -140,6 +124,22 @@ struct Elapsed: View {
     }
 }
 
+/// A light behind the time that grows with the voices in the room.
+private struct Aura: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    let meter: PhoneModel.Meter
+
+    var body: some View {
+        // Of the last half second, so that it breathes and does not flicker.
+        let loud = still ? 0.3 : CGFloat(meter.levels.suffix(5).reduce(0, +) / 5).squareRoot()
+        ZStack {
+            Ellipse().fill(Ink.mine.opacity(0.30)).frame(width: 300, height: 170).scaleEffect(0.75 + loud * 0.7).offset(x: -50)
+            Ellipse().fill(Ink.theirs.opacity(0.26)).frame(width: 240, height: 140).scaleEffect(0.7 + loud * 0.8).offset(x: 80, y: 30)
+        }
+        .blur(radius: 50).animation(.smooth(duration: 0.4), value: loud).accessibilityHidden(true)
+    }
+}
+
 private struct Warning: View {
     let meter: PhoneModel.Meter
 
@@ -155,6 +155,7 @@ private struct Warning: View {
 struct Levels: View {
     let meter: PhoneModel.Meter
     var last = 90
+    var color = Ink.mine
 
     var body: some View {
         let levels = meter.levels.suffix(last)
@@ -163,7 +164,7 @@ struct Levels: View {
             for (i, level) in levels.enumerated() {
                 // Quiet speech must be seen too.
                 let height = max(CGFloat(level.squareRoot()) * size.height, 2)
-                context.fill(Path(roundedRect: CGRect(x: CGFloat(i) * step + 0.5, y: middle - height / 2, width: max(step - 1.5, 1), height: height), cornerRadius: step / 2), with: .color(Ink.mine))
+                context.fill(Path(roundedRect: CGRect(x: CGFloat(i) * step + 0.5, y: middle - height / 2, width: max(step - 1.5, 1), height: height), cornerRadius: step / 2), with: .color(color))
             }
         }
         .accessibilityHidden(true)

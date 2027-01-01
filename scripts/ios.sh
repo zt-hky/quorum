@@ -30,7 +30,7 @@ print(best[-1]["udid"])')
     sleep 15
     for look in light dark; do
       xcrun simctl ui "$phone" appearance $look
-      for screen in home empty tasks search minutes transcript notes recording settings ai outputs sync send tour working problem; do
+      for screen in home small empty tasks search minutes transcript notes write recording settings ai prompts models outputs sync send tour working problem; do
         SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=$screen xcrun simctl launch --terminate-running-process "$phone" vn.io.kyng.quorum.ios \
           -AppleLanguages "(vi)" -AppleLocale vi_VN >/dev/null
         sleep 4
@@ -51,7 +51,7 @@ print(best[-1]["udid"])')
     done
     # The largest text anybody can choose.
     xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-    for screen in home tasks minutes transcript recording settings send tour working; do
+    for screen in home tasks search minutes transcript write recording settings send tour working; do
       SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=$screen xcrun simctl launch --terminate-running-process "$phone" vn.io.kyng.quorum.ios \
         -AppleLanguages "(vi)" -AppleLocale vi_VN >/dev/null
       sleep 4

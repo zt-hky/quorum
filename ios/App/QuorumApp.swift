@@ -6,6 +6,7 @@ import TipKit
 struct QuorumApp: App {
     @Environment(\.scenePhase) private var phase
     @State private var model: PhoneModel
+    @State private var place = Place()
 
     init() {
         #if DEBUG
@@ -40,9 +41,9 @@ struct QuorumApp: App {
 
     @ViewBuilder private var home: some View {
         #if DEBUG
-            Demo.view
+            Demo.view ?? AnyView(RootView(place: place))
         #else
-            RootView()
+            RootView(place: place)
         #endif
     }
 }

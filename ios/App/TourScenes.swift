@@ -294,7 +294,7 @@ private struct EverywhereScene: View {
     }
 }
 
-/// The meetings gather, and the button that starts the next one stands at the bottom.
+/// The meetings gather, and the bar below them opens around the record button.
 private struct ReadyScene: View {
     let step: Int
 
@@ -313,11 +313,20 @@ private struct ReadyScene: View {
                     .opacity(step > i ? 1 : 0).offset(y: step > i ? 0 : 12)
                 }
                 Spacer()
-                Label(tr("Record meeting"), systemImage: "largecircle.fill.circle").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 44).background(Ink.recordFill, in: .capsule)
-                    .scaleEffect(step >= 4 ? 1 : 0.8).opacity(step >= 4 ? 1 : 0)
+                HStack(spacing: 6) {
+                    pages(step >= 4 ? ["waveform", "checklist"] : ["waveform"]).frame(maxWidth: .infinity, alignment: .trailing)
+                    Image(systemName: "mic.fill").font(.headline).foregroundStyle(.white).frame(width: 48, height: 44).background(Ink.recordFill, in: .capsule)
+                    Group { if step >= 4 { pages(["magnifyingglass", "gearshape"]).transition(.scale(scale: 0.3, anchor: .leading).combined(with: .opacity)) } }.frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .padding(.horizontal, 16).padding(.top, 36).padding(.bottom, 16)
         }
+    }
+
+    private func pages(_ symbols: [String]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(symbols, id: \.self) { Image(systemName: $0).font(.subheadline.weight(.medium)).foregroundStyle($0 == "waveform" ? Ink.mine : .primary).frame(width: 33, height: 44) }
+        }
+        .padding(.horizontal, 2).background(Color(uiColor: .systemBackground), in: .capsule)
     }
 }

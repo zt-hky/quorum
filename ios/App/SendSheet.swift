@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// Everything one can do with a finished meeting: send it to the user's outputs, make a note of it, or hand a file on.
 struct SendSheet: View {
     @Environment(PhoneModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.dismiss) private var dismiss
     let meeting: Meeting
     @State private var minutes: Minutes?
@@ -19,43 +20,39 @@ struct SendSheet: View {
         let meeting = model.meeting(self.meeting.id) ?? self.meeting
         let hasText = minutes != nil || transcript != nil || !meeting.notes.isEmpty
         let tracks = ["mic", "system"].compactMap { model.library.sound(meeting.id, $0) }
+        // Apple Notes has its own tile.
+        let outputs = model.settings.outputs.filter { $0.isOn && $0.kind != "notes" }
         NavigationStack {
-            List {
-                if model.settings.outputs.isEmpty {
-                    Section {
-                        Text(tr("Send the minutes where your team reads them.")).foregroundStyle(Ink.quiet)
-                        Button { added = model.add(.notion) } label: {
-                            SendRow(symbol: Output.notion.symbol, name: tr("Connect Notion"), state: tr("Sign in once, then one tap sends."))
+            ScrollView {
+                VStack(spacing: 24) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 140 : 84), spacing: 12, alignment: .top)], spacing: 20) {
+                        ForEach(outputs) { tile($0, meeting) }
+                        if outputs.isEmpty {
+                            Button { added = model.add(.notion) } label: { Tile(symbol: Output.notion.symbol, name: tr("Connect Notion")) }.buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                         note(meeting, hasText)
+                        Group {
+                            ForEach([ExportFormat.pdf, .docx, .md]) { format in
+                                file(SharedFile(format: format, meeting: meeting, minutes: minutes, transcript: transcript, tracks: tracks), format.short, format.symbol)
+                            }
+                            .disabled(!hasText)
+                            if !tracks.isEmpty {
+                                file(SharedFile(format: nil, meeting: meeting, minutes: nil, transcript: nil, tracks: tracks), tr("Audio"), "waveform")
+                            }
+                        }
+                        .disabled(meeting.state == .recording)
+                        Button { manages = true } label: { Tile(symbol: "plus", name: tr("Add"), color: Ink.quiet) }.buttonStyle(.plain).accessibilityHint(tr("Add a place to send to"))
                     }
-                } else {
-                    Section {
-                        // Apple Notes has its own row below.
-                        ForEach(model.settings.outputs.filter { $0.isOn && $0.kind != "notes" }) { row($0, meeting) }
-                        note(meeting, hasText)
-                    }
+                    ForEach(outputs) { news(of: $0, meeting) }
                 }
-                Section(tr("Share a file")) {
-                    ForEach([ExportFormat.pdf, .docx, .md]) { format in
-                        file(SharedFile(format: format, meeting: meeting, minutes: minutes, transcript: transcript, tracks: tracks), format.name, "doc")
-                    }
-                    .disabled(!hasText)
-                    if !tracks.isEmpty {
-                        file(SharedFile(format: nil, meeting: meeting, minutes: nil, transcript: nil, tracks: tracks), tr("Audio"), "waveform")
-                    }
-                }
-                .disabled(meeting.state == .recording)
-                Section {
-                    Button(tr("Add a place to send to"), systemImage: "plus") { manages = true }.frame(minHeight: 44)
-                }
+                .padding(20)
             }
             .navigationTitle(tr("Send")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
             .navigationDestination(isPresented: $manages) { OutputsPage() }
             .navigationDestination(item: $added) { OutputPage(id: $0) }
         }
+        .presentationDetents([.medium, .large])
         .sensoryFeedback(.success, trigger: successes)
         .task(id: [meeting.minutesID, meeting.transcriptID]) {
             let library = model.library
@@ -64,26 +61,31 @@ struct SendSheet: View {
         }
     }
 
-    @ViewBuilder private func row(_ output: Output, _ meeting: Meeting) -> some View {
-        let isSending = model.isSending(meeting.id, to: output.id)
-        let failure = model.deliveries.last(output.id, meeting.id)?.error
+    private func tile(_ output: Output, _ meeting: Meeting) -> some View {
+        let isSending = model.isSending(meeting.id, to: output.id), hasFailed = model.deliveries.last(output.id, meeting.id)?.error != nil
         let sent = meeting.sent.first { $0.destination == output.id }
-        let again = model.deliveries.pending(output.id, meeting.id)?.due.map { tr("trying again at \($0.time)") }
-        let state: String = isSending ? tr("Sending…")
-            : failure.map { [$0, again].compactMap(\.self).joined(separator: " · ") } ?? sent.map { tr("Sent \($0.at.long)") } ?? tr("Not sent yet")
-        Button { send(meeting.id, output.id) } label: {
-            SendRow(symbol: output.symbol, name: output.name, state: state, isWrong: !isSending && failure != nil) {
-                if isSending { ProgressView() } else {
-                    Image(systemName: failure != nil ? "arrow.clockwise" : sent != nil ? "checkmark.circle.fill" : "paperplane")
-                        .foregroundStyle(failure != nil ? Ink.warning : sent != nil ? Ink.done : Ink.mine).accessibilityHidden(true)
-                }
+        return Button { send(meeting.id, output.id) } label: {
+            Tile(symbol: output.symbol, name: output.name) {
+                if isSending { ProgressView() } else if hasFailed {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.white, Ink.warning).accessibilityLabel(tr("Not sent yet"))
+                } else if let sent { Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, Ink.done).accessibilityLabel(tr("Sent \(sent.at.long)")) }
             }
         }
         .buttonStyle(.plain).disabled(isSending || meeting.state == .recording)
         .accessibilityHint(sent == nil ? tr("Sends the meeting") : tr("Sends it again and updates what was made"))
-        // A file in a folder has no page to open.
-        if let link = sent?.link.flatMap(URL.init), !link.isFileURL {
-            Link(destination: link) { Label(tr("Open in \(output.name)"), systemImage: "arrow.up.right").frame(minHeight: 44) }
+    }
+
+    /// Why it did not arrive, or the way to what was made there.
+    @ViewBuilder private func news(of output: Output, _ meeting: Meeting) -> some View {
+        if !model.isSending(meeting.id, to: output.id) {
+            if let failure = model.deliveries.last(output.id, meeting.id)?.error {
+                let again = model.deliveries.pending(output.id, meeting.id)?.due.map { tr("trying again at \($0.time)") }
+                Label("\(output.name): " + [failure, again].compactMap(\.self).joined(separator: " · "), systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Ink.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if let link = meeting.sent.first(where: { $0.destination == output.id })?.link.flatMap(URL.init), !link.isFileURL {
+                // A file in a folder has no page to open.
+                Link(destination: link) { Label(tr("Open in \(output.name)"), systemImage: "arrow.up.right").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+            }
         }
     }
 
@@ -105,38 +107,20 @@ struct SendSheet: View {
             let (picked, chosen, words) = output.pick(meeting, minutes, transcript)
             NoteText(picked, chosen, words).share { successes += 1 }
         } label: {
-            SendRow(symbol: Output.appleNotes.symbol, name: tr("Apple Notes"), state: tr("Choose Notes in the list that opens."))
+            Tile(symbol: Output.appleNotes.symbol, name: tr("Apple Notes"))
         }
-        .buttonStyle(.plain).disabled(!hasText || meeting.state == .recording)
+        .buttonStyle(.plain).accessibilityHint(tr("Choose Notes in the list that opens.")).disabled(!hasText || meeting.state == .recording)
     }
 
     private func file(_ item: SharedFile, _ name: String, _ symbol: String) -> some View {
-        ShareLink(item: item, preview: SharePreview(item.meeting.title)) { Label(name, systemImage: symbol).frame(minHeight: 44) }
+        ShareLink(item: item, preview: SharePreview(item.meeting.title)) { Tile(symbol: symbol, name: name, color: Ink.of(Speaker.remote(4))) }.buttonStyle(.plain)
     }
 }
 
-/// A large row: where it goes, and how that stands.
-private struct SendRow<Trailing: View>: View {
-    let symbol: String, name: String, state: String
-    var isWrong = false
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Ink.mine).frame(minWidth: 32).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.body.weight(.medium))
-                Text(state).font(.subheadline).foregroundStyle(isWrong ? Ink.warning : Ink.quiet)
-            }
-            Spacer(minLength: 0)
-            trailing
-        }
-        .frame(minHeight: 52).contentShape(.rect)
-    }
-}
-
-extension SendRow where Trailing == EmptyView {
-    init(symbol: String, name: String, state: String) { self.init(symbol: symbol, name: name, state: state) { EmptyView() } }
+private extension ExportFormat {
+    /// Below a tile, where "Word (DOCX)" has no room.
+    var short: String { self == .docx ? "Word" : name }
+    var symbol: String { self == .pdf ? "doc.text.image" : self == .docx ? "doc.text" : "number" }
 }
 
 /// The minutes for the share sheet: formatted for who keeps that, such as Notes, and plain text for the rest. iOS lets no app

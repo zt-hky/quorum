@@ -4,15 +4,22 @@
 
     /// Debug builds only. `QUORUM_SCREEN=` with a name of `view` below opens that page of a made-up library, and
     /// `QUORUM_SCREEN=try` fetches the real models, writes down the bundled clip of two voices and prints what came of it.
+    /// `QUORUM_SCREEN=speech` measures the stronger speech model against the small one.
     @MainActor
     enum Demo {
         private static let screen = ProcessInfo.processInfo.environment["QUORUM_SCREEN"]
 
         /// The pages are only looked at: their models are empty files, which the app would find broken and replace by others from the internet.
-        static var isPicture: Bool { screen != nil && screen != "try" }
+        static var isPicture: Bool { screen != nil && screen != "try" && screen != "speech" }
 
         static var asked: PhoneModel? {
             guard let screen else { return nil }
+            if screen == "speech" {
+                // The real models stay on the phone.
+                let model = PhoneModel()
+                SpeechTrial.run(model)
+                return model
+            }
             let root = URL.temporaryDirectory.appending(path: "demo-\(UUID().uuidString)")
             do {
                 let library = try Library(root: root)
@@ -49,25 +56,38 @@
             return model
         }
 
-        @ViewBuilder static var view: some View {
+        /// The page asked for; nil is the app as it is. Made once, so that it stays where it is when another language draws it anew.
+        static let view: AnyView? = screen.map { AnyView(page($0)) }
+
+        @ViewBuilder private static func page(_ screen: String) -> some View {
             switch screen {
-            case "minutes", "transcript", "notes": meeting(MeetingView.Page(rawValue: screen!)!)
-            case "settings": SettingsView()
+            case "minutes", "transcript", "notes": meeting(MeetingView.Page(rawValue: screen)!)
+            case "settings": root(.settings)
             case "ai": editor
-            case "outputs": SettingsView(page: .outputs)
-            case "sync": SettingsView(page: .sync)
+            case "outputs": SettingsSheet(page: .outputs)
+            case "sync": SettingsSheet(page: .sync)
             case "send": Color.clear.sheet(isPresented: .constant(true)) { Sending() }
+            case "prompts": SettingsSheet(page: .minutes)
+            case "models": SettingsSheet(page: .models)
+            case "write": Color.clear.sheet(isPresented: .constant(true)) { Writing() }
             case "tour": Tour { _ in }
-            case "tour2", "tour3", "tour4", "tour5", "tour6": tour(Int(screen!.suffix(1))! - 1)
+            case "tour2", "tour3", "tour4", "tour5", "tour6": tour(Int(screen.suffix(1))! - 1)
             case "notion": OutputDemo()
-            case "sample": RootView(open: Sample.id)
-            case "tasks": RootView(page: .tasks)
-            case "search": RootView(page: .search)
-            case "working": RootView(open: "m2")
-            case "problem": RootView(open: "m4")
+            case "sample": root(open: Sample.id)
+            case "tasks": root(.tasks)
+            case "search": root(.search)
+            case "working": root(open: "m2")
+            case "problem": root(open: "m4")
             case "island": IslandPage()
-            default: RootView()
+            case "small": root(isOpen: false)
+            default: root()
             }
+        }
+
+        private static func root(_ page: Place.Page = .meetings, open: String? = nil, isOpen: Bool = true) -> some View {
+            let place = Place(page, open: open)
+            place.isOpen = isOpen && page != .search
+            return RootView(place: place)
         }
 
         static var recordingState: MeetingActivity.ContentState {
@@ -101,7 +121,7 @@
 
         private static func meeting(_ page: MeetingView.Page) -> some View {
             MeetingView.first = page
-            return RootView(open: "m1")
+            return root(open: "m1")
         }
 
         private static func tour(_ page: Int) -> some View {
@@ -113,12 +133,17 @@
 
         private static var editor: some View {
             WritersPage.first = .init(name: "Hermes", kind: .openAI, baseURL: "http://192.168.1.20:8000/v1", model: "")
-            return SettingsView(page: .writers)
+            return SettingsSheet(page: .writers)
         }
 
         private struct Sending: View {
             @Environment(PhoneModel.self) private var model
             var body: some View { if let meeting = model.meeting("m1") { SendSheet(meeting: meeting) } }
+        }
+
+        private struct Writing: View {
+            @Environment(PhoneModel.self) private var model
+            var body: some View { if let meeting = model.meeting("m1") { WriteSheet(meeting: meeting) } }
         }
 
         private static func fill(_ library: Library) throws {
@@ -141,6 +166,9 @@
             if screen == "recording" || screen == "island" { try add("m3", "Họp", 0, 3) { $0.notes = "[12:20] ★ chốt dùng poly" } }
             if screen == "sample" { try Sample.make(in: library) }
             try add("m4", "Phỏng vấn trưởng nhóm bán hàng", 52, 25) { $0.problems = ["Gemini: HTTP 429"] }
+
+            // Something to play; how long it is does not matter here.
+            if let file = Bundle.main.url(forResource: "two-voices", withExtension: "wav", subdirectory: "SelfCheck") { try FileManager.default.copyItem(at: file, to: library.audio("m1", "mic")) }
 
             let said: [(String, Double, String)] = [
                 ("s1", 12 * 60 + 21, "Đây là mình dựng tấm ốp, một là mica, hai là poly, cho nó trong suốt hết luôn, từ bên ngoài nhìn vào được."),

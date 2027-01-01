@@ -33,12 +33,9 @@ struct HomeView: View {
                 await model.sync.now()
             }
             .onChange(of: model.sync.lastRun) { PullTip.synced() }
-            .navigationTitle(tr("Meetings"))
+            .aboveNavBar().navigationTitle(tr("Meetings"))
             .navigationDestination(for: String.self) { MeetingView(id: $0) }
-            .toolbar {
-                if model.sync.isOn { ToolbarItem(placement: .topBarTrailing) { SyncSign { openSettings(.sync) } } }
-                ToolbarItem(placement: .topBarTrailing) { Button(tr("Settings"), systemImage: "gearshape") { openSettings(.all) } }
-            }
+            .toolbar { if model.sync.isOn { ToolbarItem(placement: .topBarTrailing) { SyncSign { openSettings(.sync) } } } }
         }
     }
 
@@ -112,8 +109,12 @@ struct MeetingLink: View {
     let meeting: Meeting
 
     var body: some View {
-        NavigationLink(value: meeting.id) { MeetingRow(meeting: meeting) }.modifier(MeetingDeeds(meeting: meeting))
-            .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20))
+        ZStack(alignment: .leading) {
+            // The link of a list would draw its arrow beside the row.
+            NavigationLink(value: meeting.id) { EmptyView() }.opacity(0)
+            MeetingRow(meeting: meeting).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        }
+        .modifier(MeetingDeeds(meeting: meeting)).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
     }
 }
 
@@ -127,25 +128,25 @@ private struct NewestMeeting: View {
     @State private var times: SpokenTimes?
 
     var body: some View {
-        let open = tasks.items.count { $0.meeting == meeting.id }, people = meeting.namedOthers
-        VStack(alignment: .leading, spacing: 12) {
-            SpokenWave(mic: peaks, system: [], isRoom: true, voices: times, duration: meeting.duration).equatable().frame(height: 44)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(meeting.title).font(.title2.bold()).lineLimit(textSize.isAccessibilitySize ? nil : 3)
-                Text(tr("\(meeting.startedAt.dayAndTime), \(length(meeting.duration))")).font(.subheadline).foregroundStyle(Ink.quiet)
-            }
+        let open = tasks.items.count { $0.meeting == meeting.id }
+        VStack(alignment: .leading, spacing: 14) {
+            SpokenWave(mic: peaks, system: [], isRoom: true, voices: times, duration: meeting.duration).equatable().frame(height: 64)
+            Text(meeting.title).font(.system(.title, design: .rounded, weight: .bold)).lineLimit(textSize.isAccessibilitySize ? nil : 3)
             if model.jobs[meeting.id] != nil || !meeting.problems.isEmpty { MeetingState(meeting: meeting) } else if let summary = tasks.summaries[meeting.id], !summary.isEmpty {
-                Text(summary).foregroundStyle(.primary).lineSpacing(2).lineLimit(textSize.isAccessibilitySize ? nil : 3)
+                Text(summary).foregroundStyle(.secondary).lineSpacing(2).lineLimit(textSize.isAccessibilitySize ? nil : 2)
             }
-            if open > 0 || !people.isEmpty {
-                HStack(spacing: 8) {
-                    People(meeting: meeting)
-                    Spacer(minLength: 0)
-                    if open > 0 { Tag(text: tr("\(open) to do"), symbol: "checklist", color: Ink.mine) }
+            HStack(spacing: 12) {
+                Facts {
+                    Fact("clock", meeting.startedAt.timeOrDay)
+                    Fact("hourglass", length(meeting.duration))
+                    if open > 0 { Fact("checklist", "\(open)").foregroundStyle(Ink.mine).accessibilityLabel(tr("\(open) to do")) }
                 }
+                .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if !textSize.isAccessibilitySize { Faces(people: meeting.named) }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(18).background(Ink.mine.opacity(0.07), in: .rect(cornerRadius: 26)).contentShape(.rect(cornerRadius: 26))
+        .frame(maxWidth: .infinity, alignment: .leading).padding(20).background { VoiceField(voices: times?.voices ?? []) }.clipShape(.rect(cornerRadius: 30)).contentShape(.rect(cornerRadius: 30))
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
         .task(id: [meeting.id, meeting.transcriptID ?? "", "\(meeting.duration)"]) {
             let file = model.library.peaks(meeting.id, "mic"), library = model.library, meeting = meeting
@@ -155,19 +156,9 @@ private struct NewestMeeting: View {
     }
 }
 
-/// Those with a name, as circles in the colours of their voices.
-private struct People: View {
-    let meeting: Meeting
-
-    var body: some View {
-        let named = meeting.speakerNames.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }
-        HStack(spacing: -6) {
-            ForEach(named.prefix(5), id: \.key) { speaker, name in
-                Avatar(name: name, color: Ink.of(speaker)).background(.background, in: .circle).overlay { Circle().strokeBorder(.background, lineWidth: 1.5) }
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityElement().accessibilityLabel(named.map(\.value).joined(separator: ", "))
-    }
+private extension Meeting {
+    /// Those with a name, in the colours of their voices.
+    var named: [(name: String, color: Color)] { speakerNames.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }.map { ($0.value, Ink.of($0.key)) } }
 }
 
 private struct MeetingRow: View {
@@ -177,30 +168,20 @@ private struct MeetingRow: View {
     let meeting: Meeting
 
     var body: some View {
-        let isLarge = textSize.isAccessibilitySize, open = tasks.items.count { $0.meeting == meeting.id }
-        HStack(alignment: .top, spacing: 14) {
+        let open = tasks.items.count { $0.meeting == meeting.id }
+        HStack(spacing: 14) {
             // A recording that was cut off gets its length and its peaks together, after it is on the screen.
-            SoundFace(file: model.library.peaks(meeting.id, "mic")).id(meeting.duration).frame(width: 48, height: 48).background(Ink.hover, in: .rect(cornerRadius: 14))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(meeting.title).font(.body.weight(.semibold)).lineLimit(isLarge ? nil : 2)
-                if model.jobs[meeting.id] != nil || !meeting.problems.isEmpty { MeetingState(meeting: meeting) } else if let summary = tasks.summaries[meeting.id], !summary.isEmpty {
-                    Text(summary).font(.subheadline).foregroundStyle(Ink.quiet).lineLimit(isLarge ? nil : 2)
+            SoundFace(file: model.library.peaks(meeting.id, "mic")).id(meeting.duration).frame(width: 56, height: 56)
+                .background { VoiceField(voices: meeting.named.map(\.color)) }.clipShape(.rect(cornerRadius: 18))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(meeting.title).font(.body.weight(.semibold)).lineLimit(textSize.isAccessibilitySize ? nil : 2)
+                if model.jobs[meeting.id] != nil || !meeting.problems.isEmpty { MeetingState(meeting: meeting) }
+                Facts {
+                    Fact("clock", meeting.startedAt.time)
+                    Fact("hourglass", length(meeting.duration))
+                    if open > 0 { Fact("checklist", "\(open)").foregroundStyle(Ink.mine).accessibilityLabel(tr("\(open) to do")) }
                 }
-                HStack(spacing: 10) {
-                    Text(tr("\(meeting.startedAt.time), \(length(meeting.duration))"))
-                    if open > 0 { Label("\(open)", systemImage: "checklist").labelStyle(Counted()).foregroundStyle(Ink.mine).accessibilityLabel(tr("\(open) to do")) }
-                }
-                .font(.footnote).foregroundStyle(Ink.quiet).monospacedDigit()
-            }
-        }
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 62 }
-    }
-
-    private struct Counted: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 3) {
-                configuration.icon.imageScale(.small)
-                configuration.title
+                .font(.footnote).foregroundStyle(Ink.quiet)
             }
         }
     }
@@ -236,6 +217,15 @@ extension Date {
         if Calendar.current.isDateInToday(self) { return tr("Today at \(time)") }
         if Calendar.current.isDateInYesterday(self) { return tr("Yesterday at \(time)") }
         return formatted(Date.FormatStyle(locale: L10n.locale).weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+    }
+}
+
+extension Date {
+    /// "11:05" today, "Yesterday", "8 Jan"
+    var timeOrDay: String {
+        if Calendar.current.isDateInToday(self) { return time }
+        if Calendar.current.isDateInYesterday(self) { return tr("Yesterday") }
+        return formatted(Date.FormatStyle(locale: L10n.locale).day().month(.abbreviated))
     }
 }
 

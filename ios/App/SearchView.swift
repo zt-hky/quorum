@@ -5,7 +5,8 @@ import SwiftUI
 struct SearchView: View {
     @Environment(PhoneModel.self) private var model
     @Binding var path: [String]
-    @State private var search = ""
+    /// Typed in the bar, under the thumb.
+    @Binding var search: String
     /// The meetings with the words of the search; nil until they are known.
     @State private var found: Set<String>?
     @State private var spoken = SpokenWords()
@@ -20,9 +21,9 @@ struct SearchView: View {
                 .overlay {
                     if search.isEmpty { Names(names: names) { search = $0 } } else if found != nil, shown.isEmpty { ContentUnavailableView.search(text: search) }
                 }
-                .navigationTitle(tr("Search"))
+                .aboveNavBar().navigationTitle(tr("Search"))
                 .navigationDestination(for: String.self) { MeetingView(id: $0) }
-                .searchable(text: $search, prompt: tr("Names and what was said"))
+                .scrollDismissesKeyboard(.immediately)
                 .task(id: Asked(text: search, meetings: model.meetings)) {
                     // Not at every letter of a word being typed.
                     if found != nil { try? await Task.sleep(for: .milliseconds(150)) }
@@ -50,22 +51,23 @@ private struct Names: View {
             ContentUnavailableView(tr("Find anything that was said"), systemImage: "text.magnifyingglass", description: Text(tr("Type a word, a name or a part of a title.")))
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("Meetings with")).font(.headline).padding(.bottom, 4)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 12)], spacing: 22) {
                     ForEach(Array(names.enumerated()), id: \.element) { i, name in
                         Button { choose(name) } label: {
-                            HStack(spacing: 12) {
-                                Avatar(name: name, color: Ink.of(Speaker.remote(i % 4 + 1)))
-                                Text(name)
-                                Spacer()
+                            VStack(spacing: 8) {
+                                let color = Ink.of(Speaker.remote(i % 4 + 1))
+                                Text(String(name.split(separator: " ").last?.first ?? "?").uppercased()).font(.system(.title, design: .rounded, weight: .semibold)).foregroundStyle(color)
+                                    .frame(width: 72, height: 72).background(color.opacity(0.15), in: .circle).dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityHidden(true)
+                                Text(name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
                             }
-                            .frame(minHeight: 48).contentShape(.rect)
+                            .frame(maxWidth: .infinity).contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(20)
             }
+            .contentMargins(.bottom, 84, for: .scrollContent)
         }
     }
 }

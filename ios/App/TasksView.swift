@@ -20,6 +20,16 @@ struct TasksView: View {
             self = days < 0 ? .late : days == 0 ? .today : days <= 7 ? .soon : .later
         }
 
+        var symbol: String {
+            switch self {
+            case .late: "flame.fill"
+            case .today: "sun.max.fill"
+            case .soon: "calendar"
+            case .later: "hourglass"
+            case .open: "tray"
+            }
+        }
+
         var title: String {
             switch self {
             case .late: tr("Overdue")
@@ -36,11 +46,11 @@ struct TasksView: View {
         NavigationStack {
             List {
                 if owners.count > 1 {
-                    Owners(names: owners, chosen: $owner).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    Owners(people: owners.map { ($0, color(of: $0)) }, chosen: $owner).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 ForEach(When.allCases, id: \.self) { when in
                     if let items = groups[when] {
-                        Section { ForEach(items) { row($0, isLate: when == .late) } } header: { Text(when.title).foregroundStyle(when == .late ? Ink.warning : Ink.quiet) }
+                        Section { ForEach(items) { row($0, isLate: when == .late) } } header: { Label(when.title, systemImage: when.symbol).font(.subheadline.weight(.semibold)).foregroundStyle(when == .late ? Ink.warning : Ink.quiet) }
                     }
                 }
             }
@@ -49,13 +59,16 @@ struct TasksView: View {
                     ContentUnavailableView(tr("Nothing to do"), systemImage: "checkmark.circle", description: Text(tr("Tasks from the minutes of your meetings gather here.")))
                 }
             }
-            .navigationTitle(tr("Tasks"))
+            .contentMargins(.top, 4, for: .scrollContent).aboveNavBar().navigationTitle(tr("Tasks"))
         }
         // The last task of the person is done.
         .onChange(of: owners) { if let owner, !owners.contains(owner) { self.owner = nil } }
     }
 
     private var owners: [String] { Set(tasks.items.compactMap(\.action.owner).filter { !$0.isEmpty }).sorted() }
+
+    /// Of the voice in the newest meeting with a task of this person.
+    private func color(of owner: String) -> Color { tasks.items.lazy.filter { $0.action.owner == owner }.compactMap { model.meeting($0.meeting)?.color(of: owner) }.first ?? Ink.mine }
 
     private func row(_ item: OpenTasks.Item, isLate: Bool) -> some View {
         let done = ticked.contains(item.id), color = item.action.owner.flatMap { model.meeting(item.meeting)?.color(of: $0) } ?? Ink.quiet
@@ -75,11 +88,10 @@ struct TasksView: View {
                             VStack(alignment: .leading, spacing: 6) { tags(owner, color, due, isLate) }
                         }
                     }
-                    Text(item.title).font(.footnote).foregroundStyle(Ink.quiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityHint(tr("Open the meeting"))
+            .buttonStyle(.plain).accessibilityHint(tr("Open the meeting")).accessibilityValue(item.title)
         }
         .padding(.vertical, 4).alignmentGuide(.listRowSeparatorLeading) { _ in 42 }
     }
@@ -109,27 +121,32 @@ extension Minutes.Action {
     var dayText: String { day?.formatted(Date.FormatStyle(locale: L10n.locale).weekday(.abbreviated).day().month(.abbreviated)) ?? due ?? "" }
 }
 
-/// Everybody, or the tasks of one person.
+/// Everybody, or the tasks of one person: a row of faces, of which the chosen one says its name.
 private struct Owners: View {
-    let names: [String]
+    let people: [(name: String, color: Color)]
     @Binding var chosen: String?
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                chip(tr("Everybody"), isOn: chosen == nil) { chosen = nil }
-                ForEach(names, id: \.self) { name in chip(name, isOn: chosen == name) { chosen = chosen == name ? nil : name } }
+            HStack(spacing: 10) {
+                face(tr("Everybody"), isOn: chosen == nil, Ink.mine) { chosen = nil } label: { Image(systemName: "person.2.fill").font(.footnote.weight(.semibold)).frame(width: 30, height: 30) }
+                ForEach(people, id: \.name) { one in
+                    face(one.name, isOn: chosen == one.name, one.color) { chosen = chosen == one.name ? nil : one.name } label: { Avatar(name: one.name, color: one.color) }
+                }
             }
             .padding(.vertical, 4)
         }
-        .scrollIndicators(.hidden).scrollClipDisabled().sensoryFeedback(.selection, trigger: chosen)
+        .scrollIndicators(.hidden).scrollClipDisabled().dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: chosen)
     }
 
-    private func chip(_ name: String, isOn: Bool, _ act: @escaping () -> Void) -> some View {
+    private func face(_ name: String, isOn: Bool, _ color: Color, _ act: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
         Button { withMotion(act) } label: {
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(isOn ? .white : .primary).padding(.horizontal, 14).padding(.vertical, 8)
-                .background(isOn ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(Color(uiColor: .secondarySystemGroupedBackground)), in: .capsule).padding(.vertical, 4).contentShape(.rect)
+            HStack(spacing: 8) {
+                label()
+                if isOn { Text(name).font(.subheadline.weight(.semibold)).padding(.trailing, 8) }
+            }
+            .foregroundStyle(color).padding(7).background(isOn ? color.opacity(0.16) : Color(uiColor: .secondarySystemGroupedBackground), in: .capsule).contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

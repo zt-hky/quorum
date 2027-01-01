@@ -28,7 +28,6 @@
 "%@ words, %@ times real time" = "%@ từ, nhanh gấp %@ lần thời gian thực";
 "%@ writes your minutes" = "%@ sẽ viết biên bản cho bạn";
 "%@% of the talking" = "nói %@% thời gian";
-"%@, %@" = "%@, %@";
 "%@, said %@ times. Plays the next one." = "%@, được nhắc %@ lần. Bấm để nghe lần tiếp theo.";
 "%@, your earlier version" = "%@, bản trước bạn đã sửa";
 "%@. Press %@ to record, or use Quorum in the menu bar." = "%@. Bấm %@ để ghi, hoặc dùng Quorum trên thanh menu.";
@@ -95,12 +94,12 @@
 "Adds date, attendees and tags on top of each file." = "Thêm ngày, người dự và thẻ ở đầu mỗi tệp.";
 "Add…" = "Thêm…";
 "Advanced" = "Nâng cao";
+"AI" = "AI";
 "AI that writes the minutes" = "AI viết biên bản";
 "AIs that write minutes" = "AI viết biên bản";
 "All versions are the same" = "Các bản giống hệt nhau";
 "Allow" = "Cấp quyền";
 "Allow microphone" = "Cho phép dùng micrô";
-"Also for every kind" = "Yêu cầu thêm cho mọi loại";
 "Always" = "Luôn viết vậy";
 "Always record" = "Luôn ghi âm";
 "Always record %@?" = "Luôn ghi %@?";
@@ -144,6 +143,7 @@
 "Balanced" = "Cân bằng";
 "Basic" = "Cơ bản";
 "Before the minutes are written." = "Trước khi viết biên bản.";
+"Being prepared for this iPhone…" = "Đang chuẩn bị cho iPhone này…";
 "Being prepared for this Mac…" = "Đang chuẩn bị cho máy này…";
 "Best" = "Tốt nhất";
 "Blocks online AI, sign-ins and sending. Model downloads still work." = "Chặn AI qua mạng, đăng nhập và gửi đi. Vẫn tải được mô hình.";
@@ -178,12 +178,12 @@
 "Choose two or more to compare them." = "Chọn hai AI trở lên để so sánh.";
 "Choose who writes the minutes" = "Chọn AI viết biên bản";
 "Choose…" = "Chọn…";
-"Chosen by the AI" = "Để AI chọn";
 "Chosen by you %@ times. " = "Bạn đã chọn %@ lần. ";
 "Chosen for this Mac (%@, %@ GB): the same as %@." = "Chọn theo máy này (%@, %@ GB): giống mức %@.";
 "Chosen once the key is saved" = "Tự chọn sau khi lưu khóa";
 "Claude Desktop and other apps" = "Claude Desktop và ứng dụng khác";
 "Clear" = "Xóa danh sách";
+"Clear the search" = "Xóa từ đang tìm";
 "Click a word to hear that moment again." = "Bấm vào một từ để nghe lại đúng đoạn đó.";
 "Click for notes and the live transcript" = "Bấm để ghi chú và xem phụ đề trực tiếp";
 "Click to add below, ⌥-click to add above" = "Bấm để thêm bên dưới, ⌥-bấm để thêm bên trên";
@@ -216,9 +216,11 @@
 "Correct the text…" = "Sửa lời…";
 "Cost of an hour's meeting" = "Chi phí cho cuộc họp một giờ";
 "Custom API request" = "Yêu cầu API tùy chỉnh";
+"Customer meeting" = "Họp khách hàng";
 "Date" = "Ngày";
 "Date…" = "Ngày…";
 "Decisions" = "Quyết định";
+"Default" = "Mặc định";
 "Delete" = "Xóa";
 "Delete column" = "Xóa cột";
 "Delete it or send it from the list." = "Xóa hoặc gửi ngay từ danh sách.";
@@ -227,6 +229,7 @@
 "Delete table" = "Xóa bảng";
 "Delete the API key" = "Xóa khóa API";
 "Delete the model from this Mac" = "Xóa mô hình khỏi máy này";
+"Delete the stronger model?" = "Xóa mô hình mạnh hơn?";
 "Delete this meeting?" = "Xóa cuộc họp này?";
 "Delete “%@”?" = "Xóa “%@”?";
 "Deleting a meeting on one device deletes it on the other." = "Xóa cuộc họp trên máy này thì máy kia cũng xóa.";
@@ -255,10 +258,10 @@
 "e.g. Always name the Jira ticket of a task" = "VD: Ghi rõ mã ticket Jira cho từng việc";
 "e.g. Only risks and open decisions, the most urgent first" = "VD: Chỉ ghi rủi ro và điều chưa chốt, gấp nhất đứng đầu";
 "Edit" = "Sửa";
-"Edit my own prompt…" = "Sửa yêu cầu của tôi…";
 "edited by you" = "bạn đã sửa";
 "Email" = "Email";
 "Email…" = "Soạn email…";
+"Empty" = "Tự viết từ đầu";
 "End this recording?" = "Dừng ghi?";
 "Enter a whole address that begins with https://. Plain http:// is only for this Mac and your own network." = "Nhập địa chỉ đầy đủ, bắt đầu bằng https://. http:// chỉ dùng được cho máy này và mạng nội bộ.";
 "Enter a whole address that begins with https://. Plain http:// is only for your own network." = "Nhập địa chỉ đầy đủ, bắt đầu bằng https://. http:// chỉ dùng được cho mạng nội bộ của bạn.";
@@ -275,6 +278,7 @@
 "Fast and small, but it gets more words wrong." = "Nhanh và nhỏ gọn nhưng sai nhiều từ hơn.";
 "Fewer controls" = "Thu gọn trình phát";
 "Fewer languages mean fewer mistakes." = "Chọn càng ít, AI càng ít nhầm.";
+"Fewer wrong words" = "Ít chép sai hơn";
 "Find anything that was said" = "Tìm lại mọi điều đã nói";
 "Find in the minutes…" = "Tìm trong biên bản…";
 "Find in the transcript" = "Tìm trong bản chép lời";
@@ -286,6 +290,8 @@
 "Folder" = "Thư mục";
 "Follow live" = "Theo dõi trực tiếp";
 "For a call in a browser, Quorum also needs to read its tabs, or the browser extension." = "Với cuộc gọi trong trình duyệt, Quorum còn cần đọc được các tab hoặc có tiện ích trình duyệt.";
+"For every meeting" = "Cho mọi cuộc họp";
+"For management" = "Gửi lãnh đạo";
 "For the live transcript. Runs on the Neural Engine, so the graphics chip stays free and the battery lasts longer." = "Dùng cho phụ đề trực tiếp. Chạy trên Neural Engine nên chip đồ họa được rảnh và đỡ tốn pin.";
 "Forget" = "Quên";
 "Forget the voice of “%@”?" = "Quên giọng của “%@”?";
@@ -337,12 +343,13 @@
 "Inline code" = "Mã trong dòng";
 "Insert placeholder" = "Chèn biến";
 "Inspector" = "Khung thông tin";
-"Instructions for the writer" = "Dặn thêm cho AI";
 "Interview" = "Phỏng vấn";
+"Introduction" = "Hướng dẫn";
 "Is it switched off, or is another one meant? Choose the input under Sound." = "Micrô đang tắt, hay bạn muốn dùng micrô khác? Chọn đầu vào trong mục Âm thanh.";
 "Is this %@?" = "Đây là %@ phải không?";
 "It asks iCloud Drive for what is new." = "Lấy những gì mới từ iCloud Drive.";
 "It can search and read your meetings and minutes, never the audio or voices. What it reads is sent to its service, so it leaves this Mac." = "Ứng dụng tìm và đọc được cuộc họp, biên bản, nhưng không lấy được âm thanh hay giọng nói. Những gì nó đọc được gửi đến dịch vụ của nó, tức là ra khỏi máy này.";
+"It did not load. Quorum tries again at its next start." = "Chưa tải được mô hình. Quorum sẽ thử lại ở lần mở sau.";
 "It goes on while the phone is locked. The star marks a moment that matters." = "Khóa màn hình vẫn ghi tiếp. Ngôi sao đánh dấu đoạn quan trọng.";
 "It plays the moment a line comes from." = "Phát lại đúng lúc câu đó được nói ra.";
 "It steps back when the Mac is busy, hot or saving its battery." = "Tự nhường khi máy bận, nóng hoặc đang tiết kiệm pin.";
@@ -358,6 +365,7 @@
 "JSON on stdin; file paths in QUORUM_JSON, QUORUM_MARKDOWN…" = "JSON qua stdin; đường dẫn file trong QUORUM_JSON, QUORUM_MARKDOWN…";
 "Keep recording" = "Ghi tiếp";
 "Keep separate" = "Để riêng";
+"Keep what you often ask, or start from a ready-made one." = "Lưu những yêu cầu hay dùng hoặc bắt đầu từ mẫu có sẵn.";
 "Kept in the Keychain of this iPhone and sent only to this service." = "Lưu trong Chuỗi khóa của iPhone và chỉ gửi tới dịch vụ này.";
 "Keychain did not save the entry (code %@)." = "Không lưu được vào Chuỗi khóa (mã %@).";
 "Keywords" = "Từ khóa";
@@ -394,8 +402,10 @@
 "macOS asks twice, for the microphone and for this Mac's sound: answer “Allow”." = "macOS hỏi hai lần, cho micrô và âm thanh của máy: hãy chọn “Cho phép”.";
 "macOS did not allow recording system audio (%@, code %@)." = "macOS không cho ghi âm thanh hệ thống (%@, mã %@).";
 "macOS lets many call apps show it all the same. To be sure, share one window instead of the whole screen, or hide the panel to the menu bar." = "macOS vẫn để nhiều ứng dụng họp chiếu cả khung này. Để chắc chắn, hãy chia sẻ một cửa sổ thay vì cả màn hình, hoặc ẩn khung ghi lên thanh menu.";
+"Make default" = "Đặt mặc định";
 "Make smaller" = "Thu nhỏ";
 "Manage outputs…" = "Quản lý nơi gửi…";
+"Manage prompts…" = "Quản lý yêu cầu…";
 "Mark" = "Đánh dấu";
 "Mark this moment" = "Đánh dấu khoảnh khắc này";
 "Mark what matters" = "Đánh dấu đoạn quan trọng";
@@ -407,8 +417,8 @@
 "Meeting name" = "Tên cuộc họp";
 "Meetings" = "Cuộc họp";
 "Meetings waiting for iCloud" = "Cuộc họp đang chờ iCloud";
-"Meetings with" = "Cuộc họp có";
 "Meetings with their sound, to your other devices" = "Cuộc họp kèm âm thanh, tới các thiết bị khác của bạn";
+"Meetings written after it keep their copy." = "Cuộc họp đã viết theo yêu cầu này vẫn giữ bản sao.";
 "Meetings: %@" = "%@ cuộc họp";
 "Meetings: %@ · Speech: %@" = "Cuộc họp: %@ · Thời gian nói: %@";
 "Merge" = "Gộp";
@@ -460,6 +470,7 @@
 "New AI" = "AI mới";
 "New line" = "Dòng mới";
 "New meeting" = "Cuộc họp mới";
+"New prompt" = "Thêm yêu cầu";
 "New service" = "Dịch vụ mới";
 "New task" = "Việc mới";
 "Next" = "Tiếp";
@@ -507,7 +518,6 @@
 "Not used" = "Không dùng";
 "not written up yet" = "chưa viết biên bản";
 "Not yet" = "Chưa có";
-"Note" = "Ghi chú";
 "Notes" = "Ghi chú";
 "Notes and live transcript" = "Ghi chú và phụ đề trực tiếp";
 "Notes did not save the note. %@" = "Ứng dụng Ghi chú không lưu được ghi chú này. %@";
@@ -611,6 +621,9 @@
 "Preview" = "Xem trước";
 "Previous" = "Trước";
 "Processing a meeting" = "Đang xử lý cuộc họp";
+"Prompt" = "Nội dung yêu cầu";
+"Prompt for this meeting" = "Yêu cầu cho cuộc họp này";
+"Prompt for this meeting…" = "Yêu cầu cho cuộc họp này…";
 "Pull down to sync" = "Kéo xuống để đồng bộ";
 "Put the phone on the table" = "Đặt điện thoại lên bàn";
 "Put the phone on the table and press the red button." = "Đặt điện thoại lên bàn rồi bấm nút đỏ.";
@@ -701,8 +714,10 @@
 "Same person as…" = "Cùng một người với…";
 "Sample meeting" = "Cuộc họp mẫu";
 "Save" = "Lưu";
+"Save as prompt…" = "Lưu để dùng lại…";
 "Save the API key first" = "Lưu khóa API trước";
 "Saved in Keychain" = "Đã lưu trong Chuỗi khóa";
+"Saved prompts" = "Yêu cầu đã lưu";
 "Saved, %@" = "Đã lưu %@";
 "Saved. Enter another one to replace it." = "Đã lưu. Nhập khóa khác để thay.";
 "Say a few words" = "Hãy nói vài câu";
@@ -714,13 +729,11 @@
 "Send a test" = "Gửi thử";
 "Send by itself when done" = "Tự gửi khi xử lý xong";
 "Send minutes to" = "Gửi biên bản tới";
-"Send the minutes where your team reads them." = "Gửi biên bản tới nơi nhóm bạn thường đọc.";
 "Send the recording along" = "Gửi kèm bản ghi âm";
 "Send this meeting?" = "Gửi cuộc họp này đi?";
 "Send to" = "Nơi gửi";
 "Send to %@" = "Gửi tới %@";
 "Sending to %@" = "Đang gửi tới %@";
-"Sending…" = "Đang gửi…";
 "Sends by itself" = "Tự gửi";
 "Sends every transcript to %@ without asking again." = "Gửi mọi bản chép lời tới %@ mà không hỏi lại.";
 "Sends it again and updates what was made" = "Gửi lại và cập nhật bản đã tạo";
@@ -744,7 +757,6 @@
 "Settings → General turns it off again." = "Tắt lại trong Cài đặt → Chung.";
 "Settings…" = "Cài đặt…";
 "Share" = "Chia sẻ";
-"Share a file" = "Chia sẻ tệp";
 "Shell command" = "Lệnh shell";
 "Ship on Friday." = "Phát hành vào thứ Sáu.";
 "Shortcut from anywhere: %@" = "Phím tắt ở mọi nơi: %@";
@@ -758,14 +770,12 @@
 "Show in Finder" = "Hiện trong Finder";
 "Show inspector" = "Hiện khung thông tin";
 "Show panel" = "Hiện khung ghi";
-"Show the introduction again" = "Xem lại hướng dẫn";
 "Show the models of this service" = "Xem các mô hình của dịch vụ";
 "Show the words as they are said" = "Phụ đề trực tiếp";
 "Shown" = "Đang hiện";
 "Shown above the minutes, where one click changes it for that meeting." = "Hiện phía trên biên bản, bấm một lần để đổi cho cuộc họp đó.";
 "Shows the words while they are said. The recording goes on either way." = "Hiện lời nói ngay trong lúc họp. Bật hay tắt thì việc ghi âm vẫn tiếp tục.";
 "Side by side, without the names of the AIs until you choose" = "Đặt cạnh nhau, giấu tên AI cho tới khi bạn chọn";
-"Sign in once, then one tap sends." = "Đăng nhập một lần, sau đó chạm là gửi.";
 "Sign in with Notion" = "Đăng nhập bằng Notion";
 "Sign in with Notion, or paste a token, for this output." = "Hãy đăng nhập Notion hoặc dán token cho nơi gửi này.";
 "Sign in with Notion, or paste a token, in Settings → Share." = "Đăng nhập Notion hoặc dán token trong Cài đặt → Chia sẻ.";
@@ -789,6 +799,7 @@
 "Speaker names in web calls" = "Tên người nói trong cuộc gọi trên trình duyệt";
 "Speaker's name" = "Tên người nói";
 "Speech becomes text on this Mac; only the text goes to the service you choose." = "Lời nói được chép ngay trên máy; chỉ phần chữ được gửi tới dịch vụ bạn chọn.";
+"Speech models" = "Mô hình giọng nói";
 "Speech to text on this Mac" = "Chép lời trên máy này";
 "Speech to text online" = "Chép lời qua mạng";
 "Speech to text, speakers told apart" = "Chép lời và tách người nói";
@@ -799,6 +810,7 @@
 "SSH to %@ did not answer within 15 seconds." = "SSH tới %@ không trả lời sau 15 giây.";
 "SSH to %@ did not open. %@" = "Không mở được SSH tới %@. %@";
 "Stand-up" = "Họp nhanh hằng ngày";
+"Standard minutes" = "Biên bản chuẩn";
 "Standard Webhooks, with a secret that begins with whsec_." = "Theo Standard Webhooks, với mã bí mật bắt đầu bằng whsec_.";
 "Start" = "Bắt đầu";
 "Start the check" = "Bắt đầu thử";
@@ -822,7 +834,6 @@
 "Strikethrough" = "Gạch ngang";
 "Subheading" = "Đề mục phụ";
 "Subtitles (SRT)" = "Phụ đề (SRT)";
-"Such as: short sentences, tasks first" = "Ví dụ: câu ngắn, việc cần làm lên đầu";
 "Suggested" = "Gợi ý";
 "Summary" = "Tóm tắt";
 "Swipe a meeting" = "Vuốt một cuộc họp";
@@ -843,6 +854,7 @@
 "Tasks" = "Việc";
 "Tasks from the minutes of your meetings gather here." = "Việc cần làm trong các biên bản sẽ gom về đây.";
 "Tasks from your minutes appear here." = "Việc cần làm trong biên bản sẽ hiện ở đây.";
+"Technical" = "Kỹ thuật";
 "Telling speakers apart" = "Tách người nói";
 "Tells apart up to 4 people on the other side of a call" = "Tách tối đa 4 người ở phía bên kia cuộc gọi";
 "Tells apart up to 8 people on the other side of a call" = "Tách tối đa 8 người ở phía bên kia cuộc gọi";
@@ -884,7 +896,6 @@
 "The full version, for Macs with 24 GB or more. No more accurate than Balanced in our tests." = "Bản đầy đủ, dành cho máy có từ 24 GB bộ nhớ. Qua thử nghiệm, bản này không chính xác hơn bản Cân bằng.";
 "The joined recording could not be checked. The recordings are as they were." = "Không kiểm tra được bản ghi đã gộp. Các bản ghi vẫn như cũ.";
 "The joined recording could not be put in place: %@" = "Không lưu được bản ghi đã gộp: %@";
-"The language changes when you close Settings." = "Ngôn ngữ sẽ đổi khi bạn đóng Cài đặt.";
 "The live transcript stopped, the recording goes on: %@" = "Phụ đề trực tiếp đã dừng, việc ghi âm vẫn tiếp tục: %@";
 "The meeting could not be deleted: %@" = "Không xóa được cuộc họp: %@";
 "The meeting could not be saved: %@" = "Không lưu được cuộc họp: %@";
@@ -915,6 +926,7 @@
 "The recording stopped early: %@" = "Việc ghi âm bị dừng giữa chừng: %@";
 "The recording, then what you chose" = "Bản ghi âm, sau đó là những phần bạn chọn";
 "The recordings could not be joined: %@" = "Không gộp được các bản ghi: %@";
+"The red button records. The symbol beside it opens the other pages." = "Nút đỏ để ghi. Chạm biểu tượng bên cạnh để mở các trang khác.";
 "The sign-in did not come back from the browser. Try again." = "Trình duyệt chưa trả kết quả đăng nhập. Hãy thử lại.";
 "The sign-in has ended. Open the output and sign in again." = "Phiên đăng nhập đã hết hạn. Mở nơi gửi này và đăng nhập lại.";
 "The sign-in has ended. Sign in again in Settings → Share." = "Phiên đăng nhập đã hết. Đăng nhập lại trong Cài đặt → Chia sẻ.";
@@ -954,6 +966,7 @@
 "This address means the iPhone itself. Enter the one your computer has in your network." = "Địa chỉ này là chính chiếc iPhone. Hãy nhập địa chỉ của máy tính trong mạng của bạn.";
 "This device has no Apple Intelligence." = "Máy này không có Apple Intelligence.";
 "This file has no sound." = "Tệp này không có âm thanh.";
+"This iPhone gets it wrong, so the small model writes." = "iPhone này chạy mô hình ra kết quả sai, nên mô hình nhỏ sẽ chép lời.";
 "This Mac" = "Máy này";
 "This meeting has no transcript or minutes to send yet." = "Cuộc họp chưa có bản chép lời hay biên bản để gửi.";
 "This meeting is sent to %@." = "Cuộc họp này sẽ được gửi tới %@.";
@@ -1016,7 +1029,9 @@
 "What can leave this Mac" = "Những gì có thể rời khỏi máy này";
 "What it reads goes to its service and leaves this Mac." = "Những gì nó đọc được gửi đến dịch vụ của nó, tức là rời khỏi máy này.";
 "What left this Mac" = "Nhật ký dữ liệu ra ngoài";
+"What must these minutes do? e.g. Put the budget first" = "Biên bản này cần gì? VD: đưa ngân sách lên đầu";
 "What to send" = "Nội dung gửi";
+"What you ask of the minutes is too long for Apple Intelligence. Shorten it, or let another AI write them." = "Yêu cầu quá dài so với sức của Apple Intelligence. Hãy rút ngắn hoặc chọn AI khác viết biên bản.";
 "What you corrected in the transcript is replaced." = "Những chỗ bạn đã sửa trong bản chép lời sẽ bị thay thế.";
 "When a call starts" = "Khi có cuộc gọi";
 "When a recording ends" = "Khi ghi xong";
@@ -1051,10 +1066,14 @@
 "Write down the words" = "Chép lời";
 "Write down the words again" = "Chép lời lại";
 "Write down the words again?" = "Chép lời lại?";
+"Write for management, who read this in two minutes.\n- Summary: the outcome and what needs their attention, three sentences at most.\n- Topics: three at most, only what changes a plan, a date, cost or risk, one or two short points each.\n- Decisions: what was decided.\n- Actions: only the important ones, with owner and deadline.\n- Open questions: what management has to decide or unblock.\nLeave out background and back-and-forth." = "Viết cho lãnh đạo, đọc xong trong hai phút.\n- Tóm tắt: kết quả và việc cần lãnh đạo để ý, tối đa ba câu.\n- Nội dung: tối đa ba mục, chỉ điều làm thay đổi kế hoạch, thời hạn, chi phí hoặc rủi ro, mỗi mục một hai ý ngắn.\n- Quyết định: điều đã chốt.\n- Việc cần làm: chỉ việc quan trọng, có người phụ trách và hạn.\n- Câu hỏi còn mở: điều lãnh đạo cần quyết hoặc gỡ vướng.\nBỏ bối cảnh và phần tranh luận qua lại.";
+"Write formal minutes (MoM).\n- Summary: why we met, who was there, the main outcome, and the next meeting if one was set.\n- Topics: one per item, with what was discussed and how it ended.\n- Decisions: each one with who made it.\n- Actions: every task, each with its owner and deadline.\n- Open questions: risks and everything still open." = "Viết biên bản họp (MoM) trang trọng.\n- Tóm tắt: mục đích họp, ai tham dự, kết quả chính và buổi họp tiếp theo nếu đã hẹn.\n- Nội dung: mỗi việc đem ra bàn một mục, ghi đã bàn gì và kết thúc ra sao.\n- Quyết định: từng quyết định, ghi rõ ai quyết.\n- Việc cần làm: đủ mọi việc, mỗi việc có người phụ trách và hạn.\n- Câu hỏi còn mở: rủi ro và mọi điều còn bỏ ngỏ.";
 "Write here. Your notes go into the minutes." = "Viết ở đây. Ghi chú của bạn sẽ được đưa vào biên bản.";
 "Write minutes" = "Viết biên bản";
+"Write minutes of a meeting with a customer.\n- Summary: who the customer is, what they want and where things stand.\n- Topics: their needs, their objections with our answers, and what we promised. Quote them where the wording matters.\n- Decisions: what both sides agreed.\n- Actions: the next step first, then what we and they will do, with owner and deadline.\n- Open questions: what is still unclear to them or to us." = "Viết biên bản họp với khách hàng.\n- Tóm tắt: khách hàng là ai, họ muốn gì, hai bên đang ở đâu.\n- Nội dung: nhu cầu, băn khoăn của khách và cách mình trả lời, những gì mình đã hứa. Trích nguyên lời khi từng chữ quan trọng.\n- Quyết định: điều hai bên đã thống nhất.\n- Việc cần làm: bước tiếp theo trước, rồi đến việc của mỗi bên, có người phụ trách và hạn.\n- Câu hỏi còn mở: điều khách hoặc mình còn chưa rõ.";
 "Write minutes when a recording ends" = "Viết biên bản ngay khi ghi xong";
 "Write on this Mac after all" = "Quay lại viết trên máy này";
+"Write technical minutes.\n- Summary: the problem and what was chosen.\n- Topics: one per problem or design, with the options compared, the reasons for and against, and versions, numbers, errors and ticket IDs exactly as said.\n- Decisions: the choice and why.\n- Actions: with owner, deadline and ticket.\n- Open questions: what is still unknown or has to be tested." = "Viết biên bản kỹ thuật.\n- Tóm tắt: vấn đề là gì và đã chọn cách nào.\n- Nội dung: mỗi vấn đề hoặc thiết kế một mục, ghi các phương án đã so sánh, lý do nên và không nên, cùng phiên bản, con số, lỗi và mã ticket đúng như đã nói.\n- Quyết định: chọn gì và vì sao.\n- Việc cần làm: có người phụ trách, hạn và ticket.\n- Câu hỏi còn mở: điều chưa biết hoặc còn phải kiểm thử.";
 "Write the minutes after every meeting" = "Viết biên bản sau mỗi cuộc họp";
 "Write the minutes again" = "Viết lại biên bản";
 "Write the minutes again as" = "Viết lại biên bản theo loại";
@@ -1064,6 +1083,7 @@
 "Write, or type “/” for blocks" = "Viết ở đây hoặc gõ “/” để chèn";
 "Writes my minutes" = "Dùng để viết biên bản";
 "Writes one JSON file per meeting to the outbox folder, for another machine to collect." = "Ghi mỗi cuộc họp thành một tệp JSON vào thư mục outbox để máy khác đến lấy.";
+"Writes the words after a recording, while Quorum is in front." = "Chép lời sau khi ghi âm, khi Quorum đang mở trên màn hình.";
 "Writing down the meeting" = "Đang xử lý cuộc họp";
 "Writing down the words" = "Đang chép lời";
 "Writing the minutes" = "Viết biên bản";
@@ -1096,5 +1116,4 @@
 "“%@” is still being recorded." = "“%@” vẫn đang được ghi.";
 "“Nothing leaves this Mac” is on, so nothing is synced." = "Đang bật “Không có gì rời khỏi máy này” nên không đồng bộ.";
 "“Nothing leaves this Mac” is on, so nothing went to %@." = "Đang bật “Không gì rời khỏi máy này” nên không gửi gì đến %@.";
-"“Record meeting” is always at the bottom of the app." = "Nút “Ghi cuộc họp” luôn ở cuối màn hình.";
 "⌘↩ marks this moment" = "⌘↩ để đánh dấu khoảnh khắc này";

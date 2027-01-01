@@ -10,6 +10,9 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 
 - Sync between the Mac and the iPhone through a folder in iCloud Drive: Settings → Share → Sync. Meetings with their sound, transcripts, minutes, notes and deletions reach the other device, and edits made on both are merged. See [the iPhone page](docs/iphone.md).
 - The iPhone sends minutes to Notion and Apple Reminders like the Mac, and to Apple Notes and other apps through the share sheet.
+- Prompts for better minutes, on the Mac and the iPhone: save your own by name, start from ready-made ones (standard minutes, for management, technical, customer meeting), make one the default, and say what one particular meeting needs before writing its minutes again. Your prompt from earlier versions is the first in the list.
+- The iPhone app has a new look: one small bar with symbols and the record button, which opens when touched and closes when something else is, a light in the colours of those who spoke on each meeting, and settings and places to send to as tiles.
+- A stronger speech model for iPhones with 8 GB of memory or more: switch on “Fewer wrong words” under Settings → Speech models. It writes after a recording while Quorum is in front.
 
 **Fixed**
 

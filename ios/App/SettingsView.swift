@@ -1,82 +1,109 @@
 import QuorumCore
 import SwiftUI
 
-/// The first page: one row for each thing, which says how it stands.
+/// One tile for each thing, which says how it stands.
 struct SettingsView: View {
-    /// What the sheet shows first.
     enum Page: String, Identifiable, Hashable {
-        case all, writers, outputs, sync, recording, keywords, minutes, models
+        case writers, outputs, sync, recording, keywords, minutes, models
         var id: String { rawValue }
     }
 
     @Environment(PhoneModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var path: [Page]
-    /// Used when the sheet closes: another language draws the whole app anew, which would close it at once.
-    @State private var language: String?
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Binding var path: [Page]
+    /// Closes the sheet it is in.
+    var done: (() -> Void)?
     @State private var showsTour = false
-
-    init(page: Page = .all) { _path = State(initialValue: page == .all ? [] : [page]) }
 
     var body: some View {
         let settings = model.settings
         NavigationStack(path: $path) {
-            Form {
-                Section {
-                    row(.writers, "sparkles", Ink.mine, tr("AI that writes the minutes"), model.writer?.writerName ?? tr("None yet"), isMissing: model.writer == nil)
-                    row(.outputs, "paperplane.fill", Ink.of(Speaker.remote(4)), tr("Where minutes go"), settings.outputs.filter(\.isOn).map(\.name).joined(separator: ", "))
-                    row(.sync, "arrow.triangle.2.circlepath.icloud.fill", Ink.of(Speaker.remote(2)), tr("Sync with the Mac"), model.sync.place ?? tr("Off"))
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                    link(.writers, "sparkles", Ink.mine, tr("AI"), model.writer?.writerName ?? tr("None yet"), isMissing: model.writer == nil)
+                    link(.minutes, "text.quote", Ink.of(Speaker.remote(1)), tr("Minutes"), settings.minutesLanguage.isEmpty ? "" : L10n.name(of: settings.minutesLanguage))
+                    link(.outputs, "paperplane.fill", Ink.of(Speaker.remote(4)), tr("Send"), settings.outputs.filter(\.isOn).map(\.name).joined(separator: ", "))
+                    link(.sync, "arrow.triangle.2.circlepath.icloud.fill", Ink.of(Speaker.remote(2)), tr("Sync"), model.sync.isOn ? "" : tr("Off"))
+                    link(.recording, "mic.fill", Ink.record, tr("While recording"), settings.languages.map { L10n.name(of: $0) }.joined(separator: ", "))
+                    link(.keywords, "character.book.closed.fill", Ink.of(Speaker.remote(3)), tr("Keywords"), settings.keywords.isEmpty ? "" : "\(settings.keywords.count)")
+                    link(.models, "cpu.fill", Ink.quiet, tr("Speech models"), model.hasModels ? "" : tr("Not here yet"), isMissing: !model.hasModels)
+                    language
+                    Button { showsTour = true } label: { SettingsTile(symbol: "play.rectangle.fill", color: Ink.done, title: tr("Introduction")) }.buttonStyle(.plain)
                 }
-                Section {
-                    row(.recording, "mic.fill", Ink.record, tr("While recording"), settings.languages.map { L10n.name(of: $0) }.joined(separator: ", "))
-                    row(.minutes, "doc.text.fill", Ink.of(Speaker.remote(1)), tr("Minutes"), settings.minutesLanguage.isEmpty ? "" : L10n.name(of: settings.minutesLanguage))
-                    row(.keywords, "character.book.closed.fill", Ink.of(Speaker.remote(3)), tr("Keywords"), settings.keywords.isEmpty ? "" : "\(settings.keywords.count)")
-                    row(.models, "cpu.fill", Ink.quiet, tr("Models on this iPhone"), model.hasModels ? "" : tr("Not here yet"), isMissing: !model.hasModels)
-                }
-                Section {
-                    Picker(tr("Language of the app"), selection: Binding(get: { language ?? settings.appLanguage }, set: { language = $0 })) {
-                        Text(tr("As the iPhone")).tag("")
-                        ForEach(L10n.languages, id: \.code) { Text($0.name).tag($0.code) }
-                    }
-                    if let language, language != settings.appLanguage { Text(tr("The language changes when you close Settings.")).font(.subheadline).foregroundStyle(Ink.quiet) }
-                    Button(tr("Show the introduction again")) { showsTour = true }
-                } footer: { Text(tr("An iPhone lets no app hear calls of other apps. Quorum records what the microphone hears in the room; calls are recorded on the Mac.")) }
+                .padding(.horizontal, 16).padding(.vertical, 8)
             }
-            .navigationTitle(tr("Settings"))
-            .toolbar { done }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .aboveNavBar().navigationTitle(tr("Settings"))
+            .toolbar { if let done { ToolbarItem(placement: .confirmationAction) { Button(tr("Done"), action: done) } } }
             .navigationDestination(for: Page.self) { page in
                 Group {
                     switch page {
-                    case .all, .writers: WritersPage()
+                    case .writers: WritersPage()
                     case .outputs: OutputsPage()
                     case .sync: SyncPage()
                     case .recording: RecordingSettings()
                     case .keywords: KeywordsPage()
-                    case .minutes: MinutesSettings()
+                    case .minutes: MinutesPage()
                     case .models: ModelsPage()
                     }
                 }
                 .scrollDismissesKeyboard(.interactively).navigationBarTitleDisplayMode(.inline)
+                .toolbar { if let done { ToolbarItem(placement: .confirmationAction) { Button(tr("Done"), action: done) } } }
             }
         }
         .fullScreenCover(isPresented: $showsTour) { Tour(openSample: model.showSample) }
-        .onDisappear { if let language { model.settings.appLanguage = language } }
     }
 
-    private var done: some ToolbarContent { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+    private func link(_ page: Page, _ symbol: String, _ color: Color, _ title: String, _ state: String, isMissing: Bool = false) -> some View {
+        NavigationLink(value: page) { SettingsTile(symbol: symbol, color: color, title: title, state: state, isMissing: isMissing) }.buttonStyle(.plain)
+    }
 
-    private func row(_ page: Page, _ symbol: String, _ color: Color, _ title: String, _ state: String, isMissing: Bool = false) -> some View {
-        NavigationLink(value: page) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.body.weight(.medium)).foregroundStyle(color).frame(width: 36, height: 36).background(color.opacity(0.12), in: .rect(cornerRadius: 10))
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                    if !state.isEmpty { Text(state).font(.subheadline).foregroundStyle(isMissing ? Ink.warning : Ink.quiet).lineLimit(1) }
-                }
+    private var language: some View {
+        @Bindable var model = model
+        return Menu {
+            Picker(tr("Language of the app"), selection: $model.settings.appLanguage) {
+                Text(tr("As the iPhone")).tag("")
+                ForEach(L10n.languages, id: \.code) { Text($0.name).tag($0.code) }
             }
-            .padding(.vertical, 2)
+        } label: {
+            SettingsTile(symbol: "globe", color: Ink.of(Speaker.remote(5)), title: tr("Language of the app"),
+                         state: L10n.languages.first { $0.code == model.settings.appLanguage }?.name ?? tr("As the iPhone"))
         }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The settings over something else, opened at one page.
+struct SettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var path: [SettingsView.Page]
+
+    init(page: SettingsView.Page) { _path = State(initialValue: [page]) }
+
+    var body: some View { SettingsView(path: $path) { dismiss() } }
+}
+
+private struct SettingsTile: View {
+    let symbol: String, color: Color, title: String
+    var state = ""
+    var isMissing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top) {
+                Image(systemName: symbol).font(.title2.weight(.medium)).foregroundStyle(color).frame(width: 48, height: 48).background(color.opacity(0.13), in: .rect(cornerRadius: 16))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityHidden(true)
+                Spacer()
+                if isMissing { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Ink.warning).accessibilityHidden(true) }
+            }
+            Spacer(minLength: 14)
+            Text(title).font(.headline).multilineTextAlignment(.leading)
+            // Its room stays, or the names would not stand in one line.
+            Text(state.isEmpty ? " " : state).font(.footnote).foregroundStyle(isMissing ? Ink.warning : Ink.quiet).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading).padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 26)).contentShape(.rect(cornerRadius: 26))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -168,7 +195,12 @@ private struct RecordingSettings: View {
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
                 }
-            } header: { Text(tr("Languages spoken")) } footer: { Text(tr("Fewer languages mean fewer mistakes.")) }
+            } header: { Text(tr("Languages spoken")) } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(tr("Fewer languages mean fewer mistakes."))
+                    Text(tr("An iPhone lets no app hear calls of other apps. Quorum records what the microphone hears in the room; calls are recorded on the Mac."))
+                }
+            }
         }
         .navigationTitle(tr("While recording"))
     }
@@ -198,48 +230,6 @@ private struct KeywordsPage: View {
         let new = word.trimmingCharacters(in: .whitespacesAndNewlines)
         if !new.isEmpty, !model.settings.keywords.contains(where: { $0.text == new }) { withMotion { model.settings.keywords.insert(Keyword(new), at: 0) } }
         word = ""
-    }
-}
-
-private struct MinutesSettings: View {
-    @Environment(PhoneModel.self) private var model
-
-    var body: some View {
-        @Bindable var model = model
-        Form {
-            Picker(tr("Language of the minutes"), selection: $model.settings.minutesLanguage) {
-                Text(tr("As the app")).tag("")
-                ForEach(["vi", "en"], id: \.self) { Text(L10n.name(of: $0)).tag($0) }
-            }
-            Section(tr("Instructions for the writer")) { TextField(tr("Such as: short sentences, tasks first"), text: $model.settings.minutesInstructions, axis: .vertical).lineLimit(4...10) }
-        }
-        .navigationTitle(tr("Minutes"))
-    }
-}
-
-private struct ModelsPage: View {
-    @Environment(PhoneModel.self) private var model
-
-    var body: some View {
-        Form {
-            if !model.hasModels { ModelCard().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
-            // All that take up room, also when another one is missing.
-            let here = LocalModel.all.filter { model.models.isReady($0.id) }
-            if !here.isEmpty {
-                Section {
-                    ForEach(here) { one in
-                        LabeledContent { Text(one.bytes.formatted(.byteCount(style: .file).locale(L10n.locale))) } label: {
-                            HStack(spacing: 12) {
-                                AITile(id: one.id)
-                                Text(one.name)
-                            }
-                        }
-                        .swipeActions(allowsFullSwipe: false) { Button(tr("Delete"), role: .destructive) { model.models.delete(one) } }
-                    }
-                } footer: { Text(tr("They turn speech into words and tell speakers apart without the internet. Swipe to delete one.")) }
-            }
-        }
-        .navigationTitle(tr("Models on this iPhone"))
     }
 }
 
