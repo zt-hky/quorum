@@ -92,7 +92,11 @@ final class Recorder: @unchecked Sendable {
         try session.setCategory(.record, mode: .default)
         // An incoming call rings as a banner, and takes the microphone only when it is answered.
         try? session.setPrefersNoInterruptionsFromSystemAlerts(true)
-        try session.setActive(true)
+        do { try session.setActive(true) } catch {
+            // In the background an app may not silence the others, only join them.
+            try session.setCategory(.playAndRecord, mode: .default, options: .mixWithOthers)
+            try session.setActive(true)
+        }
         let new = AVAudioEngine(), format = new.inputNode.outputFormat(forBus: 0)
         guard let downsampler = Downsampler(format) else { throw ServiceError(tr("The microphone is not available. Another app may be using it.")) }
         // Called on a thread of the audio system.

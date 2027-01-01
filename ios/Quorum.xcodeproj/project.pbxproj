@@ -24,6 +24,12 @@
 		640FEA4AE9E47B7898659931 /* TranscribeCpp in Frameworks */ = {isa = PBXBuildFile; productRef = 9FFA18EC6ACB8ED543EA10A6 /* TranscribeCpp */; };
 		CB45EA507E8A9642AA44E2F0 /* NeuralSpeech in Frameworks */ = {isa = PBXBuildFile; productRef = 57DC6BB042E9DD4DD0394306 /* NeuralSpeech */; };
 
+		6BCBB98F2A7204D4AC3F7D93 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532DF12E0EAC7D3BF7AE4F1C /* Look.swift */; };
+		8E6A6D71FD39A07257EA1707 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9517515D9F4680B229AF4A70 /* Localizable.strings */; };
+		3BCECD11A7B7643A166F2FA6 /* QuorumCore in Frameworks */ = {isa = PBXBuildFile; productRef = AE4C6D6C72CA72C8113A5902 /* QuorumCore */; };
+		9777E319523D95E27A4D828F /* QuorumWidgets.appex in Embed */ = {isa = PBXBuildFile; fileRef = 92EAC6D61CBB9E32FBD6083A /* QuorumWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		6CFB5F28E1C57EE080DCAA43 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 502A45CB0E9735B3E9FF2E79 /* AppShortcuts.strings */; };
+
 		CFD7DCC65AF93940409205CF /* Downsampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Downsampler.swift; path = ../Sources/Quorum/Downsampler.swift; sourceTree = "<group>"; };
 		BC694FD98EEA46764F98323C /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Keychain.swift; path = ../Sources/Quorum/Keychain.swift; sourceTree = "<group>"; };
 		3692790CCA601EB55540A905 /* LiveEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveEngine.swift; path = ../Sources/Quorum/LiveEngine.swift; sourceTree = "<group>"; };
@@ -40,6 +46,9 @@
 		CB703A4751970DA6E02AD5D2 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = ../Resources/Localization/vi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		3B134A1519C16327617BF483 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = ../Resources/Localization/vi.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		7D1043473D55BFA90E8530D3 /* Quorum.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Quorum.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		92EAC6D61CBB9E32FBD6083A /* QuorumWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuorumWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA536054B32BD02E9321B457 /* Widgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widgets-Info.plist"; sourceTree = "<group>"; };
+		D892117EC6A507213FD2DB82 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = Localization/vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		59BD0A3FF43B32849B319E64 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 
 		6B387CED110858DCBCDA36ED /* App */ = {
@@ -48,13 +57,39 @@
 			sourceTree = "<group>";
 		};
 
+		896D42217B3374A1045217F0 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		F47DCE7E7E97CF40E0B2620F /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		704B5774C59D5977B759B566 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 84D6FA15E1C3685B0EEFD99A;
+			remoteInfo = QuorumWidgets;
+		};
+		CE5276A54585DAC4C59D2549 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 84D6FA15E1C3685B0EEFD99A /* QuorumWidgets */;
+			targetProxy = 704B5774C59D5977B759B566 /* PBXContainerItemProxy */;
+		};
+
 		B28B7AF69320201D1CF206EB = {
 			isa = PBXGroup;
 			children = (
 				6B387CED110858DCBCDA36ED /* App */,
+				F47DCE7E7E97CF40E0B2620F /* Widgets */,
+				896D42217B3374A1045217F0 /* Shared */,
 				1465F0D5689E092E86009941 /* Shared with the Mac */,
 				FE327CA3B2E41EE1F9D34690 /* Resources */,
 				59BD0A3FF43B32849B319E64 /* Info.plist */,
+				FA536054B32BD02E9321B457 /* Widgets-Info.plist */,
 				80954D5FD238747FE0F042C8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -83,6 +118,7 @@
 				AF8735C94D3C39C1CF1E1091,
 				9517515D9F4680B229AF4A70,
 				E17AA824E61A022101CBC205,
+				502A45CB0E9735B3E9FF2E79,
 			);
 			name = Resources;
 			sourceTree = "<group>";
@@ -91,6 +127,7 @@
 			isa = PBXGroup;
 			children = (
 				7D1043473D55BFA90E8530D3 /* Quorum.app */,
+				92EAC6D61CBB9E32FBD6083A /* QuorumWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -113,6 +150,39 @@
 			sourceTree = "<group>";
 		};
 
+		502A45CB0E9735B3E9FF2E79 /* AppShortcuts.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				D892117EC6A507213FD2DB82 /* vi */,
+			);
+			name = AppShortcuts.strings;
+			sourceTree = "<group>";
+		};
+
+		84D6FA15E1C3685B0EEFD99A /* QuorumWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 42A6451AEBDFBCC6AF70C487;
+			buildPhases = (
+				6419EF60EDBDAFC93D40C1CC,
+				FA3EC8A18DCC30DCA2AFA3E1,
+				42FFD093D592FFCED39ED80C,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				896D42217B3374A1045217F0 /* Shared */,
+				F47DCE7E7E97CF40E0B2620F /* Widgets */,
+			);
+			name = QuorumWidgets;
+			packageProductDependencies = (
+				AE4C6D6C72CA72C8113A5902,
+			);
+			productName = QuorumWidgets;
+			productReference = 92EAC6D61CBB9E32FBD6083A /* QuorumWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		0E8A3AD980EC179856012B7E /* Quorum */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 249C8CF6444489AEAEFA7097;
@@ -120,13 +190,16 @@
 				BCE16DD0260827ECF338C787,
 				7561BFB015D8F536760CB671,
 				0189424A5A60FED329FA868E,
+				FCCF60E5815EEC5F63AED392,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CE5276A54585DAC4C59D2549 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				6B387CED110858DCBCDA36ED /* App */,
+				896D42217B3374A1045217F0 /* Shared */,
 			);
 			name = Quorum;
 			packageProductDependencies = (
@@ -164,6 +237,7 @@
 			projectRoot = "";
 			targets = (
 				0E8A3AD980EC179856012B7E /* Quorum */,
+				84D6FA15E1C3685B0EEFD99A /* QuorumWidgets */,
 			);
 		};
 
@@ -202,10 +276,79 @@
 				FE89728280710D1A6F357417,
 				CCCDFF9F75521B8B2D8E345E,
 				643A4477DA638A611A8FC6C6,
+				6CFB5F28E1C57EE080DCAA43,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 
+		6419EF60EDBDAFC93D40C1CC = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6BCBB98F2A7204D4AC3F7D93,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FA3EC8A18DCC30DCA2AFA3E1 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3BCECD11A7B7643A166F2FA6,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		42FFD093D592FFCED39ED80C = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8E6A6D71FD39A07257EA1707,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FCCF60E5815EEC5F63AED392 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			name = "Embed Foundation Extensions";
+			files = (
+				9777E319523D95E27A4D828F,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		043723AE5C8C98F00633C3FA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vn.io.kyng.quorum.ios.widgets;
+				PRODUCT_NAME = QuorumWidgets;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		3FC914430A9EA3EDD9E25E0A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vn.io.kyng.quorum.ios.widgets;
+				PRODUCT_NAME = QuorumWidgets;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 		E9EFE2AEA5AD46614D39E809 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -283,6 +426,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		42A6451AEBDFBCC6AF70C487 /* Widgets */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				043723AE5C8C98F00633C3FA /* Debug */,
+				3FC914430A9EA3EDD9E25E0A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		249C8CF6444489AEAEFA7097 /* Target */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -298,6 +450,10 @@
 			relativePath = "..";
 		};
 		FBF92E700BEF0BDA072A8D4A /* QuorumCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuorumCore;
+		};
+		AE4C6D6C72CA72C8113A5902 /* QuorumCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = QuorumCore;
 		};

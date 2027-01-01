@@ -25,6 +25,7 @@ struct QuorumApp: App {
                     #endif
                     model.started()
                 }
+                .onOpenURL { if let meeting = MeetingActivity.meeting(in: $0) { model.show(meeting) } }
                 .onChange(of: phase) {
                     if phase == .active { model.woke() } else { model.flush() }
                 }

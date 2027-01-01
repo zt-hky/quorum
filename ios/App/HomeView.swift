@@ -56,6 +56,10 @@ struct HomeView: View {
             .scrollEdgeEffectStyle(.hard, for: .bottom)
             .safeAreaBar(edge: .bottom) { RecordButton().padding(.horizontal, 20).padding(.bottom, 8) }
         }
+        .onChange(of: model.opens, initial: true) {
+            guard let meeting = model.opens else { return }
+            (path, showsSettings, model.opens) = ([meeting], false, nil)
+        }
         .sheet(isPresented: $showsSettings) { SettingsView() }
         .fullScreenCover(isPresented: $model.showsRecording) { RecordingView() }
         .confirmationDialog(tr("Delete this meeting?"), isPresented: .init(get: { goner != nil }, set: { if !$0 { goner = nil } }), titleVisibility: .visible, presenting: goner) { meeting in

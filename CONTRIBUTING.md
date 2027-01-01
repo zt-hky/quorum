@@ -24,7 +24,7 @@ scripts/ios.sh screens /tmp/ios-screens   # builds for the simulator and takes a
 scripts/ios.sh install <team>             # builds, signs and installs on the connected iPhone
 ```
 
-Its own code is in `ios/App`. Everything else is shared: the project takes `QuorumCore` from `Package.swift` and a few files straight from `Sources/Quorum`. Do not copy files under `ios`. An app signed with a free Apple Account opens for seven days; install it again after that.
+Its own code is in `ios/App`, the Live Activity, the control and the widget are in `ios/Widgets`, and `ios/Shared` is in both. Everything else is shared: the project takes `QuorumCore` from `Package.swift` and a few files straight from `Sources/Quorum`. Do not copy files under `ios`. An app signed with a free Apple Account opens for seven days; install it again after that.
 
 ## Test
 

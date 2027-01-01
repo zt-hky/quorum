@@ -15,6 +15,10 @@ final class BackgroundWork {
     /// What is done stays until all is, or the progress would go back.
     private var pieces: [Piece] = []
     private var shown: Int64 = 0
+    /// iOS lets the work go on, and shows it.
+    var granted: () -> Void = {}
+    /// It does not, and the app stands still in a moment.
+    var runsOut: () async -> Void = {}
 
     /// Once, before the app has started.
     func register() {
@@ -57,8 +61,17 @@ final class BackgroundWork {
         guard let piece = pieces.last(where: { !$0.isDone }) else { return }
         // Until iOS grants the task: a locked phone would stop the work.
         UIApplication.shared.isIdleTimerDisabled = true
-        // Half a minute, should iOS refuse the long one.
-        if short == .invalid { short = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.endShort() } } }
+        // Half a minute, should iOS refuse the long one, as it does when the recording was stopped from the Lock Screen.
+        if short == .invalid { short = UIApplication.shared.beginBackgroundTask { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    Task {
+                        if self.task == nil { await self.runsOut() }
+                        self.endShort()
+                    }
+                }
+            }
+        }
         try? BGTaskScheduler.shared.submit(BGContinuedProcessingTaskRequest(identifier: Self.id, title: piece.title, subtitle: piece.subtitle))
     }
 
@@ -71,6 +84,7 @@ final class BackgroundWork {
     private func began(_ task: BGContinuedProcessingTask) {
         guard !pieces.isEmpty else { return task.setTaskCompleted(success: true) }
         self.task = task
+        granted()
         UIApplication.shared.isIdleTimerDisabled = false
         task.progress.totalUnitCount = Self.whole
         task.progress.completedUnitCount = shown

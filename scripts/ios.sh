@@ -37,6 +37,18 @@ print(best[-1]["udid"])')
         xcrun simctl io "$phone" screenshot "$out/$screen-$look.png" >/dev/null 2>&1
       done
     done
+    # The Live Activity: every state of the Lock Screen on a page, then the Dynamic Island small and, after an alert, open.
+    SIMCTL_CHILD_QUORUM_ROOT=demo SIMCTL_CHILD_QUORUM_SCREEN=island xcrun simctl launch --terminate-running-process "$phone" vn.io.kyng.quorum.ios \
+      -AppleLanguages "(vi)" -AppleLocale vi_VN >/dev/null
+    sleep 4
+    xcrun simctl io "$phone" screenshot "$out/island-lock.png" >/dev/null 2>&1
+    xcrun simctl launch "$phone" com.apple.springboard >/dev/null
+    sleep 4
+    xcrun simctl io "$phone" screenshot --mask=black "$out/island-small.png" >/dev/null 2>&1
+    for i in 1 2 3 4 5 6 7; do
+      sleep 2
+      xcrun simctl io "$phone" screenshot --mask=black "$out/island-$i.png" >/dev/null 2>&1
+    done
     # The largest text anybody can choose.
     xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
     for screen in home minutes transcript recording settings ai working; do

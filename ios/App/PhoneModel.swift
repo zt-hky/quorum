@@ -37,12 +37,16 @@ final class PhoneModel {
     let keys = KeyRing()
     let live = LiveTranscript()
     let player = Player()
+    @ObservationIgnored private let island = Island()
+    @ObservationIgnored private let notices = Notices()
     private(set) var meetings: [Meeting] = []
     private(set) var jobs: [String: Job] = [:]
     private(set) var recording: Recording?
     /// The page of the running recording is open.
     var showsRecording = false
     var alert: String?
+    /// The meeting to show next, asked for from outside of the app.
+    var opens: String?
     var settings: AppSettings {
         didSet {
             guard settings != oldValue else { return }
@@ -84,6 +88,11 @@ final class PhoneModel {
             MainActor.assumeIsolated { self?.models.quit() }
         }
         background.register()
+        // iOS shows the work by itself now, and once is enough.
+        background.granted = { [weak self] in if self?.recording == nil { self?.island.end() } }
+        background.runsOut = { [weak self] in await self?.island.wait() }
+        notices.open = { [weak self] in self?.show($0) }
+        Deeds.phone = self
     }
 
     /// After the first picture is on the screen.
@@ -91,8 +100,9 @@ final class PhoneModel {
         // iOS may close the window of a running app and open it again, perhaps during a recording, which is no broken one.
         guard !hasStarted else { return }
         hasStarted = true
+        island.clear()
         models.renew(ModelJob.all)
-        for meeting in meetings where meeting.state == .recording {
+        for meeting in meetings where meeting.state == .recording && meeting.id != recording?.id {
             Task {
                 do {
                     let library = library
@@ -107,7 +117,12 @@ final class PhoneModel {
     func woke() {
         recording?.recorder.wake()
         background.resume()
+        // Not the one of a recording that is about to begin.
+        if recording == nil, !isStarting { island.end() }
     }
+
+    /// From the Live Activity or a notice.
+    func show(_ id: String) { if recording?.id == id { showsRecording = true } else if meeting(id) != nil { opens = id } }
 
     // MARK: Meetings
 
@@ -151,46 +166,68 @@ final class PhoneModel {
 
     func record() {
         guard recording == nil else { return showsRecording = true }
+        Task { await begin(outside: false) }
+    }
+
+    /// `outside`: the app may be in the background, where iOS stops a recording that no Live Activity shows.
+    @discardableResult
+    private func begin(outside: Bool) async -> Bool {
         // A second tap while the microphone opens.
-        guard !isStarting else { return }
+        guard recording == nil, !isStarting else { return true }
         isStarting = true
-        Task {
-            defer { isStarting = false }
-            guard await AVAudioApplication.requestRecordPermission() else {
-                return alert = tr("Quorum may not use the microphone. Allow it in Settings → Apps → Quorum.")
-            }
-            player.pause()
-            var id: String?
-            do {
-                // Models for the work afterwards step aside.
-                await ModelQueue.shared.pause(true)
-                let meeting = try library.create(title: tr("Meeting"), app: nil)
-                id = meeting.id
-                let library = library
-                let recorder = try await offMain { try Recorder(library: library, id: meeting.id) }
-                meetings.insert(meeting, at: 0)
-                let new = Recording(id: meeting.id, recorder: recorder)
-                recording = new
-                showsRecording = true
-                live.clear()
-                followLive()
-                let ticker = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.follow(new) } }
-                RunLoop.main.add(ticker, forMode: .common)
-                self.ticker = ticker
-            } catch {
-                if let id { try? library.delete(id) }
-                await ModelQueue.shared.pause(false)
-                alert = tr("The recording did not start: \(error.localizedDescription)")
-            }
+        defer { isStarting = false }
+        if outside {
+            guard AVAudioApplication.shared.recordPermission == .granted else { return false }
+        } else if await !AVAudioApplication.requestRecordPermission() {
+            alert = tr("Quorum may not use the microphone. Allow it in Settings → Apps → Quorum.")
+            return false
+        }
+        // No window did it when iOS has started the app for this.
+        started()
+        player.pause()
+        var id: String?
+        do {
+            // Models for the work afterwards step aside.
+            await ModelQueue.shared.pause(true)
+            let meeting = try library.create(title: tr("Meeting"), app: nil)
+            id = meeting.id
+            do { try island.begin(meeting.id) } catch { if outside { throw error } }
+            let library = library
+            let recorder = try await offMain { try Recorder(library: library, id: meeting.id) }
+            meetings.insert(meeting, at: 0)
+            let new = Recording(id: meeting.id, recorder: recorder)
+            recording = new
+            showsRecording = true
+            live.clear()
+            followLive()
+            let ticker = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.follow(new) } }
+            RunLoop.main.add(ticker, forMode: .common)
+            self.ticker = ticker
+            return true
+        } catch {
+            if let id { try? library.delete(id) }
+            island.end()
+            await ModelQueue.shared.pause(false)
+            // From outside it is tried once more in the open app, which then says what is wrong.
+            if !outside { alert = tr("The recording did not start: \(error.localizedDescription)") }
+            return false
         }
     }
 
     private func follow(_ recording: Recording) {
         let now = recording.recorder.look()
+        island.hear(now.level, now.warning, recording.recorder.elapsed) { lastWords }
         // Nobody sees it while the phone is locked.
         if UIApplication.shared.applicationState != .background { recording.meter.show(now.level, now.warning, recording.recorder.elapsed) }
         // Kept at once: the app may not live to the end of the recording.
         if meeting(recording.id)?.gaps.count != now.gaps.count { update(recording.id) { $0.gaps = now.gaps } }
+    }
+
+    /// As much of the newest words as two lines hold.
+    private var lastWords: String {
+        guard let text = live.lines.last?.text, text.count > 90 else { return live.lines.last?.text ?? "" }
+        let end = text.suffix(90)
+        return "…" + (end.firstIndex(of: " ").map { end[end.index(after: $0)...] } ?? end)
     }
 
     /// Starts or ends the live transcript of a running recording, as the settings and the models have it.
@@ -227,9 +264,28 @@ final class PhoneModel {
             if self.recording == nil, !isStarting { await ModelQueue.shared.pause(false) }
         }
         if models.serving(.live) != nil || models.status[ModelJob.live.neural] == .ready { process(recording.id) }
+        // In front the app shows the work itself, and in the background there may be none to show.
+        if UIApplication.shared.applicationState == .active || tasks[recording.id] == nil { island.end() }
     }
 
     #if DEBUG
+        /// The Live Activity for the pictures: first small, then opened by an alert.
+        func pretendIsland() {
+            island.clear()
+            isStarting = true
+            let time = UIApplication.shared.beginBackgroundTask()
+            Task {
+                // iOS refuses it before the app is on the screen.
+                try? await Task.sleep(for: .seconds(2))
+                do { try island.begin("m3") } catch { print("ISLAND", error) }
+                await island.pretend(Demo.recordingState)
+                try? await Task.sleep(for: .seconds(14))
+                await island.pretend(Demo.recordingState)
+                try? await Task.sleep(for: .seconds(8))
+                UIApplication.shared.endBackgroundTask(time)
+            }
+        }
+
         /// Work on a meeting for the pictures.
         func pretend(_ id: String, at stage: String, _ fraction: Double) { jobs[id] = Job(stage: stage, fraction: fraction) }
 
@@ -259,6 +315,7 @@ final class PhoneModel {
         guard starred || !text.isEmpty else { return }
         let line = starred ? Moments.line(at: recording.recorder.elapsed, text) : "[\(clock(recording.recorder.elapsed))] \(text)"
         update(recording.id) { $0.notes = Moments.adding(line, to: $0.notes) }
+        if starred { island.mark(Moments.marks(in: meeting(recording.id)?.notes ?? "").count) }
     }
 
     // MARK: Words and minutes
@@ -278,6 +335,8 @@ final class PhoneModel {
         // Read now: the phone may be locked when the minutes are due, and a locked Keychain gives nothing.
         let key = provider.map { provider in Result { provider.kind == .ollama ? "" : try Keychain.key(provider.id, at: provider.keyPlace, settings) } }
         background.begin(id, meeting.title, tr("Writing down the meeting"))
+        if UIApplication.shared.applicationState == .active { notices.ask() }
+        notices.forget(id)
         update(id) { $0.problems = [] }
         tasks[id] = Task {
             var problem: String?
@@ -289,6 +348,9 @@ final class PhoneModel {
             // `cancel` has tidied up, and the meeting may be deleted or in work again.
             guard !Task.isCancelled else { return }
             if let problem { update(id) { $0.problems.append(problem) } }
+            if UIApplication.shared.applicationState != .active, let meeting = self.meeting(id) {
+                notices.post(id, meeting.title, problem ?? (provider == nil ? tr("The words are written down.") : tr("Minutes written")))
+            }
             finish(id)
         }
     }
@@ -302,6 +364,7 @@ final class PhoneModel {
     private func finish(_ id: String) {
         tasks[id] = nil
         jobs[id] = nil
+        if island.meeting == id, recording?.id != id { island.end() }
         background.end(id)
     }
 
@@ -309,6 +372,7 @@ final class PhoneModel {
         guard tasks[id] != nil else { return }
         jobs[id] = Job(stage: stage, fraction: fraction, waits: waits)
         background.report(id, all)
+        if recording == nil { island.work(id, stage, all) }
     }
 
     /// Work with a model, which waits while a recording runs and then begins anew.
@@ -385,4 +449,13 @@ final class PhoneModel {
             if !m.titleEdited, !run.minutes.title.isEmpty { m.title = run.minutes.title }
         }
     }
+}
+
+/// What the Dynamic Island, the Lock Screen, Control Center and Siri do.
+extension PhoneModel: RecordingDeeds {
+    func beginOutside() async -> Bool { await begin(outside: true) }
+
+    func mark() { note("", starred: true) }
+
+    func askToStop(_ asks: Bool) { island.ask(asks) }
 }

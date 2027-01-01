@@ -1,0 +1,4 @@
+"Record a meeting with ${applicationName}" = "Ghi cuộc họp bằng ${applicationName}";
+"Start recording with ${applicationName}" = "Bắt đầu ghi bằng ${applicationName}";
+"Mark this moment in ${applicationName}" = "Đánh dấu lúc này trong ${applicationName}";
+"Stop recording with ${applicationName}" = "Dừng ghi bằng ${applicationName}";

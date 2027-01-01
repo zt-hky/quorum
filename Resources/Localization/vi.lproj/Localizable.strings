@@ -957,3 +957,8 @@
 "If this AI runs in your own network, the iPhone must be in the same Wi-Fi or VPN, and Quorum must be allowed in Settings → Privacy & Security → Local Network." = "Nếu AI này chạy trong mạng của bạn, iPhone phải dùng cùng Wi-Fi hoặc VPN, và Quorum phải được bật trong Cài đặt → Quyền riêng tư & Bảo mật → Mạng cục bộ.";
 "This service does not list its models. Type the name of one." = "Dịch vụ này không đưa ra danh sách mô hình. Hãy tự nhập tên mô hình.";
 "Paused until the recording ends" = "Tạm dừng đến khi ghi xong";
+"Recording interrupted" = "Ghi âm bị ngắt";
+"Mark" = "Đánh dấu";
+"Open Quorum to go on. What was recorded is kept." = "Mở Quorum để tiếp tục. Phần đã ghi vẫn được giữ.";
+"Open Quorum to write down the words and the minutes." = "Mở Quorum để chép lời và viết biên bản.";
+"The words are written down." = "Đã chép lời xong.";

@@ -2,7 +2,7 @@
     import QuorumCore
     import SwiftUI
 
-    /// Debug builds only. `QUORUM_SCREEN=home|minutes|transcript|notes|recording|settings|ai|working|problem|empty` opens that page of a made-up library, and
+    /// Debug builds only. `QUORUM_SCREEN=home|minutes|transcript|notes|recording|settings|ai|working|problem|island|empty` opens that page of a made-up library, and
     /// `QUORUM_SCREEN=try` fetches the real models, writes down the bundled clip of two voices and prints what came of it.
     @MainActor
     enum Demo {
@@ -39,6 +39,7 @@
             model.settings.keywords = [Keyword("go-live"), Keyword("poly")]
             model.settings.liveTranscript = true
             if screen == "recording" { model.pretend("m3") }
+            if screen == "island" { model.pretendIsland() }
             if screen == "working" { model.pretend("m2", at: tr("\("Gemini") is writing the minutes"), 0.6) }
             if screen == "try" { attempt(model) }
             return model
@@ -51,7 +52,37 @@
             case "ai": SettingsView(adding: .init(name: "Hermes", kind: .openAI, baseURL: "http://192.168.1.20:8000/v1", model: ""))
             case "working": HomeView(open: "m2")
             case "problem": HomeView(open: "m4")
+            case "island": IslandPage()
             default: HomeView()
+            }
+        }
+
+        static var recordingState: MeetingActivity.ContentState {
+            .init(start: .now.addingTimeInterval(-754), levels: (0..<40).map { i in UInt8(22 + 70 * abs(sin(Double(i) * 0.7) * sin(Double(i) * 0.23))) },
+                  words: "Sân khấu thì mình chỉ đóng bục, đồ trang trí dùng đồ rời, ví dụ như cái cây", stars: 2)
+        }
+
+        /// Every state of the Lock Screen, one under the other.
+        private struct IslandPage: View {
+            var body: some View {
+                let recording = Demo.recordingState
+                let states: [(MeetingActivity.ContentState, Bool)] = [
+                    (recording, false), (with(recording) { $0.asks = true }, false), (with(recording) { $0.warning = tr("Another app has the microphone. Quorum goes on when it is free.") }, false),
+                    (recording, true), (with(recording) { ($0.phase, $0.stage, $0.fraction) = (.working, tr("Writing down the words"), 0.42) }, false),
+                    (with(recording) { ($0.phase, $0.fraction) = (.waiting, 0.42) }, false),
+                ]
+                ScrollView {
+                    VStack(spacing: 10) {
+                        ForEach(states.indices, id: \.self) { i in LockScreenMeeting(state: states[i].0, isStale: states[i].1).background(.background.secondary, in: .rect(cornerRadius: 24)) }
+                    }
+                    .padding(12)
+                }
+            }
+
+            private func with(_ state: MeetingActivity.ContentState, _ change: (inout MeetingActivity.ContentState) -> Void) -> MeetingActivity.ContentState {
+                var new = state
+                change(&new)
+                return new
             }
         }
 

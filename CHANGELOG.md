@@ -6,7 +6,7 @@ Newest first. Downloads are on the [releases page](https://github.com/zt-hky/quo
 
 **New**
 
-- An iPhone app, still being tried out. It records the room with the microphone, writes down the words on the phone, and an AI online of yours writes the minutes. It looks and reads like the Mac app: open tasks, the sound coloured by speaker, and the light of an AI at work. It is built with Xcode; see [CONTRIBUTING](CONTRIBUTING.md).
+- An iPhone app, still being tried out. It records the room with the microphone, writes down the words on the phone, and an AI online of yours writes the minutes. It looks and reads like the Mac app: open tasks, the sound coloured by speaker, and the light of an AI at work. A Live Activity shows the recording in the Dynamic Island and on the Lock Screen, with buttons to mark a moment and to stop, and a recording begins from Control Center, the Lock Screen, the Action button, a widget or Siri. It is built with Xcode; see [CONTRIBUTING](CONTRIBUTING.md).
 
 **Fixed**
 

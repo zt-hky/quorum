@@ -47,6 +47,21 @@
 	<array>
 		<string>vn.io.kyng.quorum.ios.work</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>vn.io.kyng.quorum.ios</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>quorum</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Quorum records your voice in the meeting.</string>
 	<key>NSLocalNetworkUsageDescription</key>
